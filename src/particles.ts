@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { C } from './pixeltex';
 import { rng } from './util';
 
-export type Weather = 'petals' | 'pollen' | 'fireflies' | 'leaves' | 'snow' | 'none';
+export type Weather = 'petals' | 'pollen' | 'fireflies' | 'leaves' | 'snow' | 'blizzard' | 'rain' | 'none';
 
 const col = (h: string) => new THREE.Color(h);
 const WEATHER: Record<Weather, { count: number; fall: number; sway: number; size: number; cols: string[]; glow: number }> = {
@@ -15,6 +15,8 @@ const WEATHER: Record<Weather, { count: number; fall: number; sway: number; size
   fireflies: { count: 0.06, fall: 0.0, sway: 0.9, size: 1, cols: [C.lime, C.sun, C.lime], glow: 5 },
   leaves:    { count: 0.22, fall: 0.9, sway: 1.4, size: 2, cols: [C.amber, C.brick, C.gold, C.rust], glow: 0 },
   snow:      { count: 1.0, fall: 1.15, sway: 0.55, size: 2, cols: [C.white, C.snow, C.ice], glow: 0 },
+  blizzard:  { count: 1.0, fall: 3.2, sway: 2.6, size: 2, cols: [C.white, C.snow, C.frost], glow: 0 },
+  rain:      { count: 0.7, fall: 9.0, sway: 0.2, size: 1, cols: [C.ice, C.frost, C.pebble], glow: 0 },
   none:      { count: 0, fall: 0, sway: 0, size: 1, cols: [C.white, C.white, C.white], glow: 0 },
 };
 
@@ -169,6 +171,13 @@ export class Particles {
     }));
     this.fire.frustumCulled = false;
     this.group.add(this.weather, this.fire);
+  }
+
+  /** Move a smoke source (index 1 and up; 0 is the campfire). Null hides it below the ground. */
+  setEmitter(i: number, at: THREE.Vector3 | null): void {
+    const list = this.fireU.uEm.value as THREE.Vector3[];
+    if (!list[i]) return;
+    if (at) list[i].copy(at); else list[i].set(0, -400, 0);
   }
 
   setWeather(w: Weather): void {

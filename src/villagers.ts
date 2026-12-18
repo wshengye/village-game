@@ -1,115 +1,178 @@
-// The founding families walking about the camp. Each family has a speciality:
-// the Ashfords cut wood and build, the Furrows farm, the Reeds fish. Elders and children keep near the fire.
-// This is only a look test: they pick a spot, walk there, do their thing for a while, and pick again.
+// The people of River Bend, walking about the valley. The game tells each person what they're doing
+// (their family's order, the bell, being ill, the council at the fire); this moves their sprite there,
+// plays the right animation and keeps them out of each other's way.
 
 import * as THREE from 'three';
 import type { BillboardSet } from './billboards';
 import type { VillagerSheet } from './sheets';
 import type { Camp } from './props';
-import type { Season } from './pixeltex';
-import { heightAt, WOODPILE, HUT_FRAME, FIRE } from './world';
+import { heightAt, FIRE, WOODPILE, RIVER, HUT_SITES, PIT_SITE } from './world';
 import { rng } from './util';
 
 export type TimeOfDay = 'day' | 'dusk' | 'night';
-type Role = 'wood' | 'farm' | 'fish' | 'elder' | 'child';
-type Activity = 'chop' | 'build' | 'field' | 'fish' | 'fire' | 'door' | 'wander';
 
-/** Who lives here: family, sheet variant (see villagers.json), and what they do. */
-const PEOPLE: { family: string; variant: string; role: Role }[] = [
-  { family: 'Ashford', variant: 'man', role: 'wood' },
-  { family: 'Ashford', variant: 'woman', role: 'wood' },
-  { family: 'Ashford', variant: 'old_man', role: 'elder' },
-  { family: 'Ashford', variant: 'boy', role: 'child' },
-  { family: 'Furrow', variant: 'young_man', role: 'farm' },
-  { family: 'Furrow', variant: 'woman', role: 'farm' },
-  { family: 'Furrow', variant: 'old_woman', role: 'elder' },
-  { family: 'Furrow', variant: 'girl', role: 'child' },
-  { family: 'Reed', variant: 'man', role: 'fish' },
-  { family: 'Reed', variant: 'young_woman', role: 'fish' },
-  { family: 'Reed', variant: 'girl', role: 'child' },
-  { family: 'Reed', variant: 'young_man', role: 'wood' },
-];
+/** What someone is doing. */
+export type Task =
+  | 'council' | 'fire' | 'rest' | 'wander' | 'play'
+  | 'chop' | 'fish' | 'field' | 'gather' | 'hunt' | 'build' | 'pit' | 'odd'
+  | 'inside' | 'home';
+
+export interface Who {
+  id: number;
+  variant: string;
+  task: Task;
+  /** Which field (0, 1, 2) for field work; which hut site for building. */
+  field?: number;
+  site?: number;
+  /** Their home's doorstep (where the ill go in). */
+  home?: THREE.Vector3;
+  /** A fixed spot (a head's place at the council). */
+  spot?: THREE.Vector3;
+  child?: boolean;
+  elder?: boolean;
+}
 
 interface Agent {
+  who: Who;
   variant: number;
-  role: Role;
   pos: THREE.Vector3;
   target: THREE.Vector3;
-  activity: Activity;
-  /** Point the person faces while doing their activity. */
   faceTo: THREE.Vector3 | null;
+  anim: 'idle' | 'work' | 'sit';
   walking: boolean;
   timer: number;
   walked: number;
-  speed: number;
   heading: THREE.Vector2;
   spotKey: string;
+  hidden: boolean;
+  /** Going indoors: hide on arrival. */
+  goingIn: boolean;
 }
 
 export class Villagers {
-  private agents: Agent[] = [];
+  private agents = new Map<number, Agent>();
   private taken = new Set<string>();
   private r = rng(4242);
 
-  constructor(private set: BillboardSet, private sheet: VillagerSheet, private camp: Camp) {
-    PEOPLE.forEach((p, i) => {
-      const v = Math.max(0, sheet.variants.indexOf(p.variant));
-      const a = (i / PEOPLE.length) * Math.PI * 2;
-      const pos = new THREE.Vector3(Math.cos(a) * 5, 0, Math.sin(a) * 5);
-      this.agents.push({
-        variant: v, role: p.role, pos, target: pos.clone(), activity: 'wander', faceTo: null, walking: false,
-        timer: this.r() * 3, walked: 0, speed: p.role === 'child' ? 1.45 : p.role === 'elder' ? 0.85 : 1.2,
-        heading: new THREE.Vector2(0, 1), spotKey: '',
-      });
-    });
+  constructor(private set: BillboardSet, private sheet: VillagerSheet, private camp: Camp) {}
+
+  /** Someone's current position, if they're out and about (for name tags and the coach). */
+  positionOf(id: number): THREE.Vector3 | null {
+    const a = this.agents.get(id);
+    return a && !a.hidden ? a.pos : null;
   }
 
-  private pick(a: Agent, tod: TimeOfDay, season: Season): void {
-    const r = this.r();
-    const evening = tod !== 'day';
-    let act: Activity;
-    if (a.role === 'elder') act = r < (evening ? 0.85 : 0.55) ? 'fire' : r < 0.9 ? 'door' : 'wander';
-    else if (a.role === 'child') act = r < (evening ? 0.55 : 0.25) ? 'fire' : 'wander';
-    else if (evening) act = r < 0.6 ? 'fire' : r < 0.8 ? 'door' : a.role === 'wood' ? 'chop' : 'wander';
-    else {
-      const job: Activity = a.role === 'wood' ? (this.r() < 0.55 ? 'chop' : 'build') : a.role === 'farm' ? (season === 'winter' ? 'chop' : 'field') : 'fish';
-      act = r < 0.7 ? job : r < 0.85 ? 'wander' : 'fire';
+  /** Bring the people on screen in line with the game: who's here, and what each is doing. */
+  sync(list: Who[], snap = false): void {
+    const seen = new Set<number>();
+    for (const who of list) {
+      seen.add(who.id);
+      let a = this.agents.get(who.id);
+      if (!a) {
+        const start = this.camp.longhouseStep.clone().add(new THREE.Vector3((this.r() - 0.5) * 2, 0, (this.r() - 0.5) * 2));
+        a = {
+          who, variant: Math.max(0, this.sheet.variants.indexOf(who.variant)), pos: start, target: start.clone(), faceTo: null, anim: 'idle',
+          walking: false, timer: 0, walked: 0, heading: new THREE.Vector2(0, 1), spotKey: '', hidden: false, goingIn: false,
+        };
+        this.agents.set(who.id, a);
+        this.pick(a);
+        if (snap) this.arrive(a);
+        continue;
+      }
+      const changed = a.who.task !== who.task || a.who.site !== who.site || a.who.field !== who.field || (!!who.spot && !who.spot.equals(a.who.spot ?? new THREE.Vector3(1e9)));
+      a.who = who;
+      a.variant = Math.max(0, this.sheet.variants.indexOf(who.variant));
+      if (changed || snap) {
+        this.pick(a);
+        if (snap) this.arrive(a);
+        else a.timer = this.r() * 1.2;
+      }
     }
-    // choose a free spot for the activity
-    const list = this.camp.spots[act] ?? this.camp.spots.wander;
-    const order = list.map((_, i) => i).sort(() => this.r() - 0.5);
-    let idx = order.find((i) => !this.taken.has(`${act}:${i}`));
-    if (idx === undefined) { act = 'wander'; idx = Math.floor(this.r() * this.camp.spots.wander.length); }
-    if (a.spotKey) this.taken.delete(a.spotKey);
-    a.spotKey = act === 'wander' ? '' : `${act}:${idx}`;
-    if (a.spotKey) this.taken.add(a.spotKey);
-    const spot = (this.camp.spots[act] ?? this.camp.spots.wander)[idx];
-    const jitter = act === 'wander' ? 2.5 : act === 'field' ? 1.2 : 0;
-    a.target = spot.clone().add(new THREE.Vector3((this.r() - 0.5) * jitter, 0, (this.r() - 0.5) * jitter));
-    a.activity = act;
-    a.walking = true;
-    a.faceTo =
-      act === 'fire' ? new THREE.Vector3(FIRE[0], 0, FIRE[1]) :
-      act === 'chop' ? new THREE.Vector3(WOODPILE.x + 1.8, 0, WOODPILE.z + 1.2) :
-      act === 'build' ? new THREE.Vector3(HUT_FRAME.x, 0, HUT_FRAME.z) :
-      act === 'fish' ? a.target.clone().add(new THREE.Vector3(0.3, 0, -3)) :
-      act === 'field' ? a.target.clone().add(new THREE.Vector3(this.r() - 0.5, 0, 1)) : null;
+    for (const [id, a] of this.agents) if (!seen.has(id)) { if (a.spotKey) this.taken.delete(a.spotKey); this.agents.delete(id); }
   }
 
-  update(dt: number, time: number, cameraYaw: number, tod: TimeOfDay, season: Season): void {
+  private arrive(a: Agent): void {
+    a.pos.copy(a.target);
+    a.walking = false;
+    a.hidden = a.goingIn;
+    a.timer = 2 + this.r() * 8;
+  }
+
+  private spotsFor(a: Agent): { key: string; list: THREE.Vector3[]; jitter: number } {
+    const s = this.camp.spots, t = a.who.task;
+    switch (t) {
+      case 'council': return { key: 'council', list: a.who.spot ? [a.who.spot] : s.council, jitter: 0 };
+      case 'fire': return { key: 'fire', list: s.fire, jitter: 0 };
+      case 'rest': return this.r() < 0.6 ? { key: 'fire', list: s.fire, jitter: 0 } : { key: 'wander', list: s.wander, jitter: 2.5 };
+      case 'play': case 'wander': return { key: 'wander', list: s.wander, jitter: 3 };
+      case 'chop': return { key: 'chop', list: s.chop, jitter: 0.6 };
+      case 'odd': return this.r() < 0.5 ? { key: 'chop', list: s.chop.slice(0, 2), jitter: 0.4 } : { key: 'wander', list: s.wander, jitter: 2 };
+      case 'fish': return { key: 'fish', list: s.fish, jitter: 0.4 };
+      case 'field': return { key: `field${a.who.field ?? 0}`, list: s[`field${a.who.field ?? 0}`] ?? s.field0, jitter: 1.6 };
+      case 'gather': return { key: 'gather', list: s.gather, jitter: 3 };
+      case 'hunt': return { key: 'hunt', list: s.hunt, jitter: 3 };
+      case 'pit': return { key: 'pit', list: s.pit, jitter: 0.3 };
+      case 'build': {
+        const site = HUT_SITES[a.who.site ?? 0];
+        const ring = [0, 1, 2, 3, 4, 5].map((k) => {
+          const ang = (k / 6) * Math.PI * 2 + 0.4;
+          const x = site.x + Math.cos(ang) * (site.r + 0.9), z = site.z + Math.sin(ang) * (site.r + 0.9);
+          return new THREE.Vector3(x, heightAt(x, z), z);
+        });
+        return { key: `build${a.who.site}`, list: ring, jitter: 0.2 };
+      }
+      case 'inside': return { key: '', list: [this.camp.longhouseStep], jitter: 0.6 };
+      case 'home': return { key: '', list: [a.who.home ?? this.camp.longhouseStep], jitter: 0.3 };
+    }
+  }
+
+  /** Choose where to go next for the current task, and what to do there. */
+  private pick(a: Agent): void {
+    const t = a.who.task;
+    const { key, list, jitter } = this.spotsFor(a);
+    const order = list.map((_, i) => i).sort(() => this.r() - 0.5);
+    let idx = key ? order.find((i) => !this.taken.has(`${key}:${i}`)) : order[0];
+    if (idx === undefined) idx = order[0];
+    if (a.spotKey) this.taken.delete(a.spotKey);
+    a.spotKey = key && jitter < 1 ? `${key}:${idx}` : '';
+    if (a.spotKey) this.taken.add(a.spotKey);
+    const spot = list[idx];
+    a.target = spot.clone().add(new THREE.Vector3((this.r() - 0.5) * jitter, 0, (this.r() - 0.5) * jitter));
+    a.target.y = heightAt(a.target.x, a.target.z);
+    a.walking = true;
+    a.goingIn = t === 'inside' || t === 'home';
+    if (a.hidden && !a.goingIn) a.pos.copy(a.who.home && t !== 'inside' ? a.who.home : this.camp.longhouseStep); // back out of the door
+    a.hidden = false;
+    const sitting = t === 'fire' || (t === 'rest' && key === 'fire');
+    a.anim = sitting ? 'sit'
+      : t === 'gather' || t === 'odd' ? (this.r() < 0.6 ? 'work' : 'idle')
+      : t === 'chop' || t === 'field' || t === 'build' || t === 'pit' || t === 'fish' ? 'work' : 'idle';
+    a.faceTo =
+      t === 'council' || sitting ? new THREE.Vector3(FIRE[0], 0, FIRE[1]) :
+      t === 'chop' || t === 'odd' ? (idx < 2 ? new THREE.Vector3(WOODPILE.x + 1.8, 0, WOODPILE.z + 1.2) : a.target.clone().add(new THREE.Vector3(-2, 0, 0.5))) :
+      t === 'build' ? new THREE.Vector3(HUT_SITES[a.who.site ?? 0].x, 0, HUT_SITES[a.who.site ?? 0].z) :
+      t === 'fish' ? nearestRiver(a.target) :
+      t === 'pit' ? new THREE.Vector3(PIT_SITE.x, 0, PIT_SITE.z) :
+      t === 'field' || t === 'gather' ? a.target.clone().add(new THREE.Vector3(this.r() - 0.5, 0, 1)) : null;
+  }
+
+  update(dt: number, time: number, cameraYaw: number): void {
     const right = new THREE.Vector2(Math.cos(cameraYaw), -Math.sin(cameraYaw));
     const toward = new THREE.Vector2(Math.sin(cameraYaw), Math.cos(cameraYaw));
     const step = new THREE.Vector2();
-    this.agents.forEach((a, i) => {
+    let i = 0;
+    for (const a of this.agents.values()) {
+      // the bell sends everyone hurrying in
+      const speed = (a.who.child ? 1.45 : a.who.elder ? 0.85 : 1.2) * (a.who.task === 'inside' ? 1.8 : 1);
       if (a.walking) {
         const dx = a.target.x - a.pos.x, dz = a.target.z - a.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 0.15) {
           a.walking = false;
-          a.timer = 6 + this.r() * 10;
+          a.hidden = a.goingIn;
+          a.timer = (a.who.task === 'hunt' || a.who.task === 'play' || a.who.task === 'wander' ? 3 : 7) + this.r() * 9;
         } else {
           step.set(dx / dist, dz / dist);
-          // step round huts and the woodpile
           for (const o of this.camp.obstacles) {
             const ox = a.pos.x - o.x, oz = a.pos.z - o.z, d = Math.hypot(ox, oz);
             const reach = o.r + 0.9;
@@ -125,18 +188,18 @@ export class Villagers {
           }
           step.normalize();
           a.heading.lerp(step, Math.min(1, dt * 8)).normalize();
-          const mv = Math.min(dist, a.speed * dt);
+          const mv = Math.min(dist, speed * dt);
           a.pos.x += a.heading.x * mv;
           a.pos.z += a.heading.y * mv;
           a.walked += mv;
         }
-      } else {
+      } else if (!a.goingIn && a.who.task !== 'council') {
         a.timer -= dt;
-        if (a.timer <= 0) this.pick(a, tod, season);
+        if (a.timer <= 0) this.pick(a);
       }
       a.pos.y = heightAt(a.pos.x, a.pos.z);
+      if (a.hidden) continue;
 
-      // which way do they face, relative to the camera?
       let fx = a.heading.x, fz = a.heading.y;
       if (!a.walking && a.faceTo) {
         fx = a.faceTo.x - a.pos.x; fz = a.faceTo.z - a.pos.z;
@@ -149,20 +212,24 @@ export class Villagers {
 
       let col = 'idle';
       if (a.walking) col = `walk${Math.floor(a.walked / 0.32) % 4}`;
-      else if (a.activity === 'chop' || a.activity === 'build' || a.activity === 'field') col = Math.floor(time * 2.6 + i) % 2 ? 'work0' : 'work1';
-      else if (a.activity === 'fire') col = 'sit';
-      this.set.set(i, a.pos.x, a.pos.y, a.pos.z, this.sheet.frame(a.variant, dir, col), flip);
-    });
+      else if (a.anim === 'work') col = Math.floor(time * 2.6 + a.who.id) % 2 ? 'work0' : 'work1';
+      else if (a.anim === 'sit') col = 'sit';
+      this.set.set(i++, a.pos.x, a.pos.y, a.pos.z, this.sheet.frame(a.variant, dir, col), flip);
+    }
+    this.set.mesh.count = i;
     this.set.commit();
   }
+}
 
-  /** Everyone starts somewhere sensible for the time of day. */
-  settle(tod: TimeOfDay, season: Season): void {
-    for (const a of this.agents) {
-      this.pick(a, tod, season);
-      a.pos.copy(a.target);
-      a.walking = false;
-      a.timer = 1 + this.r() * 8;
-    }
+/** The closest point on the river to a spot on the bank (to face the water when fishing). */
+function nearestRiver(p: THREE.Vector3): THREE.Vector3 {
+  let best = new THREE.Vector3(p.x, 0, p.z - 3), bd = 1e9;
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, az] = RIVER[i], [bx, bz] = RIVER[i + 1];
+    const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz;
+    const t = Math.max(0, Math.min(1, ((p.x - ax) * vx + (p.z - az) * vz) / l2));
+    const x = ax + vx * t, z = az + vz * t, d = Math.hypot(p.x - x, p.z - z);
+    if (d < bd) { bd = d; best = new THREE.Vector3(x, 0, z); }
   }
+  return best;
 }

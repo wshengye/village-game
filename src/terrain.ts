@@ -3,7 +3,7 @@
 // on flat ground first, leaving worn paths and steep slopes darker.
 
 import * as THREE from 'three';
-import { LAND, heightAt, groundAt } from './world';
+import { LAND, heightAt, groundAt, FIELD_SITES, Ground } from './world';
 import { groundAtlas, type Season } from './pixeltex';
 import { GLSL_NOISE } from './util';
 
@@ -12,6 +12,8 @@ export interface Terrain {
   heightTex: THREE.DataTexture;
   uniforms: { uSnow: { value: number }; uAtlas: { value: THREE.Texture } };
   setSeason(season: Season, snow: number): void;
+  /** Paint a field site as turned soil (cleared) or back to what grew there. */
+  setField(index: number, cleared: boolean): void;
 }
 
 export function buildTerrain(): Terrain {
@@ -103,8 +105,20 @@ vec3 groundTile(float idx, vec2 local) {
   mesh.name = 'terrain';
 
   const atlases = new Map<Season, THREE.Texture>();
+  const original = cover.slice();
+  const fieldOn = FIELD_SITES.map((_, i) => i === 0);
   return {
     mesh, heightTex, uniforms,
+    setField(index, cleared) {
+      const F = FIELD_SITES[index];
+      if (!F || fieldOn[index] === cleared) return;
+      fieldOn[index] = cleared;
+      for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+        const x = ix - LAND / 2 + 0.5, z = iz - LAND / 2 + 0.5;
+        if (x > F.x0 && x < F.x1 && z > F.z0 && z < F.z1) cover[iz * N + ix] = cleared ? Ground.Field : original[iz * N + ix];
+      }
+      coverTex.needsUpdate = true;
+    },
     setSeason(season, snow) {
       let a = atlases.get(season);
       if (!a) { a = groundAtlas(season); atlases.set(season, a); }

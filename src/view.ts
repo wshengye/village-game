@@ -1,0 +1,383 @@
+// The valley on screen: the HD-2D scene from the look test, now drawn from the game's state.
+// Huts go up pole by pole, crops grow and are reaped, the river floods, the bell sends everyone
+// indoors, and the light moves between day (the watch) and dusk (the council by the fire).
+
+import * as THREE from 'three';
+import { buildTerrain, type Terrain } from './terrain';
+import { buildWater } from './water';
+import { buildCamp, snowUniform, type Camp } from './props';
+import { BillboardSet, spriteLight } from './billboards';
+import { loadVillagers, loadTrees, type VillagerSheet } from './sheets';
+import { Villagers, type Who, type Task } from './villagers';
+import { Particles, type Weather as Fx } from './particles';
+import { buildPost } from './post';
+import { CameraRig } from './camera';
+import { SEASONS, timeAt, namedTime } from './look';
+import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE } from './world';
+import { flameSheet, C, type Season } from './pixeltex';
+import { Crops } from './crops';
+import { noise2 } from './util';
+import { SEASON_NAMES } from './sim/balance';
+import type { GameState, Person, Family } from './sim/types';
+import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse } from './sim/sim';
+
+export interface Screen { x: number; y: number; on: boolean }
+
+export class View {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly rig = new CameraRig();
+  private sun = new THREE.DirectionalLight(0xffffff, 2);
+  private hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+  private terrain: Terrain;
+  private water: ReturnType<typeof buildWater>;
+  readonly camp: Camp;
+  private fireLight = new THREE.PointLight(0xffa050, 30, 30, 1.7);
+  private doorLights: THREE.PointLight[] = [];
+  private particles: Particles;
+  private trees!: BillboardSet;
+  private people!: BillboardSet;
+  private villagers!: Villagers;
+  private flame!: BillboardSet;
+  private flames = flameSheet();
+  private crops = new Crops();
+  private post: ReturnType<typeof buildPost>;
+  private plantList = plants();
+  private treeSheet!: Awaited<ReturnType<typeof loadTrees>>;
+  villagerSheet!: VillagerSheet;
+
+  /** What the scene is easing toward. */
+  private season: Season = 'spring';
+  private tod = 1;
+  private todGoal = 1;
+  private waterLevel: number = WATER_LEVEL.spring;
+  private waterGoal: number = WATER_LEVEL.spring;
+  private weather: Fx = 'none';
+  private hazeDensity = 0.003;
+  private time = 0;
+  /** Which doors are lit (lived-in homes), in light-slot order. */
+  private litDoors: { pos: THREE.Vector3; glow: THREE.Mesh }[] = [];
+  private cropView = { sownHigh: 0, sownLow: 0, harvested: 0, frosted: false, season: 0, t: 0, area: 1, water: 0 };
+  private lastLook = '';
+
+  private constructor(container: HTMLElement) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    const r = this.renderer;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping;
+    r.domElement.className = 'stage';
+    container.appendChild(r.domElement);
+    this.scene.fog = new THREE.FogExp2(0x8c6f8f, 0.006);
+    this.rig.attach(r.domElement);
+
+    const sun = this.sun;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 220 });
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.03;
+    this.scene.add(sun, sun.target, this.hemi);
+
+    this.terrain = buildTerrain();
+    this.scene.add(this.terrain.mesh);
+    this.water = buildWater(this.terrain.heightTex);
+    this.scene.add(this.water.mesh);
+    this.camp = buildCamp();
+    this.scene.add(this.camp.group);
+    this.fireLight.position.copy(this.camp.fire).add(new THREE.Vector3(0, 0.6, 0));
+    this.scene.add(this.fireLight);
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.PointLight(0xffa860, 0, 9, 2);
+      this.scene.add(l);
+      this.doorLights.push(l);
+    }
+    const chimneys = [this.camp.longhouseChimney, ...this.camp.huts.map((h) => h.chimney)];
+    this.particles = new Particles(this.camp.fire.clone().setY(this.camp.fire.y - 0.3), chimneys);
+    this.scene.add(this.particles.group);
+    this.scene.add(this.crops.set.mesh);
+    this.post = buildPost(r, this.scene, this.rig.camera);
+    addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  static async create(container: HTMLElement): Promise<View> {
+    const v = new View(container);
+    const [vSheet, tSheet] = await Promise.all([loadVillagers(), loadTrees()]);
+    v.villagerSheet = vSheet;
+    v.treeSheet = tSheet;
+    v.trees = new BillboardSet(tSheet.tex, 4000, { ppm: tSheet.ppm, castShadow: true });
+    v.scene.add(v.trees.mesh);
+    v.people = new BillboardSet(vSheet.tex, 96, { ppm: vSheet.ppm, castShadow: true, nudge: 0.35 });
+    v.scene.add(v.people.mesh);
+    v.villagers = new Villagers(v.people, vSheet, v.camp);
+    v.flame = new BillboardSet(v.flames.tex, 2, { ppm: 24, unlit: true, glow: 2.4 });
+    v.scene.add(v.flame.mesh);
+    v.applyLook(true);
+    return v;
+  }
+
+  resize(): void {
+    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio, 2);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h);
+    this.rig.resize(w, h, dpr);
+    this.post.setSize(w, h, dpr);
+  }
+
+  /** Where a point in the valley lands on screen (CSS pixels). */
+  screenOf(p: THREE.Vector3): Screen {
+    const v = p.clone().project(this.rig.camera);
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, on: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 };
+  }
+
+  /** Where a person's head is on screen, if they're out and about. */
+  headOf(id: number): Screen | null {
+    const p = this.villagers?.positionOf(id);
+    if (!p) return null;
+    return this.screenOf(p.clone().add(new THREE.Vector3(0, 1.95, 0)));
+  }
+
+  /** Places in the valley the coach can point at. */
+  placeOf(name: string, s: GameState | null): THREE.Vector3 | null {
+    const at = (x: number, z: number, up = 0.5) => new THREE.Vector3(x, heightAt(x, z) + up, z);
+    if (name === 'field') return at((FIELD_SITES[0].x0 + FIELD_SITES[0].x1) / 2, (FIELD_SITES[0].z0 + FIELD_SITES[0].z1) / 2);
+    if (name === 'longhouse') return this.camp.longhouseDoor.pos.clone().add(new THREE.Vector3(0, 2, 0));
+    if (name === 'fire') return at(FIRE[0], FIRE[1], 1);
+    if (name === 'site' && s) {
+      const b = s.buildings.find((x) => !x.done && x.kind === 'hut');
+      if (b) return at(HUT_SITES[b.site].x, HUT_SITES[b.site].z, 2);
+    }
+    return null;
+  }
+
+  /** Look across to the camp from the usual angle. */
+  home(): void { this.rig.target.set(3, 0, -1); }
+
+  // ── Drawing the game ───────────────────────────────────────────────────────
+
+  /** Bring the scene in line with the game. `snap` puts everyone in place at once (after loading). */
+  sync(s: GameState | null, snap = false): void {
+    if (!s) { this.titleScene(snap); return; }
+    const season = SEASON_NAMES[s.season] as Season;
+    if (season !== this.season) { this.season = season; this.lastLook = ''; }
+    this.todGoal = s.phase === 'watch' ? 0 : s.phase === 'yearEnd' || s.phase === 'over' ? 1.75 : s.phase === 'results' ? 1.25 : 1;
+    if (snap) this.tod = this.todGoal;
+
+    // buildings
+    const hutAt = new Map(s.buildings.filter((b) => b.kind === 'hut').map((b) => [b.site, b]));
+    const lived = new Set(s.families.map((f) => f.home));
+    this.litDoors = [];
+    const bell = s.phase === 'watch' && s.bell;
+    if (s.families.some((f) => f.home === longhouse(s).id) || bell) this.litDoors.push(this.camp.longhouseDoor);
+    this.particles.setEmitter(1, this.litDoors.length ? this.camp.longhouseChimney : null);
+    for (const slot of this.camp.huts) {
+      const b = hutAt.get(slot.site);
+      slot.set(!b ? { stage: 'none' } : b.done ? { stage: 'done' } : { stage: 'frame', progress: b.work / 60 });
+      const home = !!b && b.done && lived.has(b.id) && !bell;
+      this.particles.setEmitter(2 + slot.site, home ? slot.chimney : null);
+      if (home && this.litDoors.length < 4) this.litDoors.push(slot.door);
+    }
+    for (const slot of this.camp.huts) {
+      const b = hutAt.get(slot.site);
+      if (!(b && b.done && lived.has(b.id))) (slot.door.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
+    }
+    const pit = s.buildings.find((b) => b.kind === 'pit');
+    this.camp.pit.set(!pit ? { stage: 'none' } : pit.done ? { stage: 'done' } : { stage: 'frame', progress: pit.work / 30 });
+    FIELD_SITES.forEach((_, i) => {
+      if (i === 0) return;
+      const b = s.buildings.find((x) => x.kind === 'field' && x.site === i);
+      this.camp.fields[i].set(!b ? { stage: 'none' } : b.done ? { stage: 'done' } : { stage: 'frame', progress: b.work / 50 });
+      this.terrain.setField(i, !!b?.done);
+    });
+    this.camp.refreshObstacles();
+
+    // water and weather
+    const flooding = s.phase === 'watch' && floodOn(s);
+    this.waterGoal = flooding ? FLOOD_LEVEL[s.weather[0] === 'hard' ? 'hard' : 'normal'] : WATER_LEVEL[season];
+    if (snap) this.waterLevel = this.waterGoal;
+    const watch = s.phase === 'watch';
+    const fx: Fx = watch && blizzardOn(s) ? 'blizzard' : watch && flooding ? 'rain' : watch && dryOn(s) ? 'none' : SEASONS[season].weather[namedTime(this.todGoal)];
+    if (fx !== this.weather) { this.weather = fx; this.particles.setWeather(fx); }
+
+    // crops
+    const fd = s.field;
+    Object.assign(this.cropView, {
+      sownHigh: fd.sownHigh, sownLow: fd.sownLow, harvested: fd.harvested, frosted: fd.frosted, season: s.season,
+      t: s.phase === 'watch' ? s.day / 30 : s.phase === 'plan' ? 0 : 1, area: s.fieldArea,
+    });
+
+    // people
+    this.villagers.sync(this.peopleOf(s), snap);
+  }
+
+  private titleScene(snap: boolean): void {
+    this.todGoal = 1.1;
+    if (snap) this.tod = this.todGoal;
+    this.villagers?.sync([], snap);
+  }
+
+  /** Who is where, from the families' orders, the bell, sickness and the time of the season. */
+  private peopleOf(s: GameState): Who[] {
+    const out: Who[] = [];
+    const watch = s.phase === 'watch';
+    const lh = longhouse(s).id;
+    s.families.forEach((f, fi) => {
+      const homeB = s.buildings.find((b) => b.id === f.home);
+      const home = homeB && homeB.id !== lh ? this.camp.huts[homeB.site]?.doorstep : this.camp.longhouseStep;
+      const act = activityOf(s, f);
+      const head = headOf(f);
+      for (const p of f.members) {
+        const who: Who = { id: p.id, variant: variantOf(p), task: 'fire', home, child: p.age < 12, elder: p.age >= 60 };
+        if (p.ill > 0) who.task = 'home';
+        else if (!watch) {
+          // evening: the heads stand at the council fire; everyone else sits about or plays
+          if (p.id === head.id) { who.task = 'council'; who.spot = this.camp.spots.council[fi % this.camp.spots.council.length]; }
+          else who.task = p.age < 12 ? 'play' : (p.id % 3 === 0 ? 'wander' : 'fire');
+        } else if (s.bell) who.task = 'inside';
+        else if (p.age < 12) who.task = 'play';
+        else if (p.age >= 60 && p.id % 2 === 0) who.task = 'fire';
+        else workTask(who, act, s, p);
+        out.push(who);
+      }
+    });
+    return out;
+  }
+
+  // ── Every frame ────────────────────────────────────────────────────────────
+
+  frame(dt: number): void {
+    this.time += dt;
+    const k = 1 - Math.exp(-dt * 1.6);
+    this.tod += (this.todGoal - this.tod) * k;
+    if (Math.abs(this.todGoal - this.tod) < 0.002) this.tod = this.todGoal;
+    this.waterLevel += (this.waterGoal - this.waterLevel) * (1 - Math.exp(-dt * 0.9));
+    this.applyLook();
+    const rig = this.rig;
+    rig.update(dt);
+    (this.scene.fog as THREE.FogExp2).density = this.hazeDensity * Math.min(1, 70 / rig.distance);
+    const dir = (this.sun.userData.dir as THREE.Vector3) ?? new THREE.Vector3(0, 1, 0);
+    this.sun.target.position.copy(rig.target);
+    this.sun.position.copy(rig.target).addScaledVector(dir, 90);
+
+    const t = timeAt(this.tod);
+    const flick = 0.82 + noise2(this.time * 7, 0.5) * 0.3;
+    this.fireLight.intensity = 15 * t.fire * flick;
+    this.fireLight.color.set(C.flame1);
+    this.doorLights.forEach((l, i) => {
+      const d = this.litDoors[i];
+      l.intensity = d ? 7 * t.doors * (0.9 + noise2(this.time * 3 + i * 9, 1) * 0.2) : 0;
+      if (d) l.position.copy(d.pos).setY(d.pos.y + 0.2);
+    });
+    for (const d of this.litDoors) (d.glow.material as THREE.MeshBasicMaterial).color.set(C.flame1).multiplyScalar(1.6 * t.doors);
+    if (!this.litDoors.includes(this.camp.longhouseDoor)) (this.camp.longhouseDoor.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
+    spriteLight.uFireCol.value[0].set(C.flame1).multiplyScalar(1.15 * t.fire * flick);
+    for (let i = 1; i < 5; i++) {
+      const d = this.litDoors[i - 1];
+      if (d) spriteLight.uFirePos.value[i].copy(d.pos);
+      spriteLight.uFireCol.value[i].set(C.flame1).multiplyScalar(d ? 0.5 * t.doors : 0);
+    }
+    spriteLight.uFirePos.value[0].copy(this.camp.fire);
+    (this.water.uniforms.uFirePos.value as THREE.Vector3).copy(this.camp.fire);
+    (this.water.uniforms.uFireCol.value as THREE.Color).set(C.flame1).multiplyScalar(0.5 * t.fire * flick);
+    spriteLight.uTime.value = this.time;
+    this.water.uniforms.uTime.value = this.time;
+    this.water.setLevel(this.waterLevel);
+
+    const ff = this.flames.frames[Math.floor(this.time * 10) % this.flames.frames.length];
+    this.flame.set(0, this.camp.fire.x, this.camp.fire.y - 0.45, this.camp.fire.z, ff, false, 1.15 * (0.6 + t.fire * 0.4));
+    this.flame.commit();
+    this.cropView.water = this.waterLevel;
+    this.crops.update(this.cropView);
+    this.villagers.update(dt, this.time, rig.yaw);
+    this.particles.update(this.time, rig.target, rig.px, spriteLight.uAmbient.value.clone().add(spriteLight.uSun.value), t.fire * flick);
+    this.post.composer.render(dt);
+  }
+
+  /** Set the light, haze, ground and water for the season and the (blended) time of day. */
+  private applyLook(force = false): void {
+    const key = `${this.season}:${this.tod.toFixed(3)}`;
+    if (!force && key === this.lastLook) return;
+    const seasonChanged = !this.lastLook.startsWith(this.season + ':');
+    this.lastLook = key;
+    const t = timeAt(this.tod), s = SEASONS[this.season];
+    const col = (h: string) => new THREE.Color(h);
+    const sunCol = col(t.sunColour).multiply(col(s.sunTint));
+    const el = THREE.MathUtils.degToRad(t.sunHeight), az = THREE.MathUtils.degToRad(t.sunFrom);
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    this.sun.userData.dir = dir;
+    this.sun.color.copy(sunCol);
+    this.sun.intensity = t.sunPower;
+    this.hemi.color.copy(col(t.skyColour));
+    this.hemi.groundColor.copy(col(t.groundColour)).multiplyScalar(t.groundPower / Math.max(0.01, t.skyPower));
+    this.hemi.intensity = t.skyPower;
+    const haze = col(t.hazeColour).multiply(col(s.hazeTint));
+    (this.scene.fog as THREE.FogExp2).color.copy(haze);
+    this.hazeDensity = t.haze * s.hazeMore;
+    this.renderer.setClearColor(haze);
+    this.renderer.toneMappingExposure = t.exposure;
+    const sky = col(t.skyColour).multiplyScalar(t.skyPower * 0.62).add(col(t.groundColour).multiplyScalar(t.groundPower * 0.25));
+    const sunShare = sunCol.clone().multiplyScalar(t.sunPower * 0.32 * Math.min(1, Math.sin(el) * 2 + 0.25));
+    spriteLight.uAmbient.value.copy(sky);
+    spriteLight.uSun.value.copy(sunShare);
+    spriteLight.uWind.value = this.weather === 'blizzard' ? 3 : s.wind;
+    (this.water.uniforms.uSky.value as THREE.Color).copy(col(t.skyColour)).multiplyScalar(0.5 * t.skyPower).lerp(haze, 0.3);
+    (this.water.uniforms.uLight.value as THREE.Color).copy(sky).add(sunShare).multiplyScalar(0.85);
+    (this.water.uniforms.uGlint.value as THREE.Color).copy(sunCol).multiplyScalar(1.6 - Math.max(0, this.tod - 1) * 1.0);
+    if (seasonChanged || force) {
+      this.terrain.setSeason(this.season, s.snow);
+      snowUniform.value = s.snow;
+      this.water.uniforms.uIce.value = s.ice;
+      this.placeTrees();
+      this.particles.setWeather(this.weather);
+    }
+    this.post.bloom.strength = t.glow;
+    (this.post.grade.uniforms.uTint.value as THREE.Color).copy(col(t.tint));
+    (this.post.grade.uniforms.uLift.value as THREE.Color).copy(col(t.lift)).multiplyScalar(0.25);
+    this.post.grade.uniforms.uSat.value = t.saturation * s.saturation;
+    this.post.grade.uniforms.uVignette.value = t.vignette;
+  }
+
+  private placeTrees(): void {
+    const SWAY: Record<string, number> = { broadleaf: 0.1, pine: 0.05, bush: 0.03, reeds: 0.09 };
+    let i = 0;
+    for (const p of this.plantList) {
+      const f = this.treeSheet.frames[`${p.kind}_${p.variant}_${this.season}`] ?? this.treeSheet.frames[`${p.kind}_a_${this.season}`];
+      if (!f) continue;
+      this.trees.set(i++, p.x, heightAt(p.x, p.z) - 0.05, p.z, f, (Math.floor(p.x * 7 + p.z * 3) & 1) === 1, p.scale, SWAY[p.kind] ?? 0);
+    }
+    this.trees.mesh.count = i;
+    this.trees.commit();
+  }
+
+  setTilt(on: boolean): void { this.post.setTilt(on); }
+}
+
+/** Which sprite a person uses, by age and sex. */
+export function variantOf(p: Person): string {
+  if (p.age < 12) return p.sex === 'm' ? 'boy' : 'girl';
+  if (p.age < 25) return p.sex === 'm' ? 'young_man' : 'young_woman';
+  if (p.age < 60) return p.sex === 'm' ? 'man' : 'woman';
+  return p.sex === 'm' ? 'old_man' : 'old_woman';
+}
+
+function workTask(who: Who, act: ReturnType<typeof activityOf>, s: GameState, p: Person): void {
+  switch (act.kind) {
+    case 'rest': who.task = 'rest'; return;
+    case 'odd': who.task = 'odd'; return;
+    case 'build': {
+      const b = act.building;
+      if (b.kind === 'hut') { who.task = 'build'; who.site = b.site; }
+      else if (b.kind === 'pit') who.task = 'pit';
+      else { who.task = 'field'; who.field = b.site; }
+      return;
+    }
+    case 'craft': {
+      const t: Record<string, Task> = { wood: 'chop', fish: 'fish', gather: 'gather', hunt: 'hunt', farm: 'field' };
+      who.task = t[act.craft] ?? 'odd';
+      if (who.task === 'field') who.field = p.id % Math.max(1, s.fieldArea);
+    }
+  }
+}
+
+export type { Family };

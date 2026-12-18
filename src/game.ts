@@ -1,0 +1,265 @@
+// The game on the page: holds the current GameState, runs the watch day by day, saves,
+// and tells the scene and the screens when something has changed. The rules live in sim/.
+
+import * as S from './sim/sim';
+import { BALANCE as B } from './sim/balance';
+import type { BuildingKind, GameState, GiftId, Moment, Order, TradeId } from './sim/types';
+import { saveGame, loadGame, importGame } from './save';
+import type { View } from './view';
+import { settleSteps } from './tutorial';
+
+export interface Toast { key: number; m: Moment; born: number }
+
+class Game {
+  s: GameState | null = null;
+  view!: View;
+  speed: 1 | 2 | 4 = 1;
+  paused = false;
+  /** Seconds into the current day of the watch. */
+  clock = 0;
+  toasts: Toast[] = [];
+  /** A save found when the page opened (for Continue). */
+  saved: GameState | null = null;
+  /** The family card that's open or highlighted. */
+  focus: string | null = null;
+  /** The phone's council sheet: open or tucked away. */
+  sheetOpen = true;
+  /** A quick fade to black between seasons. */
+  fading = false;
+  version = 0;
+  private listeners = new Set<() => void>();
+  private fc: S.Forecast | null = null;
+  private toastKey = 0;
+  private now = 0;
+
+  async init(view: View): Promise<void> {
+    this.view = view;
+    const saved = await loadGame();
+    this.saved = saved && saved.phase !== 'over' ? saved : null;
+    view.sync(null, true);
+    this.changed();
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Something changed: redraw the screens and the scene. */
+  changed(snap = false): void {
+    // tutorial steps whose job got done (even between frames) are ticked off for good
+    if (this.s?.tutorial.on) for (const id of settleSteps(this.s)) if (!this.s.tutorial.seen.includes(id)) this.s.tutorial.seen.push(id);
+    this.version++;
+    this.fc = null;
+    this.view?.sync(this.s, snap);
+    for (const fn of this.listeners) fn();
+  }
+
+  /** Where the plan leads if the signs are right (cached until something changes). */
+  forecast(): S.Forecast | null {
+    if (!this.s || this.s.phase !== 'plan') return null;
+    return (this.fc ??= S.forecast(this.s));
+  }
+
+  // ── Starting and stopping ──────────────────────────────────────────────────
+
+  newGame(tutorial: boolean): void {
+    this.s = S.newGame(Math.floor(Math.random() * 1e9), tutorial);
+    this.view.home();
+    this.toasts = [];
+    this.paused = false;
+    this.speed = 1;
+    this.sheetOpen = true;
+    void saveGame(this.s);
+    this.changed(true);
+  }
+
+  continueSaved(): void {
+    if (!this.saved) return;
+    this.s = this.saved;
+    this.saved = null;
+    this.toasts = [];
+    this.paused = this.s.phase === 'watch';
+    this.view.home();
+    this.changed(true);
+  }
+
+  async loadFile(file: File): Promise<boolean> {
+    const s = await importGame(file);
+    if (!s) return false;
+    this.s = s;
+    this.toasts = [];
+    this.paused = s.phase === 'watch';
+    this.changed(true);
+    void saveGame(s);
+    return true;
+  }
+
+  toTitle(): void {
+    // a finished game isn't offered as "carry on"
+    if (this.s && this.s.phase !== 'over') { void saveGame(this.s); this.saved = this.s; }
+    else if (this.s) this.saved = null;
+    this.s = null;
+    this.toasts = [];
+    this.changed(true);
+  }
+
+  endTutorial(): void {
+    if (!this.s) return;
+    this.s.tutorial.on = false;
+    this.changed();
+  }
+
+  /** Mark a tutorial step as seen. */
+  seen(id: string): void {
+    if (!this.s || this.s.tutorial.seen.includes(id)) return;
+    this.s.tutorial.seen.push(id);
+    this.changed();
+  }
+
+  // ── Planning ───────────────────────────────────────────────────────────────
+
+  order(familyId: string, order: Order | null): void {
+    if (!this.s) return;
+    S.setOrder(this.s, familyId, order);
+    this.changed();
+  }
+
+  /** Order a family to build: carry on with an unfinished project of that kind, or start a new one. */
+  build(familyId: string, kind: BuildingKind, buildingId?: number): void {
+    if (!this.s) return;
+    let b = buildingId !== undefined ? this.s.buildings.find((x) => x.id === buildingId) : undefined;
+    if (!b) b = S.newProject(this.s, kind) ?? undefined;
+    if (b) S.setOrder(this.s, familyId, { kind: 'build', building: b.id });
+    this.changed();
+  }
+
+  answer(requestId: number, choice: string | null): void {
+    if (!this.s) return;
+    S.answer(this.s, requestId, choice);
+    this.changed();
+  }
+
+  trade(id: TradeId): void {
+    if (!this.s) return;
+    S.toggleTrade(this.s, id);
+    this.changed();
+  }
+
+  begin(): void {
+    const s = this.s;
+    if (!s || s.phase !== 'plan' || !S.affordable(s)) return;
+    S.beginSeason(s);
+    this.clock = 0;
+    this.paused = false;
+    this.toasts = [];
+    for (const m of s.log) this.toast(m);
+    void saveGame(s);
+    this.changed();
+  }
+
+  // ── The watch ──────────────────────────────────────────────────────────────
+
+  setSpeed(n: 1 | 2 | 4): void { this.speed = n; this.paused = false; this.changed(); }
+  togglePause(): void { if (this.s?.phase === 'watch') { this.paused = !this.paused; this.changed(); } }
+
+  ring(): void {
+    const s = this.s;
+    if (!s) return;
+    if (s.bell) S.allClear(s); else if (!S.ringBell(s)) return;
+    if (this.paused && this.stopReason()) this.paused = false;
+    this.changed();
+  }
+
+  openStores(): void {
+    if (this.s && S.openStores(this.s)) { this.toast(this.s.log[this.s.log.length - 1]); this.changed(); }
+  }
+
+  /** The watch paused itself for something: what (to show), if anything. */
+  stopReason(): Moment | null {
+    // the newest moment that stopped the watch is the one to explain
+    const t = [...this.toasts].reverse().find((x) => x.m.stop && this.now - x.born < 600);
+    return this.paused && t ? t.m : null;
+  }
+
+  private toast(m: Moment): void {
+    this.toasts.push({ key: this.toastKey++, m, born: this.now });
+    if (this.toasts.length > 6) this.toasts.shift();
+  }
+
+  dismissToast(key: number): void {
+    this.toasts = this.toasts.filter((t) => t.key !== key);
+    this.changed();
+  }
+
+  /** How far through the current day the watch is (0–1), for smooth progress bars. */
+  dayFraction(): number { return Math.min(1, this.clock / B.secondsPerDay); }
+
+  /** Called every frame. Runs the watch's days. */
+  tick(dt: number): void {
+    this.now += dt;
+    const s = this.s;
+    // old toasts fade on their own (the ones that stopped the watch stay until it runs again)
+    const before = this.toasts.length;
+    this.toasts = this.toasts.filter((t) => this.now - t.born < (t.m.stop && this.paused ? 1e9 : t.m.tone === 'info' ? 5 : 9));
+    if (this.toasts.length !== before) this.changed();
+    if (!s || s.phase !== 'watch' || this.paused) return;
+    this.clock += dt * this.speed;
+    if (this.clock < B.secondsPerDay) return;
+    this.clock -= B.secondsPerDay;
+    const ms = S.stepDay(s);
+    let stop = false;
+    for (const m of ms) {
+      if (m.weight >= 3 || m.tag) this.toast(m);
+      if (m.stop) stop = true;
+    }
+    if (stop) this.paused = true;
+    if (s.phase !== 'watch') {
+      this.paused = false;
+      this.toasts = [];
+      void saveGame(s);
+    } else if (s.day % 10 === 0) void saveGame(s);
+    this.changed();
+  }
+
+  // ── After the season ───────────────────────────────────────────────────────
+
+  /** From the report to the next season's council (with a quick fade as the season turns). */
+  next(): void {
+    const s = this.s;
+    if (!s || s.phase !== 'results') return;
+    this.fadeThen(() => {
+      S.continueGame(s);
+      void saveGame(s);
+    });
+  }
+
+  gift(id: GiftId): void {
+    if (!this.s) return;
+    S.chooseGift(this.s, id);
+    this.changed();
+  }
+
+  startYear(): void {
+    const s = this.s;
+    if (!s || s.phase !== 'yearEnd' || !s.giftChosen) return;
+    this.fadeThen(() => {
+      S.startYear(s);
+      void saveGame(s);
+    });
+  }
+
+  private fadeThen(fn: () => void): void {
+    this.fading = true;
+    this.changed();
+    setTimeout(() => {
+      fn();
+      this.sheetOpen = true;
+      this.changed(true);
+      setTimeout(() => { this.fading = false; this.changed(); }, 60);
+    }, 380);
+  }
+}
+
+export const game = new Game();
+Object.assign(window, { game });

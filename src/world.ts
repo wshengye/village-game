@@ -9,8 +9,9 @@ export const LAND = 160;
 /** Ground height of the flat land the camp sits on. */
 export const PLAIN = 1.0;
 
-/** Water height per season. Spring floods the low corner of the field. */
-export const WATER_LEVEL = { spring: 0.8, summer: 0.42, autumn: 0.48, winter: 0.4 } as const;
+/** Water height per season, and when the spring flood comes (normal and hard springs). */
+export const WATER_LEVEL = { spring: 0.5, summer: 0.42, autumn: 0.48, winter: 0.4 } as const;
+export const FLOOD_LEVEL = { normal: 0.8, hard: 0.9 } as const;
 
 /** The river's centre line: in from the north-west highlands, round the camp's north and east sides, out east to the sea. */
 export const RIVER: [number, number][] = [
@@ -20,15 +21,26 @@ export const RIVER: [number, number][] = [
 /** Half the river's width at the waterline, in metres. */
 export const RIVER_HALF = 4.2;
 
-/** Campfire and the round huts of the three founding families. Doors face the fire. */
+/** The campfire, at the heart of the camp. */
 export const FIRE: [number, number] = [0, 0];
-export const HUTS: { x: number; z: number; r: number; family: string }[] = [
-  { x: -7.5, z: -4.5, r: 2.3, family: 'Ashford' },
-  { x: -6.5, z: 6.5, r: 2.1, family: 'Furrow' },
-  { x: 4.5, z: 8.5, r: 2.2, family: 'Reed' },
+/**
+ * Where huts can stand, in the order they're used. Doors face the fire. The first one is standing
+ * when the families arrive. Add more sites here for bigger villages.
+ */
+export const HUT_SITES: { x: number; z: number; r: number }[] = [
+  { x: 4.5, z: 8.5, r: 2.2 },
+  { x: -7.5, z: -4.5, r: 2.3 },
+  { x: -6.5, z: 6.5, r: 2.1 },
+  { x: 7.5, z: -7.5, r: 2.0 },
+  { x: -1.0, z: 12.0, r: 2.1 },
+  { x: -11.0, z: 9.5, r: 2.0 },
+  { x: -13.5, z: -7.0, r: 2.1 },
+  { x: 1.5, z: 17.5, r: 2.0 },
+  { x: -6.0, z: 15.5, r: 2.0 },
+  { x: -12.0, z: 14.5, r: 2.0 },
 ];
-/** The second Ashford hut, still a frame of poles (from the year-one story). */
-export const HUT_FRAME = { x: 7.5, z: -7.5, r: 2.0 };
+/** The store pit: a lined pit under a low thatched cap, beside the longhouse. */
+export const PIT_SITE = { x: 3.6, z: -12.2, r: 1.3 };
 /** The shared longhouse where everyone gathers in a hard winter. */
 export const LONGHOUSE = { x: -4, z: -12.5, length: 10, width: 4.6, angle: 0.18 };
 /** Woodpile and chopping stump, on the forest side. */
@@ -38,8 +50,10 @@ export const RACKS = { x: 10, z: -13.5 };
 export const CANOE = { x: 14.5, z: -14.6, angle: 0.55 };
 /** The first field: low ground inside the bend, east of the camp. Its north-east corner floods in spring. */
 export const FIELD = { x0: 9, z0: -4, x1: 20, z1: 9 };
+/** Where more fields can be cleared, in order. The first is the field above. */
+export const FIELD_SITES = [FIELD, { x0: 8, z0: 12.5, x1: 19, z1: 21 }, { x0: -10, z0: 20, x1: 1, z1: 28 }];
 /** A standing stone marking the camp, and a few boulders. */
-export const STONE = { x: -2.5, z: -6.8 };
+export const STONE = { x: 2.8, z: -8.2 }; // off to the side, clear of the path to the longhouse door
 export const BOULDERS: [number, number, number][] = [[-18, -10, 1.3], [16, 15, 1.0], [-24, 12, 1.6], [26, -22, 1.2], [-9, 19, 0.9]];
 
 /** Worn paths between the fire and everything else (pairs of points). */
@@ -74,6 +88,29 @@ export function pathDist(x: number, z: number): number {
 
 export function inField(x: number, z: number): boolean {
   return x > FIELD.x0 && x < FIELD.x1 && z > FIELD.z0 && z < FIELD.z1;
+}
+
+/** One planting spot. `low` spots (in the first field) go under water when the spring flood comes. */
+export interface FieldCell { x: number; z: number; low: boolean; rank: number; field: number }
+const cellCache = new Map<number, FieldCell[]>();
+/** A field as rows of planting spots, 0.9 m apart. `rank` (0–1) is the order they're sown and reaped in. */
+export function fieldCells(field = 0): FieldCell[] {
+  const hit = cellCache.get(field);
+  if (hit) return hit;
+  const F = FIELD_SITES[field];
+  const out: FieldCell[] = [];
+  for (let x = F.x0 + 0.7; x < F.x1 - 0.3; x += 0.9) {
+    for (let z = F.z0 + 0.6; z < F.z1 - 0.3; z += 0.9) {
+      out.push({ x, z, low: field === 0 && heightAt(x, z) < FLOOD_LEVEL.normal - 0.02, rank: hash2(x * 3.1, z * 5.7, 12), field });
+    }
+  }
+  cellCache.set(field, out);
+  return out;
+}
+/** Share of the first field in the low corner that floods. */
+export function lowShare(): number {
+  const c = fieldCells(0);
+  return c.filter((k) => k.low).length / c.length;
 }
 
 /** Ground height at a point. */
@@ -135,7 +172,9 @@ export function plants(): Plant[] {
   const blocked = (x: number, z: number, r: number) => {
     if (Math.hypot(x, z) < 15 + r) return true; // the clearing
     if (riverDist(x, z) < RIVER_HALF + 1.2) return true;
-    if (x > FIELD.x0 - 2 && x < FIELD.x1 + 2 && z > FIELD.z0 - 2 && z < FIELD.z1 + 2) return true;
+    for (const F of FIELD_SITES) if (x > F.x0 - 2 && x < F.x1 + 2 && z > F.z0 - 2 && z < F.z1 + 2) return true;
+    for (const h of HUT_SITES) if (Math.hypot(x - h.x, z - h.z) < h.r + 2.5) return true;
+    if (Math.hypot(x - PIT_SITE.x, z - PIT_SITE.z) < 3) return true;
     if (pathDist(x, z) < 1.6) return true;
     return false;
   };

@@ -55,6 +55,30 @@ export const TIMES: Record<TimeOfDay, TimeLook> = {
   },
 };
 
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+};
+const mixAngle = (a: number, b: number, t: number) => {
+  const d = ((b - a + 540) % 360) - 180;
+  return a + d * t;
+};
+
+/** A time of day between the presets: 0 = day, 1 = dusk, 2 = night (and anything in between). */
+export function timeAt(t: number): TimeLook {
+  const k = Math.max(0, Math.min(2, t));
+  const [a, b, f] = k <= 1 ? [TIMES.day, TIMES.dusk, k] : [TIMES.dusk, TIMES.night, k - 1];
+  const out = {} as Record<string, unknown>;
+  for (const key of Object.keys(a) as (keyof TimeLook)[]) {
+    const va = a[key], vb = b[key];
+    out[key] = typeof va === 'string' ? mixHex(va, vb as string, f) : key === 'sunFrom' ? mixAngle(va, vb as number, f) : va + ((vb as number) - va) * f;
+  }
+  return out as unknown as TimeLook;
+}
+
+/** The nearest named time, for things that come in steps (the weather, the villagers' habits). */
+export const namedTime = (t: number): TimeOfDay => (t < 0.5 ? 'day' : t < 1.5 ? 'dusk' : 'night');
+
 export interface SeasonLook {
   /** How much snow lies on the ground and roofs (0..1), and how much of the river freezes (0..1). */
   snow: number;

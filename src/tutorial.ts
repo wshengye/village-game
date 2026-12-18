@@ -1,0 +1,198 @@
+// The first year, taught by Maud Reed, the oldest of the founders. Each step says what to do and
+// points at it; it moves on by itself once you've done it (or when you press Next).
+// Steps follow the year-one story in docs/GDD.md §17. Edit the words freely.
+
+import type { GameState, Moment } from './sim/types';
+import { familyById, pendingCosts } from './sim/sim';
+
+export interface Step {
+  id: string;
+  /** Is this step about now? */
+  when: (s: GameState) => boolean;
+  /** Has the player done it? (Steps without this wait for Next.) */
+  done?: (s: GameState) => boolean;
+  text: (s: GameState) => string;
+  /** What to point at: a `data-coach` key on screen, or `world:<place>` in the valley. First found wins. */
+  target?: string[];
+  /** Pause the watch while this step is up. */
+  pause?: boolean;
+}
+
+const y1 = (s: GameState) => s.year === 1;
+const plan = (season: number) => (s: GameState) => y1(s) && s.phase === 'plan' && s.season === season;
+const watch = (season: number) => (s: GameState) => y1(s) && s.phase === 'watch' && s.season === season;
+const results = (season: number) => (s: GameState) => y1(s) && s.phase === 'results' && s.season === season;
+const orderOf = (s: GameState, id: string) => familyById(s, id)?.order ?? null;
+const answered = (kind: string) => (s: GameState) => !s.requests.some((r) => r.kind === kind && r.answer === null);
+const logged = (s: GameState, tag: string) => s.log.some((m: Moment) => m.tag === tag);
+/** Within a few days after a moment (so a bell rung later for something else doesn't bring the step back). */
+const soonAfter = (s: GameState, tag: string, days = 5) => {
+  const m = s.log.find((x: Moment) => x.tag === tag);
+  return !!m && s.day <= m.day + days;
+};
+
+export const STEPS: Step[] = [
+  // ── Spring: the council ──
+  {
+    id: 'welcome', when: plan(0),
+    text: () => 'Three families walked over the hills to settle at the river bend: the Ashfords, the Furrows and us Reeds. Fourteen souls, one hut, a longhouse and food for a season. I’m Maud, the oldest of the Reeds. Let me show you how we live.',
+  },
+  {
+    id: 'council', when: plan(0), target: ['council'],
+    text: () => 'Each season begins here, by the fire. You speak only to the head of each family, and each head takes one order for the whole season.',
+  },
+  {
+    id: 'furrow', when: plan(0), target: ['order:furrow:work'], done: (s) => orderOf(s, 'furrow')?.kind === 'work',
+    text: () => 'The Furrows are farmers, and spring is for sowing. Tell Wen Furrow to sow the river field.',
+  },
+  {
+    id: 'reed', when: plan(0), target: ['order:reed:work'], done: (s) => orderOf(s, 'reed')?.kind === 'work',
+    text: () => 'My son Oswin’s family fish. Spring catches are fair. Send the Reeds to the river.',
+  },
+  {
+    id: 'ashford', when: plan(0), target: ['build:ashford:hut', 'order:ashford:build'], done: (s) => orderOf(s, 'ashford')?.kind === 'build',
+    text: () => 'Two families are packed into the longhouse, and that wears on everyone. Have Bram Ashford build a hut. A hut takes 40 wood; the Ashfords cut what they need.',
+  },
+  {
+    id: 'hut-request', when: plan(0), target: ['request:hut'], done: answered('hut'),
+    text: () => 'Heads bring requests too. Saying yes keeps their trust; saying no costs some. Answer Bram.',
+  },
+  {
+    id: 'signs', when: plan(0), target: ['signs'],
+    text: () => 'Now read the signs. The river is high with meltwater, so the low corner of the field may flood. We elders are right about six times in ten.',
+  },
+  {
+    id: 'forecast', when: plan(0), target: ['forecast'],
+    text: () => 'This is where your plan leads if the signs are right: what the stores will hold when spring ends. Change an order and it changes.',
+  },
+  {
+    id: 'begin', when: plan(0), target: ['begin'], done: (s) => s.phase !== 'plan',
+    text: () => 'There’s no hurry: the season waits until you’re ready. When you are, begin spring.',
+  },
+
+  // ── Spring: the watch ──
+  {
+    id: 'speed', when: (s) => watch(0)(s) && s.day < 8, target: ['speed'], done: (s) => s.day >= 5,
+    text: () => 'Now the season plays out, a few seconds a day. Watch them work. Space pauses; you can speed things up here.',
+  },
+  {
+    id: 'flood', when: (s) => watch(0)(s) && logged(s, 'floodSoon') && !logged(s, 'flood'), target: ['bell'], done: (s) => s.bell, pause: true,
+    text: () => 'The river’s rising fast! By tomorrow the low corner of the field will be under water, and anyone working there could be swept off their feet. Ring the bell to call everyone in.',
+  },
+  {
+    id: 'all-clear', when: (s) => watch(0)(s) && s.bell && soonAfter(s, 'floodPeak'), target: ['bell'], done: (s) => !s.bell, pause: true,
+    text: () => 'The water has stopped rising. Sound the all-clear so everyone gets back to work. You get two emergency orders a season, so use them when they count.',
+  },
+  {
+    id: 'spring-report', when: results(0), target: ['moments'],
+    text: () => 'Each season ends with a report. Every moment says why it happened, so you can plan better next time.',
+  },
+  {
+    id: 'spring-next', when: results(0), target: ['next'], done: (s) => s.phase !== 'results',
+    text: () => 'On to summer.',
+  },
+
+  // ── Summer ──
+  {
+    id: 'carry', when: plan(1), target: ['order:ashford:work'],
+    text: (s) => (orderOf(s, 'ashford')?.kind === 'work'
+      ? 'Orders carry over, so you only change what needs changing. The Ashfords finished their hut and went back to cutting wood. Good: winter eats firewood like nothing else, so let them cut all summer.'
+      : 'Orders carry over, so you only change what needs changing. Winter eats firewood like nothing else: have the Ashfords cut wood all summer.'),
+  },
+  {
+    id: 'ox', when: plan(1), target: ['request:ox'], done: answered('ox'),
+    text: () => 'Old Wen wants an ox. There are none here, but the trader comes up the river in autumn. Saying yes is a promise: keep it then, or he’ll remember.',
+  },
+  {
+    id: 'settlers', when: plan(1), target: ['request:settlers'], done: answered('settlers'),
+    text: () => 'A family of gatherers asks to join us. More mouths, but more hands too, and summer is rich with berries and roots. Your choice.',
+  },
+  {
+    id: 'summer-begin', when: plan(1), target: ['forecast', 'begin'],
+    text: () => 'The signs say a dry summer: smaller crops, a lower river. The Furrows will weed the field and forage with their spare hands. Begin when you’re ready.',
+  },
+
+  // ── Autumn ──
+  {
+    id: 'harvest', when: plan(2), target: ['help:ashford:furrow', 'order:ashford:help'], done: (s) => orderOf(s, 'ashford')?.kind === 'help',
+    text: () => 'Autumn is the harvest race. The first frost should come around day 22, and whatever is still in the field is lost. The Furrows can’t bring it all in alone: have the Ashfords help them. They’ll go back to cutting wood when the harvest is in.',
+  },
+  {
+    id: 'trader', when: (s) => plan(2)(s) && !!s.trader, target: ['trader'],
+    // if Wen was promised an ox, this step waits until it's bought; otherwise press Next
+    done: (s) => s.promises.some((p) => p.kind === 'ox') && !!s.trader?.some((t) => t.id === 'ox' && t.bought),
+    text: (s) => (s.promises.some((p) => p.kind === 'ox')
+      ? 'The trader has come up the river. You promised Wen an ox, and here’s one: buy it. Promises kept build trust; promises broken are remembered.'
+      : 'The trader has come up the river. Anything you buy is paid for in food or wood when the season begins.'),
+  },
+  {
+    id: 'feast', when: plan(2), target: ['request:feast'], done: answered('feast'),
+    text: (s) => {
+      const left = s.food - pendingCosts(s).food;
+      return left < 40
+        ? `Oswin wants a feast, and it would cost 40 food. After what you’ve spent we have ${Math.max(0, Math.round(left))} until the harvest comes in, so not this time. My son will grumble, but he’ll understand. You can’t give everyone everything: choosing is the job.`
+        : 'Oswin wants a feast. It costs 40 food, but a happy family works harder and trusts you more.';
+    },
+  },
+
+  // ── Winter ──
+  {
+    id: 'winter', when: plan(3), target: ['stat:wood'],
+    text: () => 'Winter is the real test. Every home burns a load of wood a day or more, and nothing grows. Keep an eye on the woodpile.',
+  },
+  {
+    id: 'furrow-winter', when: plan(3), target: ['help:furrow:reed', 'order:furrow:help'], done: (s) => orderOf(s, 'furrow')?.kind !== 'work',
+    text: () => 'There’s nothing to farm in winter. Send the Furrows to help the Reeds fish through the ice, or to help cut wood.',
+  },
+  {
+    id: 'blizzard', when: (s) => watch(3)(s) && logged(s, 'blizzardSoon') && !logged(s, 'blizzard'), target: ['bell'], done: (s) => s.bell, pause: true,
+    text: () => 'Black clouds over the north hills: a blizzard is coming. Anyone caught outside could freeze. Ring the bell.',
+  },
+  {
+    id: 'blizzard-clear', when: (s) => watch(3)(s) && s.bell && soonAfter(s, 'blizzardEnd') && !logged(s, 'woodLow'), target: ['bell'], done: (s) => !s.bell, pause: true,
+    text: () => 'The blizzard has blown itself out. Sound the all-clear.',
+  },
+  {
+    id: 'wood-low', when: (s) => watch(3)(s) && logged(s, 'woodLow'), target: ['bell', 'stat:wood'], done: (s) => s.bell || s.uses === 0, pause: true,
+    text: (s) => (s.uses > 0
+      ? 'The woodpile is nearly gone. Ring the bell and everyone shares one fire in the longhouse, which burns far less than every hearth at once. Leave it ringing until spring.'
+      : 'The woodpile is nearly gone, and you’ve used your emergency orders. We’ll huddle and hope. Next winter, cut more wood in autumn.'),
+  },
+  {
+    id: 'maud-ill', when: (s) => watch(3)(s) && s.log.some((m) => m.tag === 'ill'), pause: true,
+    text: () => 'I’ve caught a chill. Don’t fret: the old feel winter most. The ill don’t work but still eat, and rest by the fire mends them.',
+  },
+
+  // ── The year's end ──
+  {
+    id: 'gift', when: (s) => y1(s) && s.phase === 'yearEnd', target: ['gifts'], done: (s) => !!s.giftChosen,
+    text: () => 'We came through our first year! Each winter’s end brings a gift. Choose one.',
+  },
+  {
+    id: 'marriage', when: (s) => y1(s) && s.phase === 'yearEnd', target: ['request:marriage'], done: answered('marriage'),
+    text: () => 'Tam Furrow and my granddaughter Rosa want to marry. A farmer and a fisher: who knows what their children will take to? Bless it, and they’ll found a family of their own once there’s a free hut.',
+  },
+  {
+    id: 'farewell', when: (s) => y1(s) && s.phase === 'yearEnd', target: ['start-year'], done: (s) => s.year > 1,
+    text: () => 'That’s all I can teach you. From here the seasons are yours: the signs won’t always be right, and the families will want more. More huts, more fields, more people… one day, a town. Good luck, chief.',
+  },
+];
+
+/** The step to show now, if any. */
+export function currentStep(s: GameState | null): Step | null {
+  if (!s || !s.tutorial.on) return null;
+  for (const st of STEPS) {
+    if (s.tutorial.seen.includes(st.id)) continue;
+    if (!st.when(s)) continue;
+    if (st.done?.(s)) continue;
+    return st;
+  }
+  return null;
+}
+
+/** Steps whose job is done get marked as seen, so they never come back. */
+export function settleSteps(s: GameState): string[] {
+  const out: string[] = [];
+  for (const st of STEPS) if (!s.tutorial.seen.includes(st.id) && st.done && st.when(s) && st.done(s)) out.push(st.id);
+  return out;
+}
