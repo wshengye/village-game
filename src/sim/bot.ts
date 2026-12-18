@@ -168,7 +168,15 @@ function answerNew(s: GameState, r: Request): boolean {
   if (r.kind === 'heir') { S.answer(s, r.id, 'favoured'); return true; }
   // town: grant a group what it asks when it's affordable, and help a village in a good year
   if (r.kind === 'group') { S.answer(s, r.id, S.canPay(s, r.options[0].cost ?? {}) && s.food > S.dailyFood(s) * 30 ? 'approve' : 'refuse'); return true; }
-  if (r.kind === 'help') { S.answer(s, r.id, s.food > S.dailyFood(s) * 90 ? 'approve' : 'refuse'); return true; }
+  if (r.kind === 'help') { S.answer(s, r.id, s.food > S.dailyFood(s) * (S.villageById(s, String(r.data?.village))?.joined !== undefined ? 50 : 90) ? 'approve' : 'refuse'); return true; }
+  if (r.kind === 'join' || r.kind === 'chief') { S.answer(s, r.id, r.options[0].id); return true; }
+  if (r.kind === 'ultimatum') {
+    // keep the peace: pay if there's coin or food to spare, else give the land up, else a marriage
+    const ok = (id: string) => r.options.find((o) => o.id === id && S.canPay(s, o.cost ?? {}));
+    const pick = ok('pay') ?? (s.food > S.dailyFood(s) * 60 ? ok('food') : undefined) ?? ok('give') ?? ok('marry') ?? ok('food');
+    S.answer(s, r.id, pick?.id ?? 'refuse');
+    return true;
+  }
   return false;
 }
 
@@ -183,9 +191,14 @@ function botTown(s: GameState): void {
     const v = [...region.villages].filter((x) => x.looksTo !== 'us').sort((a, b) => (b.lean.us ?? 0) - (a.lean.us ?? 0))[0];
     if (v && s.food > eat * 80) S.planEnvoy(s, { to: v.id, action: 'gift' });
     if (v && s.goods.wares + s.goods.cloth >= 10) S.planEnvoy(s, { to: v.id, action: 'trade' });
+    // a peace pact with whoever is eyeing land, when friendly enough; roads to the joined towns
+    for (const r of region.rivals) if (S.envoyChoices(s, r.id).find((c) => c.action === 'pact')?.can) S.planEnvoy(s, { to: r.id, action: 'pact' });
+    const road = S.joinedTowns(s).find((t) => S.canRoad(s, t.id)) ?? region.plots.find((p) => p.owner === 'us' && S.canRoad(s, p.id));
+    if (road && S.canPay(s, S.roadCost(road.id), 2)) S.planRoad(s, road.id);
   }
+  if (S.decreesOpen(s) && !s.decrees.length) { S.toggleDecree(s, 'marketPeace'); S.toggleDecree(s, 'grainLaw'); }
   if (s.market && !s.market.closed && s.food < eat * 40 && s.goods.coin >= (s.market.prices.food ?? 99)) S.orderLots(s, 'food', Math.min(5, Math.floor(s.goods.coin / (s.market.prices.food ?? 99))));
-  if (!S.affordable(s) && region) region.envoys = [];
+  if (!S.affordable(s) && region) { region.envoys = []; region.roadPlan = null; }
   if (!S.affordable(s) && s.market) s.market.orders = {};
 }
 

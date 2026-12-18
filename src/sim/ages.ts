@@ -42,7 +42,7 @@ export const STAGES: StageDef[] = [
   { name: 'hamlet', people: 25, needs: ['pit', 'granary'], brings: 'Food now spoils in store unless it’s kept safe, wild animals come closer, and the trader visits.' },
   { name: 'village', people: 60, needs: ['shrine'], brings: 'Festivals matter more, sickness can spread, the soil wears out, dry summers bring fire, and raiders take notice.' },
   { name: 'town', people: 150, needs: ['market'], brings: 'The families act in groups, the share becomes a tax, prices rise and fall, and scouts meet the neighbours.' },
-  { name: 'capital', people: 400, needs: ['greathall'], brings: 'Other towns look to you. Decrees, treaties and the nation map.' },
+  { name: 'capital', people: 400, needs: ['greathall'], brings: 'The seat of a nation: 400 people across River Bend and its towns, with a great hall and at least one town joined. The great hall can make decrees.' },
 ];
 
 export const GOODS: Record<Good, { name: string; icon: string; age: number; note: string }> = {

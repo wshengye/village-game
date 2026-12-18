@@ -35,6 +35,8 @@ export interface Person {
   bornTo?: string;
   /** Away at a place of learning (no work), until this year. */
   schoolUntil?: number;
+  /** Away at the library rather than the shrine school. */
+  atLibrary?: boolean;
   /** Their own nature: when they head the family, it becomes the family's temperament. */
   temper?: Temperament;
   /** Caught this season's fever (ill with it now, or over it and safe from it until the season ends). */
@@ -173,7 +175,7 @@ export interface Choice {
 export type RequestKind =
   | 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools'
   | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp'
-  | 'fallow' | 'school' | 'loan';
+  | 'fallow' | 'school' | 'loan' | 'chief' | 'ultimatum';
 
 export interface Request {
   id: number;
@@ -375,6 +377,34 @@ export interface GameState {
   noCreditUntil: number;
   /** The region map, once the scouts have met the neighbours (town stage). */
   region: Region | null;
+
+  // ── Capital and nation ──
+  /** River Bend's chief (from the town stage): who, from which family, and since when. */
+  chief: { person: number; family: string; since: number } | null;
+  /** The great hall's decrees in force (the capital). */
+  decrees: DecreeId[];
+}
+
+/** What a joined town can work at. */
+export type TownGood = 'food' | 'wood' | 'stone' | 'ore' | 'cloth' | 'wares';
+export type DecreeId = 'marketPeace' | 'levy' | 'grainLaw' | 'feastDays' | 'openGates' | 'charters';
+
+/** A treaty with a rival: a trade deal (2 lots a season at the plain price) or a peace pact. */
+export interface Treaty {
+  with: string;
+  kind: 'buy' | 'sell' | 'pact';
+  good?: Stock;
+  /** The season number it lasts until. */
+  until: number;
+}
+
+/** A war at the end of this season, after an ultimatum was refused: who, and over what. */
+export interface War {
+  with: string;
+  /** The land in dispute, or null when they wanted payment. */
+  plot: string | null;
+  /** What they demanded instead of land. */
+  demand?: Cost;
 }
 
 /** The town's groups: families sharing a kind of work, and the elders. */
@@ -404,6 +434,12 @@ export interface Region {
   envoys: Envoy[];
   /** Families who went out to hold a piece of land. */
   outposts: Outpost[];
+  /** Places joined to River Bend by a road, and the road being built this season. */
+  roads: string[];
+  roadPlan: string | null;
+  treaties: Treaty[];
+  /** A war to be settled at the end of this season. */
+  war: War | null;
 }
 
 export interface Rival {
@@ -418,6 +454,9 @@ export interface Rival {
   met: number;
   /** Land they mean to claim next season (the scouts saw them marking it out). */
   eyeing: string | null;
+  /** Seasons in a row they've been hostile, and the season number a truce lasts until. */
+  hostile: number;
+  truceUntil: number;
 }
 
 export interface FreeVillage {
@@ -425,8 +464,15 @@ export interface FreeVillage {
   people: number;
   /** How far it leans towards each nation, 0–100 ('us' is River Bend). */
   lean: Record<string, number>;
-  /** Who it looks to now (70 or more), once it has said so. */
+  /** Who it looks to now (70 or more), once it has said so, and since which season (for River Bend). */
   looksTo: string | null;
+  friendSince?: number;
+  /** When it last asked to join (season number). */
+  asked?: number;
+  /** Joined River Bend as one of its towns: since when, how loyal (0–100), and what it works at. */
+  joined?: number;
+  loyalty?: number;
+  focus?: TownGood;
 }
 
 export interface LandPlot {
@@ -435,7 +481,7 @@ export interface LandPlot {
   owner: string | null;
 }
 
-export type EnvoyAction = 'gift' | 'trade' | 'marriage' | 'festival' | 'outpost' | 'warn';
+export type EnvoyAction = 'gift' | 'trade' | 'marriage' | 'festival' | 'outpost' | 'warn' | 'buy' | 'sell' | 'pact';
 
 export interface Envoy {
   /** A rival, a free village or a piece of land. */

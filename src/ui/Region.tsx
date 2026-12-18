@@ -1,10 +1,12 @@
 // The region map (from the town stage): a painted board of the land beyond the valley. River Bend in
 // the middle, the rival nations, the free villages and the land nobody holds yet. Pick a place to see
-// how things stand there and send an envoy (two a season, three from the Iron age).
+// how things stand there and send an envoy (two a season, three from the Iron age). Once a village has
+// joined, it's the nation map: your towns, the roads that link them, and the treaties with the rivals.
 
 import { useMemo, useState } from 'preact/hooks';
 import * as S from '../sim/sim';
-import { RIVALS, VILLAGES, PLOTS, HOME_AT } from '../sim/neighbours';
+import { RIVALS, VILLAGES, PLOTS, HOME_AT, FOCUS } from '../sim/neighbours';
+import { BALANCE as B } from '../sim/balance';
 import { craftName, cap } from '../sim/crafts';
 import type { EnvoyAction, GameState } from '../sim/types';
 import { useGame } from './bits';
@@ -20,8 +22,9 @@ export function RegionMap() {
   const region = s.region!;
   const place = g.place;
   const left = S.envoysLeft(s);
+  const nation = S.joinedTowns(s).length > 0;
   return (
-    <Sheet title="The region" eyebrow={`Envoys this season: ${left} of ${S.envoysPerSeason(s)} left`} onClose={() => g.openModal(null)} wide>
+    <Sheet title={nation ? 'The nation' : 'The region'} eyebrow={`Envoys this season: ${left} of ${S.envoysPerSeason(s)} left${region.roadPlan ? ' · a road being built' : ''}`} onClose={() => g.openModal(null)} wide>
       <div class="region">
         <Board s={s} place={place} onPick={(p) => g.pick(p)} />
         <aside class="region-side">
@@ -72,6 +75,13 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
   }, []);
   const planned = (id: string) => region.envoys.filter((e) => e.to === id).length;
   const sel = (id: string) => (place === id ? 'sel' : '');
+  const at = (id: string) => VILLAGES[id]?.at ?? PLOTS[id]?.at;
+  /** A road from River Bend, bowed a little so it doesn't run dead straight. */
+  const roadPath = (id: string) => {
+    const [x, y] = at(id)!, [hx, hy] = HOME_AT;
+    const mx = (x + hx) / 2 + (y - hy) * 0.12, my = (y + hy) / 2 - (x - hx) * 0.12;
+    return `M ${hx} ${hy} Q ${mx} ${my} ${x} ${y}`;
+  };
   return (
     <svg class="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The region map" onClick={(e) => { if (e.target === e.currentTarget) onPick(null); }}>
       <defs>
@@ -108,6 +118,16 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
         ))}
         {deco.reeds.map(([x, y], i) => <path key={`r${i}`} d={`M ${x} ${y} l -3 -10 M ${x} ${y} l 1 -12 M ${x} ${y} l 4 -9`} stroke="#6c7a52" stroke-width="1.3" fill="none" />)}
       </g>
+      {/* roads, under everything else */}
+      <g pointer-events="none">
+        {region.roads.filter(at).map((id) => (
+          <g key={`road-${id}`}>
+            <path d={roadPath(id)} fill="none" stroke="#7d5f38" stroke-width="6" stroke-linecap="round" opacity="0.55" />
+            <path d={roadPath(id)} fill="none" stroke="#e8d3a6" stroke-width="2" stroke-dasharray="7 6" stroke-linecap="round" />
+          </g>
+        ))}
+        {region.roadPlan && at(region.roadPlan) && <path d={roadPath(region.roadPlan)} fill="none" stroke="#7d5f38" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.8" />}
+      </g>
       {/* the land */}
       {region.plots.map((p) => {
         const d = PLOTS[p.id], [x, y] = d.at;
@@ -129,17 +149,27 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
         const d = VILLAGES[v.id], [x, y] = d.at;
         const rival = region.rivals.map((r) => r.id).sort((a, b) => (v.lean[b] ?? 0) - (v.lean[a] ?? 0))[0];
         const us = v.lean.us ?? 0, them = rival ? v.lean[rival] ?? 0 : 0;
+        const joined = v.joined !== undefined;
         return (
-          <g key={v.id} class={`spot ${sel(v.id)}`} onClick={() => onPick(v.id)} tabIndex={0} role="button" aria-label={d.name}>
+          <g key={v.id} class={`spot ${sel(v.id)}`} onClick={() => onPick(v.id)} tabIndex={0} role="button" aria-label={joined ? `${d.name}, one of your towns` : d.name}>
             <circle cx={x} cy={y} r="30" class="hit" />
-            {v.looksTo && <circle cx={x} cy={y} r="24" fill="none" stroke={colourOf(v.looksTo)} stroke-width="3" />}
+            {joined && <circle cx={x} cy={y} r="24" fill="#f3e4bd" fill-opacity="0.7" stroke={US_COLOUR} stroke-width="3.5" />}
+            {!joined && v.looksTo && <circle cx={x} cy={y} r="24" fill="none" stroke={colourOf(v.looksTo)} stroke-width="3" />}
             <Hut x={x - 9} y={y + 3} /><Hut x={x + 8} y={y + 6} /><Hut x={x} y={y - 6} />
+            {joined && <path d={`M ${x + 14} ${y - 10} l 0 -20 l 12 4 l -12 4`} fill={US_COLOUR} stroke="#3b2d1d" stroke-width="1" />}
             <text x={x} y={y + 38} class="label">{d.name}</text>
-            <g transform={`translate(${x - 30} ${y + 44})`}>
-              <rect width="60" height="6" rx="3" fill="#6b5a44" opacity="0.25" />
-              <rect width={(us / 100) * 60} height="6" rx="3" fill={US_COLOUR} />
-              {rival && <rect x={60 - (them / 100) * 60} width={(them / 100) * 60} height="6" rx="3" fill={colourOf(rival)} opacity="0.85" />}
-            </g>
+            {joined ? (
+              <g transform={`translate(${x - 30} ${y + 44})`}>
+                <rect width="60" height="6" rx="3" fill="#6b5a44" opacity="0.25" />
+                <rect width={((v.loyalty ?? 0) / 100) * 60} height="6" rx="3" fill={(v.loyalty ?? 0) < 40 ? '#b8503a' : US_COLOUR} />
+              </g>
+            ) : (
+              <g transform={`translate(${x - 30} ${y + 44})`}>
+                <rect width="60" height="6" rx="3" fill="#6b5a44" opacity="0.25" />
+                <rect width={(us / 100) * 60} height="6" rx="3" fill={US_COLOUR} />
+                {rival && <rect x={60 - (them / 100) * 60} width={(them / 100) * 60} height="6" rx="3" fill={colourOf(rival)} opacity="0.85" />}
+              </g>
+            )}
             {planned(v.id) > 0 && <Envoy x={x + 26} y={y - 20} />}
           </g>
         );
@@ -152,7 +182,8 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
             <circle cx={x} cy={y} r="34" class="hit" />
             <Town x={x} y={y} colour={d.colour} />
             <text x={x} y={y + 40} class="label big">{cap(d.name)}</text>
-            <text x={x} y={y + 56} class="label small rel">{S.relationWord(r.relations)}</text>
+            <text x={x} y={y + 56} class="label small rel">{S.relationWord(r.relations)}{S.pactWith(s, r.id) ? ' · pact' : ''}</text>
+            {region.war?.with === r.id && <text x={x - 30} y={y - 22} class="eye" fill="#b8503a">⚔</text>}
             {planned(r.id) > 0 && <Envoy x={x + 30} y={y - 22} />}
           </g>
         );
@@ -224,10 +255,12 @@ function Compass() {
 function Overview({ s }: { s: GameState }) {
   const region = s.region!;
   const us = S.pullOf(s, 'us');
+  const towns = S.joinedTowns(s);
   return (
     <div class="place">
-      <h3>Beyond the valley</h3>
-      <p class="lede small">Pick a place on the map. Envoys carry gifts, fair trade, festival invitations and marriages; a family can go out to hold free land.</p>
+      <h3>{towns.length ? 'River Bend and its towns' : 'Beyond the valley'}</h3>
+      {towns.length > 0 && <p class="lede small">{S.nationPeople(s)} people across the nation: {S.peopleCount(s)} in River Bend, and {towns.map((v) => `${Math.round(v.people)} in ${VILLAGES[v.id].name}`).join(', ')}.</p>}
+      <p class="lede small">Pick a place on the map. Envoys carry gifts, fair trade, festival invitations and marriages{S.treatiesOpen(s) ? ', and agree trade deals and peace pacts' : ''}; a family can go out to hold free land{S.roadsOpen(s) ? ', and a road can link a place to River Bend' : ''}.</p>
       <h4>Why settlers choose</h4>
       <PullBar name="River Bend" value={us} colour={US_COLOUR} />
       {region.rivals.map((r) => <PullBar key={r.id} name={cap(RIVALS[r.id].name)} value={S.pullOf(s, r.id)} colour={RIVALS[r.id].colour} />)}
@@ -265,7 +298,14 @@ function Home({ s }: { s: GameState }) {
 function RivalPanel({ s, id }: { s: GameState; id: string }) {
   const r = S.rivalById(s, id)!;
   const d = RIVALS[id];
-  const held = s.region!.plots.filter((p) => p.owner === id).map((p) => PLOTS[p.id].name.toLowerCase());
+  const region = s.region!, now = S.seasonNo(s);
+  const held = region.plots.filter((p) => p.owner === id).map((p) => PLOTS[p.id].name.toLowerCase());
+  const treaties = region.treaties.filter((t) => t.with === id).map((t) => {
+    const yrs = Math.ceil((t.until - now) / 4);
+    if (t.kind === 'pact') return `a peace pact (${yrs} yr left)`;
+    const dl = S.dealTerms(id, t.kind);
+    return `${t.kind === 'buy' ? 'buying' : 'selling'} ${dl.amount} ${dl.good} a season for ${dl.coin} coin (${t.until - now} season${t.until - now === 1 ? '' : 's'} left)`;
+  });
   return (
     <div class="place">
       <h3 style={{ color: d.colour }}>{cap(d.name)}</h3>
@@ -276,7 +316,11 @@ function RivalPanel({ s, id }: { s: GameState; id: string }) {
         <dt>Stores</dt><dd>{r.food > 0.75 ? 'full' : r.food > 0.45 ? 'fair' : 'running low'}</dd>
         {held.length > 0 && <><dt>Holds</dt><dd>{held.join(', ')}</dd></>}
         {r.eyeing && <><dt>Has its eye on</dt><dd class="bad">{PLOTS[r.eyeing].name.toLowerCase()}</dd></>}
+        {treaties.length > 0 && <><dt>Treaties</dt><dd>{treaties.join('; ')}</dd></>}
       </dl>
+      {region.war?.with === id && <p class="warn-line">At war: it will be settled at the end of this season.</p>}
+      {!region.war && r.truceUntil > now && <p class="hint">A truce holds for another {Math.ceil((r.truceUntil - now) / 4)} year{r.truceUntil - now > 4 ? 's' : ''}.</p>}
+      {r.hostile >= 2 && r.truceUntil <= now && <p class="warn-line">Hostile for {r.hostile} seasons. At {B.war.hostileFor} they’ll send an ultimatum: gifts, fair trade or a marriage would mend things.</p>}
       <Actions s={s} to={id} />
     </div>
   );
@@ -285,15 +329,65 @@ function RivalPanel({ s, id }: { s: GameState; id: string }) {
 function VillagePanel({ s, id }: { s: GameState; id: string }) {
   const v = S.villageById(s, id)!;
   const d = VILLAGES[id];
+  if (v.joined !== undefined) return <TownPanel s={s} id={id} />;
   const nations = ['us', ...s.region!.rivals.map((r) => r.id)];
   return (
     <div class="place">
       <h3>{d.name}</h3>
-      <p class="lede small">A free village {d.where}, about {v.people} people. {v.looksTo ? `It looks to ${v.looksTo === 'us' ? 'River Bend' : RIVALS[v.looksTo].name}.` : 'It belongs to nobody yet.'}</p>
+      <p class="lede small">A free village {d.where}, about {Math.round(v.people)} people. {v.looksTo ? `It looks to ${v.looksTo === 'us' ? 'River Bend' : RIVALS[v.looksTo].name}.` : 'It belongs to nobody yet.'}</p>
       <h4>Leans towards</h4>
       {nations.map((n) => <PullBar key={n} name={n === 'us' ? 'River Bend' : cap(RIVALS[n].name)} value={v.lean[n] ?? 0} colour={colourOf(n)} />)}
-      <p class="hint">At 70 it looks to that nation. Friends of River Bend send {S.costText(d.sends)} each spring and autumn.</p>
+      <p class="hint">At 70 it looks to that nation. Friends of River Bend send {S.costText(d.sends)} each spring and autumn, and after two years may ask to join you as one of your towns.</p>
       <Actions s={s} to={id} />
+      <RoadAction s={s} to={id} />
+    </div>
+  );
+}
+
+/** A joined town: how loyal it is, what it works at, and what it sends. */
+function TownPanel({ s, id }: { s: GameState; id: string }) {
+  const g = useGame();
+  const v = S.villageById(s, id)!;
+  const d = VILLAGES[id];
+  const loyalty = v.loyalty ?? 0, aim = S.loyaltyTarget(s, v);
+  return (
+    <div class="place">
+      <h3>{d.name}</h3>
+      <p class="lede small">One of River Bend’s towns, {d.where}: about {Math.round(v.people)} people{S.hasRoad(s, id) ? ', on a road' : ''}. This season it sends {S.costText(S.townSends(s, v))}.</p>
+      <PullBar name="Loyalty" value={loyalty} colour={loyalty < 40 ? '#b8503a' : US_COLOUR} />
+      <p class="hint">
+        {aim > loyalty + 1 ? 'Growing more loyal.' : aim < loyalty - 1 ? 'Growing less loyal.' : 'Steady.'} A fair tax{S.hasRoad(s, id) ? '' : ', a road'} and help in hard times keep it loyal; below {B.towns.breakAway} it breaks away.
+      </p>
+      <h4>What it works at</h4>
+      <div class="focus" role="radiogroup" aria-label={`What ${d.name} works at`}>
+        {d.focus.map((f) => (
+          <button key={f} role="radio" aria-checked={v.focus === f} class="chip" onClick={() => g.townWork(id, f)}>{FOCUS[f].label}</button>
+        ))}
+      </div>
+      <RoadAction s={s} to={id} />
+    </div>
+  );
+}
+
+/** Build a road to this place (one a season, from the Iron age). */
+function RoadAction({ s, to }: { s: GameState; to: string }) {
+  const g = useGame();
+  const region = s.region!;
+  const on = region.roadPlan === to;
+  if (S.hasRoad(s, to)) return <p class="hint">A road links it to River Bend.</p>;
+  if (!S.roadsOpen(s) || (!on && !S.canRoad(s, to))) return null;
+  const cost = S.roadCost(to);
+  const busy = !!region.roadPlan && !on;
+  const what = PLOTS[to] ? (S.plotById(s, to)!.owner === 'us' ? 'Its yield goes up by a third.' : `It claims the land for River Bend: carts bring home ${S.costText(S.heldYield(to))} a season, even with no family there.`)
+    : S.villageById(s, to)!.joined !== undefined ? 'It sends more, and is gladder to belong.' : 'They warm to River Bend faster.';
+  return (
+    <div class="envoys">
+      <h4>A road</h4>
+      <button class="trade" aria-pressed={on} disabled={busy || (!on && !S.canPay(s, cost))} onClick={() => g.road(to)} title={busy ? 'One road a season' : ''}>
+        <span class="trade-name">Build a road</span>
+        <span class="trade-cost">{S.costText(cost)}</span>
+        <small>{on ? 'Planned: built by the end of the season. Press again to call it off.' : busy ? 'The road crews are busy elsewhere this season.' : `Takes the season. ${what}`}</small>
+      </button>
     </div>
   );
 }
@@ -307,12 +401,13 @@ function PlotPanel({ s, id }: { s: GameState; id: string }) {
     <div class="place">
       <h3>{d.name}</h3>
       <p class="lede small">
-        {p.owner === 'us' ? `Yours: ${outpost ? S.TheFamily(outpost.family) : 'an outpost'} hold it and send home ${S.costText(d.yields)} a season.`
+        {p.owner === 'us' ? (outpost ? `Yours: ${S.TheFamily(outpost.family)} hold it and send home ${S.costText(d.yields)} a season or so.` : `Yours, with no family on it: carts bring home ${S.costText(S.heldYield(id))} a season. A family there would send more.`)
           : p.owner ? `${cap(RIVALS[p.owner].name)} hold it${d.good ? `, so ${d.good} costs you more at the market` : ''}.`
           : `Nobody holds it yet. Whoever does gets ${S.costText(d.yields)} a season${d.salt ? ' and salt to keep the food' : ''}${d.good ? `, and cheaper ${d.good} at the market` : ''}.`}
       </p>
-      {eyed && !p.owner && <p class="warn-line">{cap(RIVALS[eyed.id].name)} have their eye on it: they’ll take it at the end of this season unless a family of yours holds it first, or you warn them off.</p>}
+      {eyed && !p.owner && <p class="warn-line">{cap(RIVALS[eyed.id].name)} have their eye on it: they’ll take it at the end of this season unless a family of yours holds it first{S.roadsOpen(s) ? ', a road reaches it' : ''}, or you warn them off.</p>}
       <Actions s={s} to={id} />
+      <RoadAction s={s} to={id} />
     </div>
   );
 }

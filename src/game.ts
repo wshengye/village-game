@@ -178,6 +178,9 @@ class Game {
   repay(): void { if (this.s && S.repayLoan(this.s)) this.changed(); }
   envoy(e: Envoy): void { if (this.s) { S.planEnvoy(this.s, e); this.changed(); } }
   pick(place: string | null): void { this.place = place; this.changed(); }
+  road(id: string): void { if (this.s) { S.planRoad(this.s, id); this.changed(); } }
+  townWork(id: string, f: S.TownGood): void { if (this.s) { S.setFocus(this.s, id, f); this.changed(); } }
+  decree(id: S.DecreeId): void { if (this.s) { S.toggleDecree(this.s, id); this.changed(); } }
 
   begin(): void {
     const s = this.s;

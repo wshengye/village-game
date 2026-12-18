@@ -71,7 +71,7 @@ export function settlerRequest(s: GameState, seed: FamilySeed, text: string): vo
     from: null, who: seed.people.find((p) => p.head)?.name ?? seed.name, kind: 'settlers', text,
     data: { seed },
     options: [
-      { id: 'approve', label: `Welcome the ${seed.name}s`, detail: `${seed.people.length} people, ${craftName(seed.craft)}${isNew ? ' (a craft River Bend doesn’t have)' : ''}. They eat ${mouths} food a day and sleep in the longhouse until there’s a home.` },
+      { id: 'approve', label: `Welcome ${theFamily(seed)}`, detail: `${seed.people.length} people, ${craftName(seed.craft)}${isNew ? ' (a craft River Bend doesn’t have)' : ''}. They eat ${mouths} food a day and sleep in the longhouse until there’s a home.` },
       { id: 'refuse', label: 'Turn them away', detail: 'More food for us. They’ll find somewhere else.' },
     ],
   });

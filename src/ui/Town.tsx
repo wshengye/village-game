@@ -1,9 +1,10 @@
-// The town at the council (from the town stage): set the tax, see how each group feels, borrow from
-// the river traders, and buy and sell at the market. Everything is paid when the season begins.
+// The town at the council (from the town stage): the chief, the tax, how each group feels, the great
+// hall's decrees (the capital), borrowing from the river traders, and buying and selling at the
+// market. Everything is paid when the season begins.
 
 import * as S from '../sim/sim';
 import { BALANCE as B } from '../sim/balance';
-import { GROUPS, GROUP_IDS, LOTS } from '../sim/neighbours';
+import { CHIEF_WAYS, DECREES, DECREE_IDS, GROUPS, GROUP_IDS, LOTS } from '../sim/neighbours';
 import { GOODS } from '../sim/ages';
 import type { GameState, Stock } from '../sim/types';
 import { Icon, useGame } from './bits';
@@ -16,7 +17,8 @@ export function TownPanel({ s }: { s: GameState }) {
   const feel = S.taxMood(plan);
   return (
     <section class="group-block town" data-coach="town">
-      <h3>The town <span class="coin-now"><Icon name="coin" size={16} /> {Math.round(s.goods.coin)}</span></h3>
+      <h3>{s.stage >= 4 ? 'The capital' : 'The town'} <span class="coin-now"><Icon name="coin" size={16} /> {Math.round(s.goods.coin)}</span></h3>
+      <Chief s={s} />
       <div class="tax">
         <span class="tax-label">Tax</span>
         <div class="steps" role="radiogroup" aria-label="Tax">
@@ -40,16 +42,53 @@ export function TownPanel({ s }: { s: GameState }) {
             <li key={id} title={GROUPS[id].note}>
               <b>{GROUPS[id].name}</b>
               <span class="muted">{fams.length} {fams.length === 1 ? 'family' : 'families'}</span>
-              <span class={`gmood ${mood < 40 ? 'bad' : mood >= 70 ? 'good' : ''}`}>mood {mood}</span>
+              <span class={`gmood ${mood < 40 ? 'low' : mood >= 70 ? 'high' : ''}`}>mood {mood}</span>
               {st.trouble > 0 ? <span class="tag-bad">making trouble</span>
                 : <span class="grudge" aria-label={`Refused ${st.grudge} of ${B.groups.trouble}`}>{Array.from({ length: B.groups.trouble }, (_, i) => <span key={i} class={i < st.grudge ? 'on' : ''} />)}</span>}
             </li>
           );
         })}
       </ul>
+      {S.decreesOpen(s) && <Decrees s={s} />}
       <Loans s={s} />
       {s.market && <MarketBoard s={s} />}
     </section>
+  );
+}
+
+function Chief({ s }: { s: GameState }) {
+  const c = S.chiefOf(s);
+  if (!c) return <p class="hint chief">No chief yet: the council will choose one.</p>;
+  const t = S.chiefWay(s)!;
+  return (
+    <p class="chief">
+      <span class="muted">Chief</span> <b>{c.p.name} {c.f.name}</b>, {c.p.age} <span class="muted">· {t.toLowerCase()}: {CHIEF_WAYS[t]}</span>
+    </p>
+  );
+}
+
+/** The great hall's decrees: two at a time, each pleasing one group and annoying another. */
+function Decrees({ s }: { s: GameState }) {
+  const g = useGame();
+  const full = s.decrees.length >= B.decrees.max;
+  return (
+    <div class="decrees">
+      <h4>Decrees of the great hall <span class="muted">{s.decrees.length} of {B.decrees.max}</span></h4>
+      <ul>
+        {DECREE_IDS.map((id) => {
+          const d = DECREES[id], on = s.decrees.includes(id);
+          return (
+            <li key={id}>
+              <button class="decree" aria-pressed={on} disabled={!on && full} onClick={() => g.decree(id)}>
+                <b>{d.name}</b>
+                <small>{d.effect}</small>
+                <span class="sway"><span class="plus">+ {GROUPS[d.pleases].short}</span> <span class="minus">− {GROUPS[d.annoys].short}</span></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

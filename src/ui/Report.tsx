@@ -17,6 +17,7 @@ const LEDGER: Record<string, string> = {
   milk: 'milk from the herd', wool: 'sheared', spoiled: 'spoiled in store', bear: 'taken by a bear', worn: 'worn out',
   'worn out': 'worn out', raiders: 'carried off by raiders', fire: 'burned in a fire',
   tax: 'tax', market: 'market day', loans: 'loans', envoys: 'sent with envoys', outposts: 'from the outposts', friends: 'gifts from friends', guards: 'the guards’ pay',
+  towns: 'from your towns', roads: 'building roads', treaties: 'trade deals', war: 'lost in the war', decrees: 'feast days',
 };
 
 export function Results() {

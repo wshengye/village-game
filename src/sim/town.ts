@@ -8,6 +8,7 @@ import type { Cost, Family, GameState, GroupId, Market, Request, Stock } from '.
 import { addStock, clamp, costText, hasBuilt, headOf, moodChange, note, rand, stockOf } from './core';
 import { req } from './families';
 import { newProject } from './work';
+import { chiefWay } from './nation';
 
 export const isTown = (s: GameState) => s.stage >= 3;
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
@@ -33,7 +34,7 @@ export const troubleOn = (s: GameState, g: GroupId) => isTown(s) && (s.groups?.[
 /** How much a family minds the tax: the most any of its groups minds it. */
 const taxCare = (f: Family) => Math.max(...groupsOf(f).map((g) => GROUPS[g].taxCare), 1);
 
-function pleaseGroup(s: GameState, g: GroupId, n: number): void {
+export function pleaseGroup(s: GameState, g: GroupId, n: number): void {
   for (const f of groupFamilies(s, g)) moodChange(f, n);
 }
 
@@ -143,7 +144,7 @@ export function taxIncome(s: GameState, rate = s.tax): number {
     const n = f.members.filter((p) => p.age >= 16 && p.age < 60 && !p.schoolUntil).length;
     hands += n * (groupsOf(f).includes('merchants') ? 2 : 1);
   }
-  return Math.round(hands * rate * B.tax.perHand);
+  return Math.round(hands * rate * B.tax.perHand * (chiefWay(s) === 'Ambitious' ? B.chief.ambitious : 1));
 }
 
 export function setTax(s: GameState, rate: number): void {
@@ -189,7 +190,7 @@ export function openMarket(s: GameState): Market | null {
 }
 
 /** What a lot fetches when sold. */
-export const sellPrice = (s: GameState, g: Stock) => Math.max(1, Math.round((s.market?.prices[g] ?? 0) * B.market.sell));
+export const sellPrice = (s: GameState, g: Stock) => Math.max(1, Math.round((s.market?.prices[g] ?? 0) * (s.decrees?.includes('marketPeace') ? B.decrees.sell : B.market.sell)));
 
 /** Order lots at the market (+ buy, − sell), within what's on hand. */
 export function orderLots(s: GameState, g: Stock, n: number): void {
@@ -338,7 +339,7 @@ export function townSeasonEnd(s: GameState): void {
   for (const g of GROUP_IDS) {
     const st = s.groups[g];
     if (st.trouble > 0 && --st.trouble === 0) st.grudge = 1;
-    if (s.season === 3) st.grudge = Math.max(0, st.grudge - 1);
+    if (s.season === 3) st.grudge = Math.max(0, st.grudge - (chiefWay(s) === 'Steady' ? 2 : 1));
   }
   loansDue(s);
 }

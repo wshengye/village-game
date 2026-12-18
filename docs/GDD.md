@@ -574,8 +574,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M1 | Camp and first year (live, 19 Dec 2026) | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
 | M2 | Families for real (live, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
 | M3 | Village life (live, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
-| **M4** | Town and neighbours (built, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
-| M5 | Capital and nation | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
+| M4 | Town and neighbours (live, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
+| **M5** | Capital and nation (built, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print | harbour, ships, canals, banks, the college, the sea nation |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
@@ -793,6 +793,125 @@ These are first proposals too. The numbers are in the "Town and neighbours" part
 - treaties and war
 - the chief ageing and the succession at the top
 
+### 24.4 M5 as built: the details I proposed
+
+These are first proposals too. The numbers are in the "Capital and nation" part of `src/sim/balance.ts`. The Old Crown, what each town can work at, the decrees and the chief's ways are in `src/sim/neighbours.ts`. The rules are in `src/sim/nation.ts`.
+
+**The chief (from the town stage).**
+- **Choosing:** the council picks a chief from the heads aged 25 or more, one candidate from each group where possible.
+  - The chief's group gains 4 mood, and the other candidates' groups lose 2.
+  - With no answer, the eldest candidate leads.
+- **Succession:** a chief steps down at 68, or when they die or leave, and the council chooses again.
+- **The chief's nature:**
+
+  | Nature | Effect |
+  |---|---|
+  | Steady | grudges fade twice as fast |
+  | Ambitious | 15% more coin from the tax |
+  | Cautious | +4 to the defence |
+  | Proud | fights 20% harder in a war; joined towns +5 loyalty |
+  | Generous | free villages lean 0.5 a season more towards River Bend |
+  | Restless | one more envoy a season |
+
+**Free villages joining (from the town stage).**
+- **Asking to join:** a village that has looked to River Bend for 8 seasons asks to join, with a 35% chance each season. If told "not yet", it asks again a year later.
+- **A joined town:**
+  - Starts at 70 loyalty and works at one of its trades (chosen on the map):
+    - Ashby: timber or farming
+    - Fenwick: farming or cloth
+    - Highcroft: ore, stone or cloth
+    - Millbrook: farming or wares
+  - Each season it sends, for every person living there: 1.5 food, 1 wood, 0.4 stone, 0.3 ore, 0.25 cloth or 0.25 wares (by its trade). That is × (0.5 + loyalty ÷ 200), × 1.3 on a road.
+  - It also sends coin: people × tax × 0.25.
+- **Loyalty:**
+  - It moves a quarter of the way each season towards 65, plus 10 with a road, minus 150 × every point of tax above 20%.
+  - Helping in a hard season adds 15, and refusing costs 15.
+  - Below 25, the town breaks away and is a free village again.
+- **Growth:** a loyal town (50+) grows 1% a season, up to 2.5× its first size. A disloyal one shrinks 2%.
+- **Rivals:** they no longer woo a joined town. They do woo River Bend's friends, unless there's a peace pact.
+- **Changing friends:** a village now changes friends only when another side leads by 15 or more.
+
+**Roads (from the Iron age).**
+- **Building:** one a season, finished by the season's end. It costs 1 stone for every 8 units of distance on the board and 1 wood for every 6 (about 30–60 stone).
+- **To a joined town:** +30% to what it sends, and +10 loyalty.
+- **To a free village:** it leans 1.5 a season more towards River Bend.
+- **To free land:** claims it. Land held without a family on it, by road or won in a war, sends half its yield.
+- **To an outpost:** +30%.
+
+**Treaties.** Agreed by an envoy.
+- **Trade deals (from the Bronze age):** 2 lots a season for a year at the plain price, with no swings for the season or the land. A deal is either buying their good or selling them yours:
+
+  | Rival | Sells you | Buys from you |
+  |---|---|---|
+  | Thornford | food | tools |
+  | Saltmouth | cloth | wares |
+  | The Crag clans | ore | food |
+  | The Old Crown | tools | cloth |
+
+  - A deal needs relations of −14 or better.
+  - Each season it's kept gives +2 relations.
+  - A deal that can't be paid or delivered breaks, for −20 relations.
+- **Peace pacts (from the Iron age):** need relations of 30 or more and last 2 years.
+  - They take no land and don't woo your friends.
+  - Relations rise 1 a season.
+  - The Crag clans don't raid.
+- **Favourite envoys:** each rival counts one kind of envoy double. Thornford likes gifts, Saltmouth fair trade, and the Old Crown marriages.
+
+**Ultimatums and war.**
+- **The ultimatum:** a rival that stays Hostile (−50 or worse) for 4 seasons in a row, with no truce or pact, sends one. You can:
+  - give up one of your plots (any family holding it comes home): +30 relations
+  - pay 60 coin, plus 20 for each age: +25
+  - send 300 food: +25
+  - offer a marriage: +35
+  - stand firm. No answer also counts as standing firm.
+- **The war:** standing firm means war at the season's end, settled in one report.
+  - **Your strength:** the defence, plus joined towns' people ÷ 10, plus 10 for each allied rival, × average mood ÷ 60.
+  - **Theirs:** people ÷ 6 × their might × (0.6 + 0.6 × how well fed they are). Might is 1 for Thornford, 0.8 for Saltmouth, 1.3 for the Crag clans and 1.2 for the Old Crown.
+  - **The odds:** your strength ÷ (yours + theirs).
+- **Winning:** you keep or take the land. 0–1 fighters die, 5% of goods are lost, and moods rise by 4.
+- **Losing:** they take the land or the payment. 1–3 fighters die, 15% of goods are lost, and moods fall by 8.
+- **Who fights:** grown fighters aged 16–59, hunters and wardens first. Nobody under 16 ever dies in a war.
+- **Afterwards:** relations reset to −20, and a 5-year truce follows.
+- **Warnings:** the council is warned from the second hostile season.
+
+**The Kingdoms age.**
+- **The Old Crown** arrives: about 600 people, eyes land 4% of seasons, charm 8.
+- **The library**, once built, takes 4 more youths. They're away 2 years (not 3), with a 50% chance of a new craft (not 35%). The librarian asks in autumn as well as spring.
+
+**The capital.**
+- **What it needs:** 400 people across River Bend and its towns, a great hall, and at least one joined town.
+- **Decrees:** the great hall makes two at a time, which can be changed at any council. Each season one stands, the group it pleases gains 2 mood and the group it annoys loses 2:
+
+  | Decree | Effect | Pleases | Annoys |
+  |---|---|---|---|
+  | Market peace | market sales fetch 90% of the price, not 80% | merchants | guards |
+  | The guard levy | +6 to the defence | guards | merchants |
+  | The grain law | food spoils a quarter less | elders | farmers |
+  | Feast days | a feast every season (30 food), so the festival need is always met | farmers | elders |
+  | Open gates | settlers come 30% more often | merchants | guards |
+  | Town charters | joined towns +10 loyalty, but send a quarter less | elders | merchants |
+
+**On screen.**
+- **The council:** the town panel shows the chief and, in a capital, the decrees.
+- **The nation map:** once a town has joined, the region map becomes the nation map. It shows:
+  - roads, with a dotted line for one being built
+  - joined towns with River Bend's flag and a loyalty bar
+  - "pact" under a rival's relations
+  - a war marker while a war is pending
+- **Panels:**
+  - a joined town's panel: loyalty, its trade and a road
+  - a rival's panel: its treaties, how long it has been hostile, and any truce
+- **Tips:** the eldest gives first-time tips for the chief, joining, ultimatums and decrees.
+- **Family names:** names ending in s, x, ch or sh are now made plural properly (the Marshes, the Banks).
+
+**Pacing check.** Four seeds, 20 years from an Iron-age town, with the test player courting the nearest village every season:
+- **Towns:** three seeds won all four villages as towns (years 33–45). In the fourth, the rivals won them.
+- **Size:** joined towns reached 30–80 people, and the nation 320–440.
+- **Chiefs:** 2–4 per game.
+- **War:** the test player keeps the peace, so no war came. War is tested separately: eight seeds, with no child deaths.
+- **Not reached:** none of these games reached the capital, because the test player doesn't build a great hall.
+- **For the balance pass after M7:** food still piles up in long games.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
@@ -813,7 +932,7 @@ These are first proposals too. The numbers are in the "Town and neighbours" part
 6. **Rivals' names and personalities.** Proposed in 24.3:
    - rivals Thornford, Saltmouth and the Crag clans
    - free villages Ashby, Fenwick, Highcroft and Millbrook
-   Still open: final names, and what each one wants in the Kingdoms age and after.
+   The Kingdoms rival is proposed in 24.4 as "the Old Crown". Still open: final names, and the rivals for Sail and print and for Steam.
 7. **Tone around death.**
    - Elders die and disasters can kill.
    - Should young children be protected from random deaths? (Proposed: yes.)

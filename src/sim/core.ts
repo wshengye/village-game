@@ -40,8 +40,10 @@ export const familyHands = (f: Family) => f.members.reduce((a, p) => a + handsOf
 export const peopleCount = (s: GameState) => s.families.reduce((a, f) => a + f.members.length, 0);
 export const dailyFood = (s: GameState) => s.families.reduce((a, f) => a + f.members.reduce((b, p) => b + eatsOf(p), 0), 0);
 export const familyById = (s: GameState, id: string) => s.families.find((f) => f.id === id);
-export const theFamily = (f: Family | { name: string }) => `the ${f.name}s`;
-export const TheFamily = (f: Family | { name: string }) => `The ${f.name}s`;
+/** "the Reeds", "the Marshes", "the Banks": a family name made plural. */
+export const plural = (name: string) => (/(s|x|z|ch|sh)$/.test(name) ? (name.endsWith('s') ? name : `${name}es`) : `${name}s`);
+export const theFamily = (f: Family | { name: string }) => `the ${plural(f.name)}`;
+export const TheFamily = (f: Family | { name: string }) => `The ${plural(f.name)}`;
 export const fullName = (f: Family, p: Person) => `${p.name} ${f.name}`;
 export const moodWork = (f: Family) => (f.mood < B.moodWork.below ? B.moodWork.slow : f.mood > B.moodWork.above ? B.moodWork.fast : 1);
 export const skillMul = (f: Family) => B.skill[clamp(Math.round(f.skill), 1, 5) - 1];
@@ -208,6 +210,8 @@ export function spoilMul(s: GameState): number {
   // salt from the trader, or from an outpost on the salt flats
   if (s.perks.salt || s.region?.outposts.some((o) => o.plot === 'saltflats')) m *= sp.salt;
   if (s.families.some((f) => f.craft === 'dairy' || f.craft === 'miller')) m *= sp.dairy;
+  // the grain law (a decree of the capital)
+  if (s.decrees?.includes('grainLaw')) m *= B.decrees.grain;
   return m;
 }
 

@@ -271,9 +271,10 @@ export const BALANCE = {
    * The free villages lean towards whoever pulls hardest: `drift` a season at most. Without tending, every
    * lean fades back towards `startLean` by `fade` of the gap a season. A village asks for
    * help (`troubleChance` a season, one at a time): `helpFood` food, +`helpLean`; refusing costs `refuseLean`.
-   * At `friendly` it looks to that nation. Rivals woo one village a season (their charm, neighbours.ts).
+   * At `friendly` it looks to that nation (and changes friends only when another leads by `switchBy`).
+   * Rivals woo one village a season (their charm, neighbours.ts), your friends too unless there's a pact.
    */
-  villages: { drift: 1, fade: 0.04, troubleChance: 0.18, helpFood: 120, helpLean: 15, refuseLean: -4, friendly: 70, startLean: 20 },
+  villages: { drift: 1, fade: 0.04, troubleChance: 0.18, helpFood: 120, helpLean: 15, refuseLean: -4, friendly: 70, startLean: 20, switchBy: 15 },
   /**
    * Rivals: they grow `growth` a season when well fed; a bad season (`badChance`) sends refugees your way
    * when relations are no worse than `refugeesFrom`. Relations drift back towards 0 by 1 a season. They
@@ -288,6 +289,52 @@ export const BALANCE = {
   pull: { foodDays: 120, food: 30, mood: 0.3, home: 2, homes: 5, age: 3, village: 4, tax: 40 },
   /** An outpost family sends home its land's yield (neighbours.ts) × (`base` + `perSkill` × skill). */
   outpost: { base: 0.7, perSkill: 0.1 },
+
+  // ── Capital and nation ─────────────────────────────────────────────────────
+  /**
+   * Free villages joining. A village that has looked to River Bend for `friendFor` seasons asks to join
+   * (a `chance` each season, again a year after being told "not yet"). A joined town starts at `loyalty`,
+   * which moves a `pull` share of the way each season towards `settle` (+ `road` with a road, minus
+   * `tax` × every point of tax above the fair 20%). Below `breakAway` it leaves. It grows by `growth` a
+   * season while loyal (50+, up to `most` × its first size), shrinks by `shrink` while not, and sends its work (neighbours.ts FOCUS)
+   * × (0.5 + loyalty / 200) × (`roadMore` with a road), plus coin: people × tax × `coin`. Helping it
+   * in a hard season adds `help` loyalty; refusing costs as much.
+   */
+  towns: { friendFor: 8, chance: 0.35, loyalty: 70, pull: 0.25, settle: 65, road: 10, tax: 150, breakAway: 25, growth: 0.01, most: 2.5, shrink: 0.02, roadMore: 1.3, coin: 0.25, help: 15 },
+  /**
+   * Roads (from the Iron age), one built a season: stone and wood for every `stoneEvery` / `woodEvery`
+   * units of distance on the board. A road to land nobody holds claims it, and it sends `heldBy` of its
+   * yield; to an outpost, `outpostMore` more. A free village on a road leans `village` more a season.
+   */
+  roads: { age: 3, stoneEvery: 8, woodEvery: 6, heldBy: 0.5, outpostMore: 1.3, village: 1.5 },
+  /**
+   * Treaties (from the Bronze age), proposed by an envoy. A trade deal buys or sells 2 lots a season for
+   * `seasons` at the plain price (no season or land swings); it needs relations of `dealFrom`. Each
+   * season kept is +`kept` relations; one that can't be paid or delivered breaks (`broken`). A peace
+   * pact (relations `pactFrom`) lasts `pactSeasons`: they claim no land and don't woo your friends.
+   */
+  treaties: { age: 2, lots: 2, seasons: 4, dealFrom: -14, kept: 2, broken: -20, pactFrom: 30, pactSeasons: 8 },
+  /**
+   * Hostility and war (rare). A rival that stays Hostile (−50 or worse) for `hostileFor` seasons sends
+   * an ultimatum: give up land, pay (`payCoin` coin, more each age, or `payFood` food), offer a marriage,
+   * or stand firm. Standing firm means a war at the season's end, settled in one report. Your strength:
+   * the defence + every joined town's people ÷ `townMen` + `ally` for each allied rival, × average mood
+   * ÷ 60. Theirs: people ÷ 6 × might × (0.6 + 0.6 × how fed they are). Win or lose, a truce follows for
+   * `truce` seasons and relations reset to `after`. The winner holds the land. Grown fighters die
+   * (`lose` on a loss, `win` on a win, never anyone under 16) and goods are lost (`goodsLose`/`goodsWin`).
+   * Giving land back, paying or a marriage mends relations by `give`/`pay`/`marry`.
+   */
+  war: { hostileFor: 4, payCoin: 60, payPerAge: 20, payFood: 300, give: 30, pay: 25, marry: 35, townMen: 10, ally: 10, truce: 20, after: -20, lose: [1, 3], win: [0, 1], goodsLose: 0.15, goodsWin: 0.05, moodLose: -8, moodWin: 4 },
+  /**
+   * The chief: chosen from the heads (`minAge`+) at the town stage, and again when the chief dies or
+   * reaches `stepDown`. Their group is pleased (`backed`), the other candidates' groups less so (`passed`).
+   * A cautious chief adds `cautious` to the defence; an ambitious one `ambitious` more tax coin.
+   */
+  chief: { minAge: 25, stepDown: 68, backed: 4, passed: -2, cautious: 4, ambitious: 1.15, proud: 1.2, proudLoyalty: 5, generous: 0.5 },
+  /** Decrees (the capital): `max` at once; each season the group pleased gains `please` mood, the one annoyed `annoy`. */
+  decrees: { max: 2, please: 2, annoy: -2, sell: 0.9, levy: 6, grain: 0.75, feast: 30, gates: 1.3, charterLoyalty: 10, charterSends: 0.75 },
+  /** The library (Kingdoms): `seats` more youths, back in `years`, with a better chance (`idea`) of a new craft. */
+  library: { seats: 4, years: 2, idea: 0.5 },
 
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,

@@ -3,7 +3,7 @@
 // Steps follow the year-one story in docs/GDD.md §17. Edit the words freely.
 
 import type { GameState, Moment } from './sim/types';
-import { familyById, pendingCosts, canSuggestMatch, matchCandidates } from './sim/sim';
+import { familyById, pendingCosts, canSuggestMatch, matchCandidates, decreesOpen } from './sim/sim';
 import { CRAFTS } from './sim/crafts';
 
 export interface Step {
@@ -256,6 +256,22 @@ export const TIPS: Step[] = [
   {
     id: 'region', when: (s) => planning(s) && !!s.region, target: ['region'],
     text: () => 'The scouts have met the neighbours. Open the region map: send envoys to win over the free villages, and families to hold free land before a rival takes it. Settlers go wherever life looks best.',
+  },
+  {
+    id: 'chief', when: (s) => planning(s) && s.requests.some((r) => r.kind === 'chief'), target: ['request:chief'],
+    text: () => 'Choose a chief. Their nature shapes the town: a cautious chief keeps a stronger watch, an ambitious one brings in more tax. The group a chief comes from is pleased; the others less so.',
+  },
+  {
+    id: 'join', when: (s) => planning(s) && s.requests.some((r) => r.kind === 'join'), target: ['request:join'],
+    text: () => 'A village wants to join you! A joined town sends what it works at every season. Keep it loyal with a fair tax, a road and help in hard times, or it may break away.',
+  },
+  {
+    id: 'ultimatum', when: (s) => planning(s) && s.requests.some((r) => r.kind === 'ultimatum'), target: ['request:ultimatum'],
+    text: () => 'An ultimatum. Paying, giving up the land or a marriage keeps the peace. Standing firm means war at the season’s end: people will die, whoever wins. Better to mend things before it comes to this.',
+  },
+  {
+    id: 'decrees', when: (s) => planning(s) && decreesOpen(s), target: ['town'],
+    text: () => 'River Bend is a capital! The great hall can make two decrees at a time. Each pleases one group and annoys another, every season it stands.',
   },
   {
     id: 'age', when: (s) => planning(s) && s.age >= 1, target: ['council'],

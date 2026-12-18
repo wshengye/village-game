@@ -5,6 +5,21 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 5,
+    date: '19 Dec',
+    title: 'Capital and nation',
+    lines: [
+      'A town now has a chief, chosen by the council from the heads of the families. Their nature shapes the town; when they grow old, choose again.',
+      'A village that has been your friend for two years may ask to join you. Joined towns send what they work at every season. Keep them loyal with a fair tax, a road and help in hard times, or they break away.',
+      'From the Iron age, build roads to your towns, to friendly villages and to free land. A road to land nobody holds claims it.',
+      'From the Bronze age, envoys can agree trade deals with the rivals: a fixed price for a year. From the Iron age, also peace pacts that stop them taking land.',
+      'A rival that stays hostile for a year sends an ultimatum. Pay, give up land or offer a marriage; stand firm and a war is settled in one report at the season’s end. People die in a war, but never children.',
+      'The Kingdoms age brings the Old Crown to the south, who prize a marriage above any gift, and the library, which teaches more youths, faster.',
+      'With a great hall, a joined town and 400 people across the nation, River Bend becomes a capital and can make two decrees at a time. Each pleases one group and annoys another.',
+      'The region map becomes the nation map once a town has joined, with roads and your towns’ flags.',
+    ],
+  },
+  {
     id: 4,
     date: '19 Dec',
     title: 'Town and neighbours',
