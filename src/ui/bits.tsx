@@ -26,6 +26,20 @@ const KEY: Record<string, string> = {
 };
 
 const ICONS: Record<string, string[]> = {
+  fire: [
+    '............',
+    '.....F......',
+    '.....FF.....',
+    '....FFF..F..',
+    '...FFfF..FF.',
+    '...FfffFFFF.',
+    '..FFffyffFF.',
+    '..FfyyyyfFF.',
+    '.FFfyWWyyfF.',
+    '.FfyyWWWyfF.',
+    '..FfyyyyyF..',
+    '...FFFFFF...',
+  ],
   food: [
     '............',
     '.......hh...',

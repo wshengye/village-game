@@ -64,7 +64,7 @@ export const EMERGENCIES: Record<EmergencyId, { name: string; off?: string; age:
   stores: { name: 'Open the stores', age: 0, detail: 'A hot meal for everyone: costs two days’ food, lifts every family’s mood.' },
   banks: { name: 'Raise the banks', off: 'Stand down', age: 1, detail: 'Everyone works the flood banks: the flood takes far less, but nothing else gets done.' },
   fire: { name: 'All hands to the fire', age: 1, stage: 2, detail: 'Everyone runs with buckets: a fire is put out before it spreads.' },
-  hunters: { name: 'Send the hunters', age: 2, detail: 'Hunters and wardens go after the animals: they’re driven off before they do harm.' },
+  hunters: { name: 'Send the hunters', age: 2, detail: 'Hunters and wardens go after the animals and drive them off, or out to meet raiders on the path.' },
   gates: { name: 'Close the gates', off: 'Open the gates', age: 3, detail: 'With a palisade or wall: raiders can’t get in, but trade and the fields wait.' },
   guards: { name: 'Send the guards', age: 3, detail: 'Wardens meet the raiders on the path: they’re far weaker when they reach the village.' },
   quarantine: { name: 'Quarantine', age: 4, detail: 'Shut the sick families in: sickness stops spreading, but they can’t work.' },

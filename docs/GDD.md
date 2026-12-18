@@ -572,8 +572,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 |---|---|---|
 | M0 | Look test (done, 18 Dec 2026) | The camp by the river in the browser: pixel villagers, huts, campfire, river, the four seasons, snowfall. Checks the HD-2D look and the Blender sprite pipeline. |
 | M1 | Camp and first year (live, 19 Dec 2026) | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
-| **M2** | Families for real (built, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
-| M3 | Village life | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
+| M2 | Families for real (live, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
+| **M3** | Village life (built, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
 | M4 | Town and neighbours | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print | harbour, ships, canals, banks, the college, the sea nation |
@@ -609,6 +609,71 @@ These are first proposals, written into the commented data files so they're easy
 
 **Pacing check.** A simple test player (`src/sim/bot.ts`) keeps all six test valleys going for 16 years, growing to 30–100 people. Most reach the Plough age in 17–28 years. A player who matchmakes for carpenters and ploughwrights should get there in about 6–10.
 
+### 24.2 M3 as built: the details I proposed
+
+These are first proposals too. The numbers are in the "Village life" part of `src/sim/balance.ts`; the rules are in `src/sim/village.ts`. Moods, soil and the festival only start once River Bend is a village. Fever, fire and raiders can't happen in year one.
+
+**What families want (from the village).**
+- **Festivals.** Families expect a festival every 4 seasons. Each season past that costs every family 3 mood. When one is due, the council asks for a festival at the shrine: 10 wood and a feast, +8 mood (+3 more with a shrine). A harvest-festival gift counts too.
+- **Variety.** Variety is how many kinds of food there are: grain, fish, meat, greens and milk. One kind costs 6 mood a season, two kinds cost 6, three cost 3, four are fine, and five give +2.
+- **Rest.** A family that works 6 seasons in a row without a rest loses 3 mood a season until it rests. The council asks to give them a season off.
+- Steady families feel all of this at 70%, as they do everything else.
+
+**Soil.**
+- Every harvest wears the soil by 6%.
+- A field left fallow for the year wears 30% less and recovers in winter.
+- Animals manure it: 0.2% a head a winter, up to 5%.
+- The soil never falls below 40%, and the harvest is multiplied by it.
+- Below 88%, the council asks to rest a field. A fallow field gives no crop that year.
+- The soil shows beside the goods, in red below 75%.
+
+**Fever.**
+- **Chance a season:** 12% in spring, 25% in summer, 15% in autumn and 10% in winter.
+- **Crowding:** the chance goes up when homes average more than 6 people, and by half again with no well.
+- **Course:** it lasts 9 days. It spreads 10% a day within a home and 1.2% across the village. Ringing the bell doubles that, because everyone is packed into the longhouse.
+- **Deaths:** among the sick, 1.2% of elders and 0.15% of adults die each day. Herbalists halve that, and healers cut it to 30%.
+- **Children:** under-12s never die of it.
+- **Notes:** a note marks the 2nd, 5th, 10th, 20th and 40th case, not every one.
+
+**Fire.**
+- **When:** a 10% chance each summer (40% in a dry one) and 5% each autumn.
+- **Where it starts:** in a building that can burn. Homes are 3× likelier, and stone buildings and the longhouse never burn.
+- **How long:** a fire burns for 2 days, then the building is a ruin.
+- **Putting it out:** each day there's a 15% chance it goes out, plus 15% a well, up to 70%. "All hands to the fire" (an emergency order from the Plough age) always puts it out the next day.
+- **Spreading:** it can jump 30% a day to wooden buildings within 9 m, more in a dry summer.
+- **Losses:** the family goes back to the longhouse, and half the food in a burned store is lost.
+- **Ruins:** a ruin can be rebuilt for half the cost.
+
+**Raiders.**
+- **When they're planned:** each spring and summer from year two, there's an 18% chance the next season brings a raid. That chance runs from ×0.5 to ×2 by how many days' food is stored against 60 days, and halves once a band has settled.
+- **Size:** 4 + 1 for every 150 food stored, up to 24.
+- **Warning:** the scouts warn of them a season ahead 80% of the time (always with a watchtower). A warned band leads to a request: pay them off for 10 food a raider.
+- **Day before:** they're sighted on the path the day before they arrive, and the watch stops.
+- **Defence:**
+  - hunters 0.6 and wardens 1.2 for each hand at work
+  - dogs 2, a palisade 8, a wall 20, each watchtower 2
+  - each hunter or warden sent out to meet them 1.5
+- **Outcome:**
+  - At least the band's size: they're driven off.
+  - Half their size or more: they get in, take 12% of the food and goods, and may set a fire (25%).
+  - Less: they overrun it, take 30%, and are likelier to set a fire (60%).
+- **The bell:** keeps everyone safe while they take what they like.
+- **Settling:** after the band has been paid off twice, its leader's family (Corvin and family, hunters) asks to settle in spring. If they're let in, raids come half as often.
+- **What you see:** the band marches in along one of three paths (the north pass, the river or the marsh track). They wait at the edge of the village, then flee or loot the stores.
+
+**The shrine school.**
+- **The request:** from the Bronze age, with a shrine, the council asks each spring whether to send one young person aged 12–15. Up to 3 can be away at once.
+- **While away:** they're gone 3 years and do no work.
+- **Coming back:** their family's skill goes up by one, with a 35% chance they bring back an idea for a new craft.
+
+**In the valley.**
+- **Fires:** flames run along the burning roof, with smoke and an orange glow. Everyone old enough runs over with buckets, and a burned building smoulders for the rest of the season.
+- **Moving the camera:** it slides over to a fire, or to raiders on the path, when the watch stops for them.
+- **Festivals:** the whole village dances round the fire for the first two days.
+- **School:** youths at the school sit up at the shrine.
+
+**Pacing check.** The test player keeps six valleys going for 50 years with no child deaths. Four reach the village stage (years 14–39), and three reach the Bronze age (years 27–48). Fever, fires, raids, tolls, the school and a settled band all happen along the way. Long games still end up with too much food and moods of 80–90; that's for the balance pass after M7.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
@@ -622,10 +687,7 @@ These are first proposals, written into the commented data files so they're easy
    | **Almanac of Ages** | the elders' almanac and the ages. Nearest match: the *Almanac* board game series. |
 
    "Hearth & Harvest" was checked and is already taken.
-2. **Raiders and animals in detail.**
-   - How often do they come, and how big are they?
-   - Can raiders be befriended and settle?
-   - How visible should the fights be during the watch?
+2. **Raiders and animals in detail.** Proposed in 24.2: they come for rich villages, can be paid off, and a band paid often enough settles. Fights show as the band marching in, waiting, then fleeing or looting. Still open: should there be a fight scene?
 3. **Buildings per age.** The full list for each age: homes, stores, workplaces, defences and places of learning, with costs.
 4. **Craft pairings after the Iron age.** Pairings for Kingdoms, Sail and print, and Steam (mason, shipwright, printer, engineer and others).
 5. **Saves and sign-in.** Local only for now. Reuse the Tower Empire account for cloud saves, or keep the two games separate?

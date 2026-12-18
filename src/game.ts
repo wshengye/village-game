@@ -261,7 +261,7 @@ class Game {
     let stop = false;
     for (const m of ms) {
       if (m.weight >= 3 || m.tag) this.toast(m);
-      if (m.stop) stop = true;
+      if (m.stop) { stop = true; this.view?.showMoment(m, s); }
     }
     if (stop) this.paused = true;
     if (s.phase !== 'watch') {

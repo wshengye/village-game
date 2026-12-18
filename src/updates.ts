@@ -5,6 +5,21 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 3,
+    date: '19 Dec',
+    title: 'Village life',
+    lines: [
+      'Once River Bend is a village, people want a festival now and then, a mix of foods, and a rest after seasons of hard work. The council will ask.',
+      'The soil tires with every harvest. Rest a field for a year, and keep animals to manure it; the soil shows beside your goods.',
+      'Fever can spread through crowded homes, worst in summer and without a well. Herbalists and healers save lives.',
+      'Fire can catch in a dry summer. Call “All hands to the fire” to save a burning building; wells help put fires out, and stone doesn’t burn. A building that burns down can be rebuilt for half the cost.',
+      'Raiders come for a rich village. The scouts warn you a season ahead: pay them off, ring the bell, or send the hunters to meet them on the path. Hunters, wardens and dogs keep them away, and a band paid off often enough may even ask to settle.',
+      'Send a bright young person to the shrine school: they come back three years later, the family is more skilled, and they may bring a new idea.',
+      'The harvest festival now shows, with the whole village dancing round the fire.',
+      'On phones, the news no longer covers the order buttons.',
+    ],
+  },
+  {
     id: 2,
     date: '19 Dec',
     title: 'Families for real',

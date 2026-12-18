@@ -123,7 +123,9 @@ function FamilyCard({ f }: { f: Family }) {
       <p class="family-notes">
         {crowded ? <span class="note warn">Sleeps in the longhouse{S.isCrowded(s) ? ', crowded' : ''}</span> : <span class="note">Has a {homeName(s, f)}</span>}
         {!crowded && S.overcrowded(f) && <span class="note warn">{f.members.length} under one roof</span>}
-        {ill.map((p) => <span key={p.id} class="note bad">{p.name} is ill</span>)}
+        {ill.map((p) => <span key={p.id} class="note bad">{p.name} {p.fever ? 'has the fever' : 'is ill'}</span>)}
+        {f.members.filter((p) => p.schoolUntil).map((p) => <span key={p.id} class="note">{p.name} at the shrine school till {p.schoolUntil}</span>)}
+        {S.wornOut(f) && <span class="note warn">Worn out: {f.worked} seasons without a rest</span>}
         {f.promisedHut && <span class="note">Promised the next {s.year === 1 ? 'hut' : 'home'}</span>}
       </p>
       {g.focus === f.id && (

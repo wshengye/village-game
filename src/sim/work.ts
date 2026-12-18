@@ -286,7 +286,8 @@ export function ripeHarvest(s: GameState): number {
   const iron = s.age >= 3 ? 1.2 : 1;
   const mill = hasCraft(s, 'miller') ? 1.2 : 1;
   const ground = 1 - (fd.fresh ?? 0) * (1 - B.field.newGround);
-  return B.field.yield * ground * s.fieldArea * sown * tend * B.field.summer[s.weather[1] ?? 'normal'] * (s.perks.seed ? 1.2 : 1) * iron * mill * (1 - fd.trampled);
+  // tired soil (from the village stage) gives less
+  return B.field.yield * (s.soil ?? 1) * ground * s.fieldArea * sown * tend * B.field.summer[s.weather[1] ?? 'normal'] * (s.perks.seed ? 1.2 : 1) * iron * mill * (1 - fd.trampled);
 }
 
 /** How much land is farmed this year: cleared fields, twice over once there are ploughs. */
@@ -447,7 +448,7 @@ export function freePlot(s: GameState, kind: BuildingKind): number {
   const need = NEEDS_ROOM[kind] ?? (st.plot === 'big' ? 2.5 : 0);
   if (st.plot === 'home') {
     // a home needs its own room clear of the homes beside it (a little overlap of the eaves is fine)
-    const homes = s.buildings.filter((b) => STRUCTURES[b.kind]?.plot === 'home' && !b.ruined);
+    const homes = s.buildings.filter((b) => STRUCTURES[b.kind]?.plot === 'home'); // ruins too: they'll be rebuilt
     const room = (k: BuildingKind) => STRUCTURES[k]?.room ?? 2.2;
     return PLOTS.home.findIndex((p, i) => !used.has(i)
       && homes.every((b) => { const q = PLOTS.home[b.site]; return !q || Math.hypot(q.x - p.x, q.z - p.z) >= room(kind) + room(b.kind) - HOME_SQUEEZE; }));

@@ -226,6 +226,30 @@ export const TIPS: Step[] = [
     text: () => 'We have goods now as well as food and wood. The crafts make them, better buildings need them, and the trader takes them in trade. They’re in the row under the stores.',
   },
   {
+    id: 'village', when: (s) => planning(s) && s.stage >= 2, target: ['council'],
+    text: () => 'We’re a village now, and village life asks more of us. Families want a festival about once a year, more than one kind of food on the table, and a season’s rest now and then. Sickness spreads where people crowd, every harvest tires the soil, and a rich village draws fire and raiders.',
+  },
+  {
+    id: 'raiders', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'raiders'), target: ['signs'],
+    text: () => 'The scouts have found raiders, and they come for full stores. When they’re close you can pay them to go away, or stand ready: hunters and dogs hold them off, and the hunters can go out to meet them on the path. Ring the bell and everyone is safe inside, but the stores are theirs.',
+  },
+  {
+    id: 'fever', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'fever'), target: ['signs'],
+    text: () => 'There’s fever about. It passes under one roof, and from family to family where people crowd together; the bell packs everyone into the longhouse and spreads it faster. Herbalists slow it, wells keep the water clean, and the young always pull through.',
+  },
+  {
+    id: 'fire', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'fire'), target: ['signs'],
+    text: () => 'A dry summer: watch for fire. A burning building is lost by the next night, and the flames jump to wooden buildings close by. “All hands to the fire” saves it, wells help the bucket chain, and stone doesn’t burn.',
+  },
+  {
+    id: 'soil', when: (s) => planning(s) && s.stage >= 2 && s.soil < 0.92, target: ['stat:soil'],
+    text: () => 'The soil is tiring: every harvest takes a little out of the fields, and the harvest shrinks with it. When the farmers ask, let a field lie fallow for a year; a big herd’s manure helps too.',
+  },
+  {
+    id: 'school', when: (s) => planning(s) && s.requests.some((r) => r.kind === 'school'), target: ['request:school'],
+    text: () => 'The shrine keeper will teach one bright youth a year. They’re away three years and do no work, but they come back with their family’s skill a step higher, and sometimes with an idea for a craft nobody here has tried.',
+  },
+  {
     id: 'age', when: (s) => planning(s) && s.age >= 1, target: ['council'],
     text: () => 'A new age! Look at the build list: new homes and buildings have opened. The trader brings new things, and the elders read the signs more surely. Each age’s key craft opens the next.',
   },

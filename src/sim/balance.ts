@@ -178,6 +178,60 @@ export const BALANCE = {
     guard: 0.1, guardMax: 0.7,
   },
 
+  // ── Village life (from the village stage: 60 people and a shrine) ───────────
+
+  /**
+   * The soil's heart, 0–1 (1 = in good heart). Every harvest wears it by `wear`; a field left fallow
+   * for a year brings its share back by `fallow`; every head of the herd manures it a little each
+   * winter (up to `manureMax`). It never falls below `min`. The farmers ask to rest a field below `ask`.
+   */
+  soil: { wear: 0.06, fallow: 0.3, manurePerHead: 0.002, manureMax: 0.05, min: 0.4, ask: 0.88 },
+  /**
+   * Festivals: families expect one about once a year. After `expect` seasons without one, every family's
+   * mood sags each season. A festival lifts it (`mood`, plus `shrine` with a shrine) and burns `wood`.
+   */
+  festival: { expect: 4, sag: -3, mood: 8, shrine: 3, wood: 10 },
+  /** The same food every day: mood each season by how many kinds are on the table (grain, fish, meat, greens, milk). Index = kinds. */
+  variety: [-6, -6, -3, 0, 2],
+  /** Worn out: after this many seasons of work in a row (no Rest, no idle winter), mood sags each season. */
+  overwork: { seasons: 6, sag: -3 },
+  fever: {
+    /** Chance a fever comes each season [spring, summer, autumn, winter]: crowding and dirty water raise it. */
+    chance: [0.12, 0.25, 0.15, 0.1],
+    /** People per lived-in home above which crowding makes it likelier and faster. Without a well, ×noWell. */
+    crowdPer: 6, noWell: 1.5,
+    /** Days ill. A day's chance of passing it on: to someone under the same roof, and to anyone else in the village. */
+    days: 9, home: 0.1, village: 0.012,
+    /** Herbalists slow the spread (healers more); the bell packs everyone into the longhouse and speeds it. */
+    herbs: 0.5, healers: 0.3, bell: 2,
+    /** A day's chance of dying of it: elders (60 and over), and other grown-ups. Children under 12 never do. */
+    elderDeath: 0.012, adultDeath: 0.0015,
+  },
+  fire: {
+    /** Chance a fire breaks out: in summer (much likelier in a dry one) and autumn. */
+    summer: 0.1, dry: 0.4, autumn: 0.05,
+    /** Days a building burns before it's lost. A day's chance the bucket chain puts it out, more with each well. */
+    days: 2, putOut: 0.15, perWell: 0.15, putOutMax: 0.7,
+    /** A day's chance it jumps to each wooden building within `reach` metres (less the further off). */
+    spread: 0.3, reach: 9,
+    /** Share of the food in a burned store pit or granary lost with it. */
+    storeLoss: 0.5,
+  },
+  raid: {
+    /** Chance the scouts find a raiders' camp, for summer and autumn, times how rich the stores look (food ÷ `richDays` days' eating, ×0.5–2). */
+    chance: 0.18, richDays: 60,
+    /** The band: `size` plus one for every `perFood` food in the stores, up to `max`. */
+    size: 4, perFood: 150, max: 24,
+    /** What holds them off, in raiders: per working hand of hunters and wardens, dogs, walls, towers, and per hand sent to meet them. */
+    hunter: 0.6, warden: 1.2, dogs: 2, palisade: 8, wall: 20, tower: 2, sent: 1.5,
+    /** Beaten off / got in / overran: share of the food and goods they carry off, and the chance they set a fire. */
+    take: [0, 0.12, 0.3], burn: [0, 0.25, 0.6],
+    /** Paying them off: food per raider. */
+    toll: 10,
+  },
+  /** The shrine school (Bronze age on): one youth (12–15) each spring, for `years`; the chance they come back with an idea for a new craft; how many can be away at once. */
+  school: { years: 3, idea: 0.35, seats: 3 },
+
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,
 } as const;

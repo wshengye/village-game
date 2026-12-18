@@ -50,8 +50,13 @@ export class CameraRig {
 
   turn(stepsOf45: number): void { this.yawGoal += (stepsOf45 * Math.PI) / 4; }
 
+  /** Slide the view over to a spot (a fire, raiders on the path). Dragging stops it. */
+  private glide: THREE.Vector2 | null = null;
+  glideTo(x: number, z: number): void { this.glide = new THREE.Vector2(x, z); }
+
   /** Pan by a screen drag (CSS pixels). */
   pan(dx: number, dy: number): void {
+    this.glide = null;
     const mPerPx = 1 / ((24 * this.zoom) / this.dpr);
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const fwd = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
@@ -64,6 +69,12 @@ export class CameraRig {
 
   update(dt: number): void {
     const k = 1 - Math.exp(-dt * 9);
+    if (this.glide) {
+      const g = 1 - Math.exp(-dt * 2.4);
+      this.target.x = lerp(this.target.x, this.glide.x, g);
+      this.target.z = lerp(this.target.z, this.glide.y, g);
+      if (Math.hypot(this.target.x - this.glide.x, this.target.z - this.glide.y) < 0.2) this.glide = null;
+    }
     this.yaw = lerp(this.yaw, this.yawGoal, k);
     this.dist = lerp(this.dist, this.distFor(this.zoom), k);
     this.target.y = lerp(this.target.y, Math.max(heightAt(this.target.x, this.target.z), 0.6), k);

@@ -15,7 +15,9 @@ export type TimeOfDay = 'day' | 'dusk' | 'night';
 export type Task =
   | 'council' | 'fire' | 'rest' | 'wander' | 'play'
   | 'chop' | 'fish' | 'field' | 'gather' | 'hunt' | 'build' | 'pit' | 'odd'
-  | 'inside' | 'home';
+  | 'inside' | 'home'
+  /** Festival days: round and round the fire. At the shrine school: sitting at the keeper's feet (`plot` is the shrine). */
+  | 'dance' | 'school';
 
 export interface Who {
   id: number;
@@ -32,6 +34,8 @@ export interface Who {
   spot?: THREE.Vector3;
   child?: boolean;
   elder?: boolean;
+  /** Running to an alarm (a fire, raiders on the path). */
+  rush?: boolean;
 }
 
 interface Agent {
@@ -49,6 +53,8 @@ interface Agent {
   hidden: boolean;
   /** Going indoors: hide on arrival. */
   goingIn: boolean;
+  /** Where in the ring dance they are. */
+  dance?: number;
 }
 
 export class Villagers {
@@ -136,6 +142,22 @@ export class Villagers {
         });
         return { key: `build${site.x.toFixed(1)},${site.z.toFixed(1)}`, list: ring, jitter: 0.2 };
       }
+      case 'dance': {
+        const ring = Array.from({ length: 16 }, (_, k) => {
+          const ang = (k / 16) * Math.PI * 2, rr = 4.6 + (a.who.id % 3) * 0.9;
+          const x = FIRE[0] + Math.cos(ang) * rr, z = FIRE[1] + Math.sin(ang) * rr;
+          return new THREE.Vector3(x, heightAt(x, z), z);
+        });
+        return { key: '', list: ring, jitter: 0 };
+      }
+      case 'school': {
+        const p = a.who.plot ?? { x: FIRE[0], z: FIRE[1], r: 3 };
+        const ring = [0, 1, 2, 3].map((k) => {
+          const ang = 1.9 + k * 0.45, x = p.x + Math.cos(ang) * (p.r - 0.8), z = p.z + Math.sin(ang) * (p.r - 0.8);
+          return new THREE.Vector3(x, heightAt(x, z), z);
+        });
+        return { key: `school${p.x}`, list: ring, jitter: 0 };
+      }
       case 'inside': return { key: '', list: [this.camp.longhouseStep], jitter: 0.6 };
       case 'home': return { key: '', list: [a.who.home ?? this.camp.longhouseStep], jitter: 0.3 };
     }
@@ -148,6 +170,13 @@ export class Villagers {
     const order = list.map((_, i) => i).sort(() => this.r() - 0.5);
     let idx = key ? order.find((i) => !this.taken.has(`${key}:${i}`)) : order[0];
     if (idx === undefined) idx = order[0];
+    if (t === 'dance') {
+      // round the ring, one step at a time, starting from wherever they join it
+      // each dancer takes their own place round the ring (spread out, not bunched by household)
+      if (a.dance === undefined) a.dance = (a.who.id * 7 + 15) % list.length;
+      a.dance = (a.dance + 1) % list.length;
+      idx = a.dance;
+    } else a.dance = undefined;
     if (a.spotKey) this.taken.delete(a.spotKey);
     a.spotKey = key && jitter < 1 ? `${key}:${idx}` : '';
     if (a.spotKey) this.taken.add(a.spotKey);
@@ -158,11 +187,12 @@ export class Villagers {
     a.goingIn = t === 'inside' || t === 'home';
     if (a.hidden && !a.goingIn) a.pos.copy(a.who.home && t !== 'inside' ? a.who.home : this.camp.longhouseStep); // back out of the door
     a.hidden = false;
-    const sitting = t === 'fire' || (t === 'rest' && key === 'fire');
+    const sitting = t === 'fire' || t === 'school' || (t === 'rest' && key === 'fire');
     a.anim = sitting ? 'sit'
       : t === 'gather' || t === 'odd' ? (this.r() < 0.6 ? 'work' : 'idle')
       : t === 'chop' || t === 'field' || t === 'build' || t === 'pit' || t === 'fish' ? 'work' : 'idle';
     a.faceTo =
+      t === 'school' && a.who.plot ? new THREE.Vector3(a.who.plot.x, 0, a.who.plot.z) :
       t === 'council' || sitting ? new THREE.Vector3(FIRE[0], 0, FIRE[1]) :
       t === 'chop' || t === 'odd' ? (idx < 2 ? new THREE.Vector3(WOODPILE.x + 1.8, 0, WOODPILE.z + 1.2) : a.target.clone().add(new THREE.Vector3(-2, 0, 0.5))) :
       t === 'build' ? (() => { const p = a.who.plot ?? HUT_SITES[a.who.site ?? 0]; return new THREE.Vector3(p.x, 0, p.z); })() :
@@ -178,14 +208,14 @@ export class Villagers {
     let i = 0;
     for (const a of this.agents.values()) {
       // the bell sends everyone hurrying in
-      const speed = (a.who.child ? 1.45 : a.who.elder ? 0.85 : 1.2) * (a.who.task === 'inside' ? 1.8 : 1);
+      const speed = (a.who.child ? 1.45 : a.who.elder ? 0.85 : 1.2) * (a.who.task === 'inside' || a.who.rush ? 1.8 : a.who.task === 'dance' ? 0.9 : 1);
       if (a.walking) {
         const dx = a.target.x - a.pos.x, dz = a.target.z - a.pos.z;
         const dist = Math.hypot(dx, dz);
         if (dist < 0.15) {
           a.walking = false;
           a.hidden = a.goingIn;
-          a.timer = (a.who.task === 'hunt' || a.who.task === 'play' || a.who.task === 'wander' ? 3 : 7) + this.r() * 9;
+          a.timer = a.who.task === 'dance' ? 0 : (a.who.task === 'hunt' || a.who.task === 'play' || a.who.task === 'wander' ? 3 : 7) + this.r() * 9;
         } else {
           step.set(dx / dist, dz / dist);
           for (const o of this.camp.obstacles) {

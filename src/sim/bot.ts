@@ -36,8 +36,19 @@ export function botPlan(s: GameState): void {
   const eat = S.dailyFood(s);
   const people = S.peopleCount(s);
   const projects = S.projects(s);
-  const want = (kind: string) => projects.find((x) => x.kind === kind) ?? S.newProject(s, kind);
-  let builder: string | null = null;
+  // each building family takes a different project; homes can go up several at once
+  const taken = new Set<number>();
+  const want = (kind: string, many = false) => {
+    const open = projects.find((x) => x.kind === kind && !taken.has(x.id));
+    if (open) return open;
+    if (!many && projects.some((x) => x.kind === kind)) return null;
+    if (!S.buildOptions(s).some((o) => o.kind === kind && o.ok)) return null;
+    const b = S.newProject(s, kind);
+    if (b) projects.push(b);
+    return b;
+  };
+  const builders = new Set<string>();
+  const cutters = s.families.filter((f) => f.craft === 'wood');
   for (const f of s.families) {
     let o: Order = W;
     const def = CRAFTS[f.craft];
@@ -52,30 +63,46 @@ export function botPlan(s: GameState): void {
       else if (!comfortable(s) && fisher) o = help(fisher);
     }
     // the woodcutters build in spring and summer, unless summer finds the winter's wood short
-    if (f.craft === 'wood' && (s.season === 0 || (s.season === 1 && !woodShort(s))) && !builder) {
-      // homes when anyone sleeps in the longhouse, a store pit as the camp grows, another field when the
-      // farmers have hands to sow it, a granary when the food piles up, pens for a herd, then a shrine
-      let b = null;
+    // (the first family keeps cutting when the woodpile is thin)
+    const spare = s.wood > winterWood(s) * 0.5 || cutters.indexOf(f) > 0;
+    if (f.craft === 'wood' && (s.season === 0 || (s.season === 1 && !woodShort(s))) && spare && (builders.size === 0 || s.wood > 120 * builders.size)) {
+      // ruins first, then homes when anyone sleeps in the longhouse, a store pit as the camp grows, the shrine,
+      // another field when the farmers have hands to sow it, a granary when the food piles up, pens for a herd,
+      // then workplaces for the crafts that need them, and wells against fire and fever
       const fields = S.fieldsCleared(s);
       const needField = s.year > 1 && farmHands(s) >= sowHands(s, fields) * 0.9 && people > 12 * fields && s.wood > winterWood(s) * 0.4;
-      if ((crowded || s.couples.length) && s.wood > 45) b = want(S.homeKind(s));
-      else if (people >= 18 && !S.hasPit(s)) b = want('pit');
-      else if (needField) b = want('field');
-      else if (s.age >= 1 && s.food > S.storeRoom(s) * 1.2 && s.wood > 70) b = want('granary');
-      else if (S.herdSize(s) > S.herdRoom(s) - 2 && s.wood > 30) b = want('pen');
-      else if (s.age >= 1 && s.stage >= 1 && !S.hasBuilt(s, 'shrine') && people > 50 && s.wood > 60) b = want('shrine');
-      if (b) { o = { kind: 'build', building: b.id }; builder = f.id; }
+      const crowdedFam = s.families.some((x) => S.overcrowded(x));
+      const wells = S.standing(s, 'well').length + projects.filter((x) => x.kind === 'well').length;
+      const pick: (() => ReturnType<typeof want>)[] = [
+        () => projects.find((x) => x.ruined && !taken.has(x.id)) ?? null,
+        () => ((crowded || s.couples.length) && s.wood > 45 ? want(S.homeKind(s), true) : null),
+        () => (people >= 18 && !S.hasPit(s) ? want('pit') : null),
+        () => (s.age >= 1 && s.stage >= 1 && !S.hasBuilt(s, 'shrine') && people > 50 && s.wood > 60 ? want('shrine') : null),
+        () => (needField ? want('field') : null),
+        () => (s.age >= 1 && s.food > S.storeRoom(s) * 1.2 && s.wood > 70 ? want('granary') : null),
+        () => (S.herdSize(s) > S.herdRoom(s) - 2 && s.wood > 30 ? want('pen') : null),
+        () => (S.hasCraft(s, 'miner') && !S.hasBuilt(s, 'mine') && s.wood > 50 ? want('mine') : null),
+        () => (S.hasCraft(s, 'potter') && !S.hasBuilt(s, 'kiln') && s.wood > 40 ? want('kiln') : null),
+        () => (S.hasCraft(s, 'bronzesmith') && !S.hasBuilt(s, 'smithy') && s.wood > 50 && s.goods.stone >= 5 ? want('smithy') : null),
+        () => (s.age >= 1 && s.stage >= 2 && wells < Math.min(3, Math.floor(people / 40)) && s.wood > 40 ? want('well') : null),
+        () => (crowdedFam && s.wood > 150 ? want(S.homeKind(s), true) : null),
+      ];
+      for (const p of pick) {
+        const b = p();
+        if (b && !taken.has(b.id)) { o = { kind: 'build', building: b.id }; builders.add(f.id); taken.add(b.id); break; }
+      }
     }
     // plenty of wood and the stores thin: woodcutters fish instead
     if (f.craft === 'wood' && o.kind === 'work' && s.season !== 3 && s.wood > S.dailyWood(s) * 40 + 40 && !comfortable(s)) o = help(fisher ?? farmer);
     // short of firewood for the winter: woodcutters cut, and spare hands help them
     // (summer only: the harvest comes first in autumn)
-    if (s.season === 1 && woodShort(s) && cutter) {
-      if (f.craft === 'wood') o = W;
-      else if (f.id !== builder && o.kind === 'help' && o.family !== farmer && comfortable(s)) o = help(cutter);
+    if ((s.season === 1 || (s.season === 0 && comfortable(s))) && woodShort(s) && cutter) {
+      if (f.craft === 'wood' && !builders.has(f.id)) o = W;
+      else if (!builders.has(f.id) && o.kind !== 'build' && f.craft !== 'farm' && (o.kind === 'help' ? o.family !== farmer : !FOOD.includes(f.craft) || comfortable(s))
+        && (f.craft !== 'fish' || by('fish').indexOf(f) > 0)) o = help(cutter);
     }
     // spring, and the farmers can't sow it all: anyone not needed elsewhere helps at the sowing
-    if (s.season === 0 && farmer && farmShort(s) && f.craft !== 'farm' && f.id !== builder && o.kind !== 'build'
+    if (s.season === 0 && farmer && farmShort(s) && f.craft !== 'farm' && !builders.has(f.id) && o.kind !== 'build'
       && (f.craft !== 'fish' || by('fish').indexOf(f) > 0) && (f.craft !== 'wood' || s.wood > S.dailyWood(s) * 60)) o = help(farmer);
     if (!farmer && f === s.families[0] && s.season !== 3) o = W;
     S.setOrder(s, f.id, o);
@@ -86,9 +113,11 @@ export function botPlan(s: GameState): void {
       const craft = (r.data?.seed as { craft?: string } | undefined)?.craft ?? '';
       const needed = (craft === 'wood' && by('wood').length < 2) || (FOOD.includes(craft) && !by(craft).length) || (craft === 'farm' && farmShort(s));
       const feeds = FOOD.includes(craft) || craft === 'wood';
-      a = S.forecast(s).food > eat * (needed ? 10 : feeds ? 25 : 60) && people < 14 * S.fieldsCleared(s) * (s.age >= 1 ? 1.6 : 1) + 6 ? 'approve' : 'refuse';
+      const isNew = !by(craft).length;
+      const room = people < 14 * S.fieldsCleared(s) * (s.age >= 1 ? 1.6 : 1) + 6 || s.food > eat * 120;
+      a = S.forecast(s).food > eat * (needed ? 10 : feeds || isNew ? 25 : 60) && (room || isNew) ? 'approve' : 'refuse';
     }
-    if (r.kind === 'feast' || r.kind === 'share') a = s.food > eat * 40 ? 'approve' : 'refuse';
+    if (r.kind === 'feast' || r.kind === 'share') a = s.food > eat * (r.data?.festival ? 30 : 40) ? 'approve' : 'refuse';
     if (r.kind === 'ox') a = 'refuse';
     if (r.kind === 'rest') a = comfortable(s) ? 'approve' : s.food > eat * 25 ? 'gift' : 'refuse';
     if (r.kind === 'hut') a = 'approve';
@@ -127,6 +156,14 @@ function answerNew(s: GameState, r: Request): boolean {
     return true;
   }
   if (r.kind === 'breakthrough') { S.answer(s, r.id, 'keep'); return true; }
+  if (r.kind === 'fallow') { S.answer(s, r.id, s.soil < 0.82 ? 'approve' : 'refuse'); return true; }
+  if (r.kind === 'school') { S.answer(s, r.id, S.peopleCount(s) > 40 ? r.options[0].id : 'refuse'); return true; }
+  if (r.kind === 'tribute') {
+    const size = Number(r.data?.size ?? 0);
+    const toll = r.options[0].cost?.food ?? 0;
+    S.answer(s, r.id, S.defence(s) < size && s.food - toll > S.dailyFood(s) * 40 ? 'approve' : 'refuse');
+    return true;
+  }
   if (r.kind === 'heir') { S.answer(s, r.id, 'favoured'); return true; }
   return false;
 }
@@ -139,6 +176,13 @@ export function botWatch(s: GameState): void {
         else S.ringBell(s);
       }
       if ((m.tag === 'wolves' || m.tag === 'boars' || m.tag === 'bear') && S.canSendHunters(s)) S.sendHunters(s);
+      // raiders: meet them on the path if there are hunters, otherwise everyone inside when they're too many
+      if (m.tag === 'raidSoon') {
+        if (S.canMeetRaiders(s)) S.meetRaiders(s);
+        else if (S.defence(s) < (S.raidersAbout(s)?.size ?? 0) * 0.5) S.ringBell(s);
+      }
+      if (s.bell && (m.tag === 'raidBeaten' || m.tag === 'raided')) S.allClear(s);
+      if (m.tag === 'fire' && s.burning.length) S.useEmergency(s, 'fire');
       if (s.bell && (m.tag === 'floodPeak' || m.tag === 'blizzardEnd')) S.allClear(s);
       if (s.active.includes('banks') && m.tag === 'floodPeak') S.useEmergency(s, 'banks');
     }

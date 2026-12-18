@@ -11,7 +11,8 @@ import type { Building, GameState } from './sim/types';
 interface Placed { model: BuildingModel; key: string; building: Building }
 
 /** Buildings the camp draws itself. */
-const campDraws = (b: Building) => b.kind === 'longhouse' || b.kind === 'field' || b.kind === 'hut' || (b.kind === 'pit' && b.site === 0);
+/** The camp draws the longhouse, the fields, the huts and the first store pit itself (ruins come from the building kit). */
+const campDraws = (b: Building) => b.kind === 'longhouse' || b.kind === 'field' || (!b.ruined && (b.kind === 'hut' || (b.kind === 'pit' && b.site === 0)));
 
 export class Town {
   readonly group = new THREE.Group();

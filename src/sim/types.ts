@@ -35,6 +35,8 @@ export interface Person {
   schoolUntil?: number;
   /** Their own nature: when they head the family, it becomes the family's temperament. */
   temper?: Temperament;
+  /** Caught this season's fever (ill with it now, or over it and safe from it until the season ends). */
+  fever?: boolean;
 }
 
 /** One order per head per season. Orders carry over. */
@@ -70,6 +72,8 @@ export interface Family {
   promisedHut?: boolean;
   /** A grudge from a swayed heir choice or a refused match: lowers trust recovery. */
   grudge?: number;
+  /** Seasons of work in a row without a rest (a village family gets worn out). */
+  worked?: number;
 }
 
 export interface Building {
@@ -107,6 +111,8 @@ export interface Field {
   lost: number;
   /** Share of the ripe crop trampled or eaten (boars, birds), 0–1. */
   trampled: number;
+  /** Share of the fields resting this year (fallow), 0–1. */
+  fallow?: number;
 }
 
 export type SeasonEvent =
@@ -123,7 +129,7 @@ export type SeasonEvent =
   | { kind: 'boars'; day: number; days: number }
   | { kind: 'fever'; day: number }
   | { kind: 'fire'; day: number; building: number }
-  | { kind: 'raid'; day: number; size: number; from: string };
+  | { kind: 'raid'; day: number; size: number; from: RaidPath };
 
 /** Something worth telling: shown as it happens and summed up in the season's report. */
 export interface Moment {
@@ -151,8 +157,8 @@ export interface Warning {
   /** How sure the elders are, 0–1. */
   sure: number;
   further: boolean;
-  /** Not weather: animals, raiders, fever. */
-  kind?: 'weather' | 'animals' | 'raiders' | 'fever';
+  /** Not weather: animals, raiders, fever, fire. */
+  kind?: 'weather' | 'animals' | 'raiders' | 'fever' | 'fire';
 }
 
 export interface Choice {
@@ -164,7 +170,8 @@ export interface Choice {
 
 export type RequestKind =
   | 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools'
-  | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp';
+  | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp'
+  | 'fallow' | 'school';
 
 export interface Request {
   id: number;
@@ -337,13 +344,39 @@ export interface GameState {
   matchAsked: number;
   /** First-time tips already shown for new systems (spoilage, animals, new ages…). */
   tips: string[];
-  /** Trouble decided when the season is planned (so warnings can come first): animals now, raiders and fever later. */
+  /** Trouble decided when the season is planned (so warnings can come first): animals, fever, fire, raiders. */
   coming: Threat[];
+
+  // ── Village life (from the village stage) ──
+  /** Year × 4 + season of the last festival or feast. */
+  lastFestival: number;
+  /** One field rests this year (answered in spring, used when the season begins). */
+  restField: boolean;
+  /** Buildings on fire right now, since which day, and whether everyone is fighting it. */
+  burning: { building: number; since: number; fought?: boolean }[];
+  raiders: Raiders;
 }
 
 /** Trouble on its way this season. */
 export interface Threat {
-  kind: 'wolves' | 'bear' | 'boars' | 'raid' | 'fever';
+  kind: 'wolves' | 'bear' | 'boars' | 'raid' | 'fever' | 'fire';
   /** Did anyone see the signs? */
   warned: boolean;
+  /** Raiders: how many, and which way they come. */
+  size?: number;
+  from?: RaidPath;
+}
+
+/** The ways raiders come into the valley (see RAID_PATHS in world.ts). */
+export type RaidPath = 'pass' | 'river' | 'marsh';
+
+/** What River Bend knows of the raiders. */
+export interface Raiders {
+  /** Times they were paid off, times they came. */
+  paid: number;
+  came: number;
+  /** A band settled down as a family (raids come half as often after). */
+  settled: boolean;
+  /** A camp the scouts found: the season they'll come. */
+  next: { year: number; season: SeasonIndex; size: number; from: RaidPath; warned: boolean } | null;
 }

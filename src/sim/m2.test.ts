@@ -170,7 +170,7 @@ describe('old saves', () => {
     for (const b of old.buildings) { b.woodPaid = b.paid?.wood ?? 0; delete b.paid; }
     delete old.field.trampled;
     const m = S.migrate(old)!;
-    expect(m.version).toBe(2);
+    expect(m.version).toBe(S.SAVE_VERSION);
     expect(m.stage).toBe(0);
     expect(m.known).toEqual(expect.arrayContaining(['wood', 'farm', 'fish']));
     botSeasons(m, 6);

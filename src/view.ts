@@ -10,22 +10,27 @@ import { BillboardSet, spriteLight } from './billboards';
 import { loadVillagers, loadTrees, loadAnimals, type VillagerSheet } from './sheets';
 import { Animals } from './animals';
 import { Town } from './town';
+import { Raiders } from './raiders';
 
 /** Spare smoke sources for chimneys beyond the homes (kilns, smithies, the shrine's fire bowl…). */
-const EXTRA_SMOKE = 16;
+const EXTRA_SMOKE = 24;
+/** Buildings drawn on fire at once, and flames on each. */
+const BLAZES = 4, FLAMES = 7;
+/** Roughly how tall each kind of building is, so the flames come out of the roof. */
+const ROOF: Record<string, number> = { hut: 2.3, cottage: 4.2, granary: 3.4, pen: 1.3, kiln: 2.2, smithy: 3, shrine: 2.4, pit: 0.7, mine: 1.8 };
 import { Villagers, type Who, type Task } from './villagers';
 import { Particles, type Weather as Fx } from './particles';
 import { buildPost } from './post';
 import { CameraRig } from './camera';
 import { SEASONS, timeAt, namedTime } from './look';
-import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK } from './world';
+import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE } from './world';
 import { STRUCTURES } from './sim/structures';
 import { flameSheet, C, type Season } from './pixeltex';
 import { Crops } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
-import type { GameState, Person, Family, Building } from './sim/types';
-import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse } from './sim/sim';
+import type { GameState, Person, Family, Building, Moment } from './sim/types';
+import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse, raidersAbout } from './sim/sim';
 
 export interface Screen { x: number; y: number; on: boolean }
 
@@ -45,6 +50,11 @@ export class View {
   private people!: BillboardSet;
   private villagers!: Villagers;
   private animals: Animals | null = null;
+  private raiders!: Raiders;
+  /** Buildings on fire now: where, and how big. */
+  private blazes: { x: number; y: number; z: number; r: number; h: number; rx: number; rz: number }[] = [];
+  private blazeLight = new THREE.PointLight(0xff8a3a, 0, 26, 1.6);
+  private blaze!: BillboardSet;
   private town = new Town();
   /** The age whose clothes the villagers wear. */
   private sheetAge = 0;
@@ -98,6 +108,7 @@ export class View {
     this.scene.add(this.town.group);
     this.fireLight.position.copy(this.camp.fire).add(new THREE.Vector3(0, 0.6, 0));
     this.scene.add(this.fireLight);
+    this.scene.add(this.blazeLight);
     for (let i = 0; i < 4; i++) {
       const l = new THREE.PointLight(0xffa860, 0, 9, 2);
       this.scene.add(l);
@@ -123,8 +134,12 @@ export class View {
     v.scene.add(v.people.mesh);
     v.villagers = new Villagers(v.people, vSheet, v.camp);
     if (aSheet) { v.animals = new Animals(aSheet); v.scene.add(v.animals.mesh); }
-    v.flame = new BillboardSet(v.flames.tex, 2, { ppm: 24, unlit: true, glow: 2.4 });
-    v.scene.add(v.flame.mesh);
+    v.raiders = new Raiders(vSheet);
+    v.scene.add(v.raiders.mesh);
+    v.flame = new BillboardSet(v.flames.tex, 1, { ppm: 24, unlit: true, glow: 2.4 });
+    // burning buildings get their own, gentler flames: many overlap, and full glow turns them white
+    v.blaze = new BillboardSet(v.flames.tex, BLAZES * FLAMES, { ppm: 24, unlit: true, glow: 1.15 });
+    v.scene.add(v.flame.mesh, v.blaze.mesh);
     v.applyLook(true);
     return v;
   }
@@ -148,6 +163,20 @@ export class View {
     const p = this.villagers?.positionOf(id);
     if (!p) return null;
     return this.screenOf(p.clone().add(new THREE.Vector3(0, 1.95, 0)));
+  }
+
+  /** A big moment somewhere out of view (a fire, raiders on the path): slide the camera over to it. */
+  showMoment(m: Moment, s: GameState): void {
+    let at: { x: number; z: number } | null = null;
+    if (m.building !== undefined && (m.tag === 'fire' || m.tag === 'burnedDown')) {
+      const b = s.buildings.find((x) => x.id === m.building);
+      at = b ? plotOf(b) : null;
+    }
+    if (m.tag === 'raidSoon') {
+      const e = raidersAbout(s);
+      if (e) { const path = RAID_PATHS[e.from], [x, z] = path[path.length - 1]; at = { x, z }; }
+    }
+    if (at && Math.hypot(at.x - this.rig.target.x, at.z - this.rig.target.z) > 10) this.rig.glideTo(at.x, at.z);
   }
 
   /** Places in the valley the coach can point at. */
@@ -177,7 +206,7 @@ export class View {
     if (snap) this.tod = this.todGoal;
 
     // buildings
-    const hutAt = new Map(s.buildings.filter((b) => b.kind === 'hut').map((b) => [b.site, b]));
+    const hutAt = new Map(s.buildings.filter((b) => b.kind === 'hut' && !b.ruined).map((b) => [b.site, b]));
     const lived = new Set(s.families.map((f) => f.home));
     this.litDoors = [];
     const bell = s.phase === 'watch' && s.bell;
@@ -194,7 +223,7 @@ export class View {
       const b = hutAt.get(slot.site);
       if (!(b && b.done && lived.has(b.id))) (slot.door.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
     }
-    const pit = s.buildings.find((b) => b.kind === 'pit');
+    const pit = s.buildings.find((b) => b.kind === 'pit' && b.site === 0 && !b.ruined);
     this.camp.pit.set(!pit ? { stage: 'none' } : pit.done ? { stage: 'done' } : { stage: 'frame', progress: pit.work / 30 });
     FIELD_SITES.forEach((_, i) => {
       if (i === 0) return;
@@ -212,6 +241,34 @@ export class View {
       for (const d of m.doors) if (lit) this.litDoors.push(d); else (d.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
       if (home && st.plot === 'home') this.particles.setEmitter(2 + b.site, lit ? m.chimneys[0] ?? null : null);
       else if (lit) for (const c of m.chimneys) if (extra < EXTRA_SMOKE) this.particles.setEmitter(2 + HUT_SITES.length + extra++, c);
+    }
+    // buildings on fire pour smoke, and a ruin burned this season still smoulders
+    this.blazes = [];
+    const watching = s.phase === 'watch' || s.phase === 'results';
+    const burning = watching ? s.burning.map((x) => s.buildings.find((b) => b.id === x.building)).filter((b): b is Building => !!b) : [];
+    const smoulder = watching ? s.log.filter((m) => m.tag === 'burnedDown' && m.building !== undefined).map((m) => s.buildings.find((b) => b.id === m.building)).filter((b): b is Building => !!b && !!b.ruined) : [];
+    for (const b of [...burning, ...smoulder]) {
+      const p = plotOf(b);
+      if (!p) continue;
+      const y = heightAt(p.x, p.z);
+      const on = burning.includes(b);
+      // the flames sit on the building's real roof when the kit draws it, else on a rough height
+      // (rx, rz: half the ridge, along the building's long side, so the flames run along its top)
+      let h = ROOF[b.kind] ?? 3, r = Math.min(2.6, Math.max(1.2, p.r * 0.55)), cx = p.x, cz = p.z, rx = r * 0.5, rz = 0;
+      const m = this.town.modelOf(b.id);
+      if (m) {
+        const box = new THREE.Box3().setFromObject(m.group);
+        if (!box.isEmpty()) {
+          const w = box.max.x - box.min.x, d = box.max.z - box.min.z;
+          h = box.max.y - y; cx = (box.min.x + box.max.x) / 2; cz = (box.min.z + box.max.z) / 2;
+          r = Math.min(w, d) * 0.45;
+          [rx, rz] = w >= d ? [w * 0.32, 0] : [0, d * 0.32];
+        }
+      }
+      if (on && this.blazes.length < BLAZES) this.blazes.push({ x: cx, y, z: cz, r, h, rx, rz });
+      for (let k = 0; k < (on ? 3 : 1) && extra < EXTRA_SMOKE; k++) {
+        this.particles.setEmitter(2 + HUT_SITES.length + extra++, new THREE.Vector3(p.x + (k - 1) * 0.8, y + (on ? h + 0.8 : 0.6), p.z + (k % 2) * 0.6));
+      }
     }
     for (; extra < EXTRA_SMOKE; extra++) this.particles.setEmitter(2 + HUT_SITES.length + extra, null);
     this.camp.refreshObstacles();
@@ -236,13 +293,14 @@ export class View {
     this.dressFor(s.age);
     this.villagers.sync(this.peopleOf(s), snap);
     this.animals?.sync(s, snap);
+    this.raiders.sync(s, storesSpot(s), snap);
   }
 
   /** Swap the villagers' sheet when River Bend enters a new age (or a save from another age loads). */
   private dressFor(age: number): void {
     if (age === this.sheetAge) return;
     this.sheetAge = age;
-    loadVillagers(age).then((sheet) => { if (this.sheetAge === age) this.villagers.setSheet(sheet); });
+    loadVillagers(age).then((sheet) => { if (this.sheetAge === age) { this.villagers.setSheet(sheet); this.raiders.setSheet(sheet); } });
   }
 
   private titleScene(snap: boolean): void {
@@ -258,6 +316,17 @@ export class View {
     const out: Who[] = [];
     const watch = s.phase === 'watch';
     const lh = longhouse(s).id;
+    // the first two days of a season with a festival, everyone dances round the fire
+    const festival = watch && s.day <= 2 && s.log.some((m) => (m.tag === 'festival' || m.tag === 'feast') && m.day === 0);
+    const shrineB = s.buildings.find((b) => b.kind === 'shrine' && b.done);
+    const shrine = shrineB ? plotOf(shrineB) : null;
+    // all hands to the fire: everyone round the burning buildings with buckets
+    const fight = s.active.includes('fire') && s.burning.length
+      ? s.burning.map((x) => s.buildings.find((b) => b.id === x.building)).map((b) => (b ? plotOf(b) : null)).filter((p): p is NonNullable<typeof p> => !!p)
+      : null;
+    // the hunters went out to meet the raiders where the path reaches the village
+    const raid = s.active.includes('hunters') ? raidersAbout(s) : undefined;
+    const meet = raid ? (() => { const path = RAID_PATHS[raid.from], [x, z] = path[path.length - 1]; return { x, z, r: 2.2 }; })() : null;
     s.families.forEach((f, fi) => {
       const homeB = s.buildings.find((b) => b.id === f.home);
       const model = homeB ? this.town.modelOf(homeB.id) : undefined;
@@ -267,6 +336,10 @@ export class View {
       for (const p of f.members) {
         const who: Who = { id: p.id, variant: variantOf(p, f), task: 'fire', home, child: p.age < 12, elder: p.age >= 60 };
         if (p.ill > 0) who.task = 'home';
+        else if (p.schoolUntil && shrine) { who.task = 'school'; who.plot = shrine; }
+        else if (watch && !s.bell && festival) who.task = 'dance';
+        else if (watch && !s.bell && fight && p.age >= 12) { who.task = 'build'; who.plot = fight[p.id % fight.length]; who.rush = true; }
+        else if (watch && !s.bell && meet && p.age >= 16 && p.age < 60 && (f.craft === 'hunt' || f.craft === 'warden')) { who.task = 'build'; who.plot = meet; who.rush = true; }
         else if (!watch) {
           // evening: the heads stand at the council fire; everyone else sits about or plays
           if (p.id === head.id) { who.task = 'council'; who.spot = this.camp.spots.council[fi % this.camp.spots.council.length]; }
@@ -326,11 +399,34 @@ export class View {
 
     const ff = this.flames.frames[Math.floor(this.time * 10) % this.flames.frames.length];
     this.flame.set(0, this.camp.fire.x, this.camp.fire.y - 0.45, this.camp.fire.z, ff, false, 1.15 * (0.6 + t.fire * 0.4));
+    // buildings on fire: flames all over the roof, and an orange glow
     this.flame.commit();
+    let fl = 0;
+    this.blazes.forEach((b, bi) => {
+      for (let k = 0; k < FLAMES; k++) {
+        // flames run along the ridge (each flickers on its own), a couple lower down at the walls
+        const roof = k < 5, f = this.flames.frames[Math.floor(this.time * (9 + k) + k * 3) % this.flames.frames.length];
+        let x: number, z: number, up: number;
+        if (roof) {
+          // along the ridge, and out on both slopes, so they spread whichever way the roof faces
+          const t = k / 2 - 1, side = (k % 2 ? 1 : -1) * (k === 2 ? 0 : 0.28), len = Math.hypot(b.rx, b.rz) || 1;
+          x = b.x + b.rx * t - (b.rz / len) * b.r * side; z = b.z + b.rz * t + (b.rx / len) * b.r * side;
+          up = b.h * (k === 2 ? 0.9 : 0.78);
+        }
+        else { const ang = k * 2.1 + bi; x = b.x + Math.cos(ang) * b.r; z = b.z + Math.sin(ang) * b.r; up = 0.4; }
+        this.blaze.set(fl++, x, b.y + up, z, f, k % 2 === 0, (roof ? 1.9 - Math.abs(k - 2) * 0.2 : 1.2) + (k % 3) * 0.25);
+      }
+    });
+    this.blaze.mesh.count = fl;
+    this.blaze.commit();
+    const blaze = this.blazes[0];
+    this.blazeLight.intensity = blaze ? 28 * (0.8 + noise2(this.time * 8, 3) * 0.4) : 0;
+    if (blaze) { this.blazeLight.position.set(blaze.x + 1.5, blaze.y + blaze.h + 3.5, blaze.z + 1.5); this.blazeLight.color.set(C.flame1); }
     this.cropView.water = this.waterLevel;
     this.crops.update(this.cropView);
     this.villagers.update(dt, this.time, rig.yaw);
     this.animals?.update(dt, this.time, rig.yaw);
+    this.raiders?.update(dt, this.time, rig.yaw);
     this.town.update(this.time, dt);
     this.particles.update(this.time, rig.target, rig.px, spriteLight.uAmbient.value.clone().add(spriteLight.uSun.value), t.fire * flick);
     this.post.composer.render(dt);
@@ -404,6 +500,14 @@ export function variantOf(p: Person, f?: Family): string {
   return p.sex === 'm' ? 'old_man' : 'old_woman';
 }
 
+/** What raiders go for: the granary or store pit, or the longhouse. */
+function storesSpot(s: GameState): THREE.Vector3 {
+  const b = s.buildings.find((x) => (x.kind === 'granary' || x.kind === 'pit') && x.done && !x.ruined);
+  const p = b ? plotOf(b) : null;
+  const x = p?.x ?? LONGHOUSE.x, z = p?.z ?? LONGHOUSE.z + 3;
+  return new THREE.Vector3(x, heightAt(x, z), z);
+}
+
 /** Where a building stands (its plot's centre and size), for the builders to gather round. */
 function plotOf(b: Building): { x: number; z: number; r: number } | null {
   const kind = STRUCTURES[b.kind]?.plot;
@@ -433,7 +537,7 @@ function workTask(who: Who, act: ReturnType<typeof activityOf>, s: GameState, p:
     case 'craft': {
       const t: Record<string, Task> = { wood: 'chop', fish: 'fish', gather: 'gather', hunt: 'hunt', farm: 'field' };
       who.task = t[act.craft] ?? 'odd';
-      if (who.task === 'field') who.field = p.id % Math.max(1, s.fieldArea);
+      if (who.task === 'field') who.field = p.id % Math.max(1, Math.floor(s.fieldArea));
     }
   }
 }

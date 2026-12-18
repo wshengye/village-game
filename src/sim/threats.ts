@@ -83,7 +83,7 @@ export function scheduleEvents(s: GameState, w: Weather, forecast: boolean): Sea
 // ── A day ────────────────────────────────────────────────────────────────────
 
 /** Fall ill: pick someone from the list who's well. */
-export function fallIll(s: GameState, list: { f: Family; p: Person }[], days = B.sickness.days): { f: Family; p: Person } | null {
+export function fallIll(s: GameState, list: { f: Family; p: Person }[], days: number = B.sickness.days): { f: Family; p: Person } | null {
   const well = list.filter((x) => x.p.ill === 0);
   if (!well.length) return null;
   const who = pickOf(s, well);

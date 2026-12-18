@@ -18,7 +18,8 @@ How it works
      cones, cylinders) right here in code. No files are loaded.
   2. All frames of a sheet are laid out side by side in front of ONE
      orthographic camera (pitched PITCH_DEG down) and rendered in a single
-     Cycles pass at SUPERSAMPLE x size. Materials are flat "emission" toon
+     Cycles pass at SUPERSAMPLE x size (the villager sheets' raider rows get a
+     second pass of their own). Materials are flat "emission" toon
      ramps: the surface normal is compared with a fixed key light and picks
      one of 2-3 palette tones. There are no real lights or shadows.
   3. numpy then snaps every sub-pixel to the nearest palette colour (OKLab),
@@ -28,9 +29,11 @@ How it works
 Nothing is random except seeded RNGs, so a rerun gives identical files.
 
 Outputs (public/sprites/):
-    villagers.png / villagers.json   Hearth age: 8 variants x 3 directions x 8 poses, 32x48 frames
+    villagers.png / villagers.json   Hearth age: 9 variants x 3 directions x 8 poses, 32x48 frames
+                                     (the 8 villagers, then raider)
     villagers-<age>.png / .json      one per later age (plough, bronze, iron, kingdoms, sail,
-                                     steam), same layout; iron onwards add a 9th variant, guard
+                                     steam), same layout; iron onwards add guard after the 8
+                                     villagers, and every sheet ends with raider
     animals.png / animals.json       9 kinds x 3 directions x 6 poses, 64x64 frames
     trees.png / trees.json           6 tree kinds x 4 seasons, 96x128 frames
     palette.json                     the colours actually used
@@ -41,11 +44,15 @@ Villager sheet layout (villagers.json and every villagers-<age>.json)
                      the game anchors a frame at (frameW / 2, frameH - footPx)
     columns          idle, walk0, walk1, walk2, walk3, work0, work1, sit   (left to right)
     dirs             S, N, E   (E faces screen-right; mirror it for W)
-    variants         man, woman, old_man, old_woman, young_man, young_woman, boy, girl
-                     (+ guard on the iron, kingdoms, sail and steam sheets)
+    variants         man, woman, old_man, old_woman, young_man, young_woman, boy, girl,
+                     then guard (iron, kingdoms, sail and steam sheets only),
+                     then raider (last on every sheet: index 8 on the Hearth, plough and
+                     bronze sheets, 9 from iron on). Look variants up by name.
+                     The raider is the outside band that robs the stores: a dark hood or
+                     hat, a red scarf over the face and a spear.
     rows             len(variants) * len(dirs); row = variant * len(dirs) + dir
     age              (age sheets only) the age's name
-    For the guard, work0 = spear held ready and work1 = a downward stab.
+    For the guard and the raider, work0 = spear held ready and work1 = a downward stab.
 
 Animal sheet layout (animals.json)
     frameW, frameH   64, 64
@@ -195,6 +202,10 @@ RAMPS = {
     "iron":      ["#c7ccd4", "#6d7383", "#4a4f5c"],
     "bronze":    ["#f2cf5b", "#e8a23a", "#b0744c"],
     "gold":      ["#f2cf5b", "#e8a23a"],
+    # raiders: dark, cold and muted, so they never read as one of the villagers
+    "charcoal":  ["#4a4f5c", "#47323a", "#2e2230"],   # cold dark wool and coats
+    "fur_black": ["#5c3b2e", "#47323a", "#2e2230"],   # black-brown hide and fur
+    "blood":     ["#8a3b3b", "#7a2e22", "#47323a"],   # dark red: face scarves, shield paint
     # animals
     "ox":        ["#b0744c", "#7d4b32", "#4f2f22"],
     "horn":      ["#e6dcc3", "#b9a888", "#9c6b43"],
@@ -278,8 +289,9 @@ POSES = {
 # ---- Ages: villager outfits ---------------------------------------------------------
 # Each later age gets its own sheet, villagers-<age>.png/json, laid out exactly like the
 # Hearth sheet: the same variants in the same order, the same columns and directions.
-# GUARD is added as a 9th variant on the sheets whose "variants" table lists it.
-# An age only lists what CHANGES from the Hearth look in VARIANTS (or from GUARD):
+# GUARD is added after the 8 villagers on the sheets whose "variants" table lists it, and
+# RAIDER always comes last, on every sheet (the Hearth one too).
+# An age only lists what CHANGES from the Hearth look in VARIANTS (or from GUARD / RAIDER):
 #   tool      (shape, head ramp) everyone swings in the work frames; a variant may override it
 #             shapes: stone_axe (Hearth) | axe | hammer | shovel
 #   variants  variant name -> fields to override. None switches a feature off (cloak=None).
@@ -296,11 +308,15 @@ POSES = {
 #   pin       a cloak pin, or a pair of shoulder brooches when there's no cloak
 #   buckle    shoe buckles
 #   hat       (style, ramp) or (style, ramp, band ramp). Styles:
-#             hood (comes with a shoulder cape) | coif | wimple (coif + neck cloth) | cap |
-#             flat_cap | top_hat | tricorne | broad | straw | mob_cap | bonnet |
+#             hood (comes with a shoulder cape) | cowl (a deeper hood, its brow low over the
+#             eyes, with a cape) | coif | wimple (coif + neck cloth) | cap |
+#             flat_cap | top_hat | tricorne | broad | slouch (wide brim, low crown) | straw |
+#             mob_cap | bonnet |
 #             helmet (conical, nasal guard) | kettle (brimmed war hat) | morion | peaked_cap
+#   mask      a scarf pulled up over the nose and mouth: only the eyes show
 #   spear     (style, head ramp): spear | halberd | staff. Carried upright in the right hand;
 #             in the work frames work0 holds it ready and work1 stabs downward
+#   shield    (face ramp, boss ramp): a small round shield strapped to the left forearm
 # Mind the 48 px frame: a top hat only fits on a shorter figure (it's on the old man, 8 cm
 # shorter in that age so the crown can stand tall), and
 # hair styles that stick up (bun, topknot) should be set to "short" under a hat.
@@ -308,6 +324,17 @@ GUARD = dict(name="guard", height=1.74, head_r=0.21, shoulder=0.225, hips=0.10, 
              arm_r=0.066, leg_r=0.082, skin="skin_dark", hair="hair_brown", hair_style="short",
              beard="short", tunic="hide_dark", hem=0.56, flare=0.05, sleeves=True,
              belt="leather", legs="wrap", feet="leather")
+# RAIDER: an outside band that comes to rob the stores. It has to read as "not one of ours,
+# dangerous" at ~48 px, from the silhouette and colour: a dark hood or hat, a dark red scarf
+# over the face, dark cold clothes (the "charcoal", "fur_black" and "blood" ramps, never the
+# villagers' warm dyes) and a spear. A little taller and broader than the man. This is the
+# Hearth look (fur, hide, a stone spearhead); the ages below change the kit as time goes on.
+RAIDER = dict(name="raider", height=1.76, head_r=0.21, shoulder=0.235, hips=0.105, depth=0.165,
+              arm_r=0.068, leg_r=0.084, skin="skin_light", hair="hair_black", hair_style="short",
+              beard=None, tunic="fur_black", arms="fur_black", hem=0.54, flare=0.05, sleeves=True,
+              belt="black", cloak="charcoal", thighs="fur_black", legs="fur_black", feet="black",
+              hat=("cowl", "charcoal"), mask="blood", spear=("spear", "stone"),
+              shield=("blood", "stone"))
 
 AGES = {
     "plough": dict(   # dyed wool tunics and hoods, aprons, simple caps; less fur
@@ -324,6 +351,7 @@ AGES = {
             young_woman=dict(tunic="rust", arms="rust", hem=0.20, apron="linen"),
             boy=dict(tunic="moss", arms="moss", hat=("hood", "hide_dark")),
             girl=dict(tunic="woad", arms="woad", apron="linen"),
+            raider=dict(tunic="charcoal", arms="charcoal", cloak="fur_black", hat=("cowl", "fur_black")),
         )),
     "bronze": dict(   # belted tunics with coloured hems, pinned cloaks, long dresses
         tool=("axe", "bronze"),
@@ -338,6 +366,8 @@ AGES = {
                              headband="gold"),
             boy=dict(tunic="woad", trim="linen"),
             girl=dict(tunic="ochre", hem=0.16, trim="berry"),
+            raider=dict(tunic="charcoal", trim="blood", spear=("spear", "bronze"),
+                        shield=("blood", "bronze")),
         )),
     "iron": dict(     # tunics over trousers, leather caps, brooched cloaks
         tool=("axe", "iron"),
@@ -358,6 +388,8 @@ AGES = {
             girl=dict(tunic="woad", arms="woad", hem=0.16),
             guard=dict(tunic="hide_dark", arms="hide_dark", hem=0.60, thighs="stone", legs="stone",
                        hat=("helmet", "iron"), cloak="woad", pin="gold", spear=("spear", "iron")),
+            raider=dict(arms="charcoal", hem=0.58, thighs="charcoal", legs="charcoal",
+                        cloak="fur_black", spear=("spear", "iron"), shield=("blood", "iron")),
         )),
     "kingdoms": dict(  # medieval: coifs and hoods, hose, gowns, one wide straw hat
         tool=("axe", "iron"),
@@ -378,6 +410,9 @@ AGES = {
             girl=dict(tunic="woad", arms="woad", hem=0.08, apron="white"),
             guard=dict(tunic="rust", arms="iron", hem=0.52, thighs="hide_dark", legs="hide_dark",
                        hat=("kettle", "iron"), cloak="woad", spear=("spear", "iron")),
+            raider=dict(tunic="charcoal", hem=0.52, thighs="charcoal", legs="charcoal",
+                        cloak="fur_black", hat=("cowl", "black"), spear=("spear", "iron"),
+                        shield=("blood", "iron")),
         )),
     "sail": dict(     # waistcoats, tricornes and broad hats, bonnets, aprons, buckled shoes
         tool=("axe", "iron"),
@@ -404,6 +439,9 @@ AGES = {
             guard=dict(tunic="red", arms="red", hem=0.46, belt="black", collar="white",
                        thighs="slate", legs="black", feet="black", beard=None,
                        hat=("morion", "iron"), spear=("halberd", "iron")),
+            raider=dict(tunic="charcoal", arms="charcoal", hem=0.16, belt="blood", cloak=None,
+                        thighs="slate", legs="black", feet="black", hat=("slouch", "black"),
+                        spear=("spear", "iron"), shield=None),
         )),
     "steam": dict(    # Victorian: flat caps, one top hat, waistcoats, long skirts, shawls, boots
         tool=("hammer", "iron"),
@@ -431,6 +469,9 @@ AGES = {
             guard=dict(tunic="navy", arms="navy", hem=0.44, belt="black", thighs="navy",
                        legs="navy", feet="black", beard=None,
                        hat=("peaked_cap", "navy", "black"), spear=("staff", "gold")),
+            raider=dict(tunic="slate", arms="slate", hem=0.18, belt=None, cloak=None,
+                        thighs="black", legs="black", feet="black", hat=("flat_cap", "black"),
+                        spear=("spear", "iron"), shield=None),
         )),
 }
 
@@ -993,7 +1034,7 @@ def add_villager(kit, W, d, pose):
         kit.cone(Sm, (0, dp * 0.8, T_ - 0.05 * k), (0, dp + 0.03 * k, max(0.25 * T_, floor_rel)), sw * 0.9, sw + 0.04 * k,
                  d["shawl"], squash=0.4)
     hat = d.get("hat")
-    if hat and hat[0] == "hood":       # the hood's shoulder cape
+    if hat and hat[0] in ("hood", "cowl"):    # the hood's shoulder cape
         kit.ell(Sm, (0, 0.01 * k, T_ - 0.01 * k), (sw + 0.05 * k, dp + 0.06 * k, 0.12 * k), hat[1])
     if hat and hat[0] == "wimple":     # the cloth wrapped round the neck and chin
         kit.ell(Sm, (0, -0.01 * k, T_ + 0.06 * k), (0.115 * k, 0.105 * k, 0.10 * k), hat[1])
@@ -1041,7 +1082,7 @@ def add_villager(kit, W, d, pose):
         # the spear hand holds still in front of the hip while the other arm swings
         hands[1] = Vector((sw + 0.03 * k, -0.20 * k, 0.36 * T_))
     arms = d.get("arms", d["skin"])
-    hand_c = {}
+    hand_c, elbows = {}, {}
     for s in (1, -1):
         S0 = sh[s]
         if s in hands:
@@ -1057,6 +1098,7 @@ def add_villager(kit, W, d, pose):
             wrist = elbow + fdir * d["forearm"]
         kit.seg(Sm, S0, elbow, ar, arms)
         kit.seg(Sm, elbow, wrist, ar * 0.92, arms)
+        elbows[s] = elbow
         hand_c[s] = wrist + fdir * ar * 0.6
         kit.ell(Sm, hand_c[s], (ar * 1.25,) * 3, d["skin"])
         if d.get("sleeves"):
@@ -1064,6 +1106,8 @@ def add_villager(kit, W, d, pose):
     if carry:
         hr = Sl @ hand_c[1]
         add_spear(kit, W, Vector((hr.x, hr.y, 0.06 * k)), Vector((hr.x, hr.y, 1.70 * k)), spear, k)
+    if d.get("shield"):
+        add_shield(kit, Sm, elbows[-1], hand_c[-1], d["shield"], k)
 
     # ---- head (head frame, origin at skull centre)
     add_head(kit, Hm, d)
@@ -1098,6 +1142,18 @@ def add_spear(kit, W, butt, point, spear, k):
         p = point - D * 0.28 * k
         kit.oell(W, p + side * 0.07 * k, D, side.cross(D), (0.075 * k, 0.014 * k, 0.085 * k), metal)
         kit.cone(W, p, p - side * 0.08 * k, 0.025 * k, 0.004, metal)
+
+
+def add_shield(kit, F, elbow, hand, shield, k):
+    """A small round shield strapped to the left forearm (spine frame F), its face turned
+    out to the side and forward, with a metal boss in the middle."""
+    face, boss = shield
+    fa = (hand - elbow).normalized()
+    n = Vector((-0.80, -0.60, 0.0))
+    n = (n - fa * n.dot(fa)).normalized()
+    c = elbow + (hand - elbow) * 0.55 + n * 0.07 * k
+    kit.oell(F, c, n, fa, (0.17 * k, 0.17 * k, 0.03 * k), face)
+    kit.ell(F, c + n * 0.03 * k, (0.05 * k,) * 3, boss)
 
 
 def add_tool_head(kit, W, G, D, A, shape, ramp, k):
@@ -1137,7 +1193,11 @@ def add_head(kit, Hm, d):
     ey = -math.sqrt(rh * rh - ex * ex - ez * ez)
     for s in (1, -1):
         kit.ell(Hm, (s * ex, ey * 0.98, ez), (0.12 * rh, 0.10 * rh, 0.17 * rh), "eye")
-    kit.ell(Hm, (0, -0.98 * rh, -0.12 * rh), (0.16 * rh,) * 3, d["skin"])
+    if d.get("mask"):
+        # a scarf over the nose and mouth, wrapped round to the back of the neck: the eyes show
+        kit.ell(Hm, (0, -0.10 * rh, -0.42 * rh), (1.10 * rh, 1.10 * rh, 0.64 * rh), d["mask"])
+    else:
+        kit.ell(Hm, (0, -0.98 * rh, -0.12 * rh), (0.16 * rh,) * 3, d["skin"])
     if d.get("beard") == "short":
         kit.ell(Hm, (0, -0.58 * rh, -0.62 * rh), (0.74 * rh, 0.48 * rh, 0.46 * rh), hair)
     elif d.get("beard") == "long":
@@ -1153,6 +1213,9 @@ def add_hat(kit, Hm, rh, hat):
     R = rh
     if style == "hood":
         kit.ell(Hm, (0, 0.30 * R, 0.20 * R), (1.24 * R, 1.22 * R, 1.18 * R), c)
+    elif style == "cowl":         # a deep hood with its brow pulled low over the eyes
+        kit.ell(Hm, (0, 0.26 * R, 0.24 * R), (1.26 * R, 1.24 * R, 1.20 * R), c)
+        kit.ell(Hm @ T((0, -0.80 * R, 0.62 * R)) @ r4('X', -20), (0, 0, 0), (1.02 * R, 0.30 * R, 0.24 * R), c)
     elif style in ("coif", "wimple"):
         kit.ell(Hm, (0, 0.24 * R, 0.18 * R), (1.12 * R, 1.14 * R, 1.12 * R), c)
     elif style == "cap":
@@ -1178,6 +1241,9 @@ def add_hat(kit, Hm, rh, hat):
         kit.cone(Hm, (0, 0.10 * R, 0.70 * R), (0, 0.10 * R, 1.55 * R), 0.96 * R, 0.86 * R, c)
         if band:
             kit.cone(Hm, (0, 0.10 * R, 0.74 * R), (0, 0.10 * R, 0.96 * R), 0.97 * R, 0.95 * R, band)
+    elif style == "slouch":       # a soft hat with a wide brim and a low crown
+        kit.ell(Hm, (0, 0.10 * R, 0.66 * R), (1.62 * R, 1.62 * R, 0.10 * R), c)
+        kit.ell(Hm, (0, 0.12 * R, 0.80 * R), (0.98 * R, 1.00 * R, 0.56 * R), c)
     elif style == "straw":
         kit.ell(Hm, (0, 0.12 * R, 0.78 * R), (0.98 * R, 1.0 * R, 0.70 * R), c)
         kit.cone(Hm, (0, 0.12 * R, 0.72 * R), (0, 0.12 * R, 0.54 * R), 1.0 * R, 1.92 * R, c)
@@ -1772,13 +1838,13 @@ def write_json(path, obj):
 
 # ------------------------------------------------------------- the sheets ----
 def age_variants(age):
-    """The villager variants of a later age: Hearth (or GUARD) plus the age's changes."""
+    """The villager variants of a later age: Hearth (or GUARD / RAIDER) plus the age's changes."""
     spec = AGES[age]
-    names = [v["name"] for v in VARIANTS] + [GUARD["name"]]
+    names = [v["name"] for v in VARIANTS] + [GUARD["name"], RAIDER["name"]]
     for n in spec["variants"]:
         assert n in names, f"AGES[{age!r}]: unknown variant {n!r}"
     out = []
-    for v in VARIANTS + ([GUARD] if GUARD["name"] in spec["variants"] else []):
+    for v in VARIANTS + ([GUARD] if GUARD["name"] in spec["variants"] else []) + [RAIDER]:
         nv = dict(v)
         nv["tool"] = spec.get("tool", ("stone_axe", "stone"))
         nv.update(spec["variants"].get(v["name"], {}))
@@ -1786,9 +1852,8 @@ def age_variants(age):
     return out
 
 
-def build_villagers(sc, cam, tmpdir, warnings, age=None):
-    variants = VARIANTS if age is None else age_variants(age)
-    name = "villagers" if age is None else f"villagers-{age}"
+def render_villager_cells(sc, cam, tmpdir, name, variants):
+    """Render the given variants (all dirs and poses) in one pass -> padded palette-index cells."""
     fw, fh = VILLAGER_FRAME
     cw, ch = fw + 2 * PAD_PX, fh + 2 * PAD_PX
     cols, rows = len(VILLAGER_COLUMNS), len(variants) * len(VILLAGER_DIRS)
@@ -1808,7 +1873,20 @@ def build_villagers(sc, cam, tmpdir, warnings, age=None):
     rgba4 = render_sheet(sc, cam, sw, sh, tmpdir, name)
     print(f"[sprites] {name}: rendered {sw * SUPERSAMPLE}x{sh * SUPERSAMPLE} in {time.time() - t:.1f}s")
     kit.clear()
-    cells = split_cells(vote(quantise(rgba4)), rows, cols, ch, cw)
+    return split_cells(vote(quantise(rgba4)), rows, cols, ch, cw)
+
+
+def build_villagers(sc, cam, tmpdir, warnings, age=None):
+    variants = VARIANTS + [RAIDER] if age is None else age_variants(age)
+    name = "villagers" if age is None else f"villagers-{age}"
+    fw, fh = VILLAGER_FRAME
+    cols, rows = len(VILLAGER_COLUMNS), len(variants) * len(VILLAGER_DIRS)
+    # The raider rows are rendered in a pass of their own. A taller render shifts every frame's
+    # sample points by a hair and flips a few edge pixels, so this keeps the villagers' (and the
+    # guard's) rows exactly as they were before the raider was added.
+    split = [v["name"] for v in variants].index(RAIDER["name"])
+    cells = np.concatenate([render_villager_cells(sc, cam, tmpdir, name, variants[:split]),
+                            render_villager_cells(sc, cam, tmpdir, name + "-raider", variants[split:])])
     for r in range(rows):
         for c in range(cols):
             cells[r, c] = add_outline(cells[r, c])

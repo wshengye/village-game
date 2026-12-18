@@ -77,6 +77,15 @@ export const PLOTS: Record<'home' | 'big' | 'centre' | 'river' | 'hill', Plot[]>
 /** The bridge over the river, north-east of the camp, and the flood bank along the first field's low corner. */
 export const BRIDGE = { x: 21, z: -12, angle: 0.75, length: 14 };
 export const FLOODBANK: [number, number][] = [[19, -5], [22, 1], [23, 8]];
+/**
+ * The ways raiders come into the valley, from far off to the edge of the camp: down the north pass
+ * along the river's west bank, up the river from the east, and in along the marsh track from the south.
+ */
+export const RAID_PATHS: Record<'pass' | 'river' | 'marsh', [number, number][]> = {
+  pass: [[-72, -52], [-46, -31], [-30, -19], [-17, -9]],
+  river: [[80, 34], [54, 31], [37, 25], [24, 19], [12, 12]],
+  marsh: [[-30, 80], [-22, 56], [-14, 36], [-8, 20]],
+};
 /** The shared longhouse where everyone gathers in a hard winter. */
 export const LONGHOUSE = { x: -4, z: -12.5, length: 10, width: 4.6, angle: 0.18 };
 /** Woodpile and chopping stump, on the forest side. */

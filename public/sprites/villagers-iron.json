@@ -28,8 +28,9 @@
   "young_woman",
   "boy",
   "girl",
-  "guard"
+  "guard",
+  "raider"
  ],
- "rows": 27,
+ "rows": 30,
  "age": "iron"
 }

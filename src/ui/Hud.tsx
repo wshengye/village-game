@@ -45,8 +45,9 @@ export function Hud() {
         <Stat coach="stat:wood" icon="wood" label="Wood" value={s.wood} to={fc?.wood} hint={burn > 0 ? `${woodDays} days at ${burn.toFixed(1)} a day` : 'not burning'} low={woodDays < 6} />
         <Stat coach="stat:people" icon="people" label="People" value={people} hint={plural(s.families.length, 'family', 'families')} />
         <Stat coach="stat:homes" icon="home" label={s.age > 0 ? 'Homes' : 'Huts'} value={huts} hint={S.isCrowded(s) ? 'longhouse crowded' : `${housed} of ${s.families.length} housed`} low={S.isCrowded(s)} />
-        {(goods.length > 0 || herd >= 1) && (
+        {(goods.length > 0 || herd >= 1 || S.isVillage(s)) && (
           <div class="goods-row" data-coach="stat:goods">
+            {S.isVillage(s) && <span class={`good ${s.soil < 0.75 ? 'low' : ''}`} data-coach="stat:soil" title={`Soil: the fields are at ${Math.round(s.soil * 100)}% of their old heart. Every harvest tires them; a field left fallow and the herd’s manure bring them back.`}><Icon name="field" size={16} />{Math.round(s.soil * 100)}%</span>}
             {herd >= 1 && <span class="good" title={`Herd: ${Math.floor(s.herd.goats)} goats, ${Math.floor(s.herd.sheep)} sheep (room for ${S.herdRoom(s)})`}><Icon name="herd" size={16} />{Math.floor(herd)}</span>}
             {goods.map((g) => {
               const to = fc ? Math.round(fc.goods[g]) : null;
