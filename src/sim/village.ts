@@ -268,66 +268,92 @@ function raidersSettle(s: GameState): void {
   settlerRequest(s, RAIDERS_FAMILY, 'Five people walk in with no spears: the raiders you paid off. Corvin, their leader: “We’re tired of the road and the cold camps. Let us hunt for you instead of from you.”');
 }
 
-// ── The shrine school ─────────────────────────────────────────────────────────
+// ── Places of learning: the shrine school, the library (Kingdoms), the college (Sail and print) ──
+
+export type SchoolPlace = 'shrine' | 'library' | 'college';
+const PLACES: Record<SchoolPlace, { where: string; who: string; numbers: { years: number; idea: number } }> = {
+  shrine: { where: 'the shrine school', who: 'The shrine keeper', numbers: B.school },
+  library: { where: 'the library', who: 'The librarian', numbers: B.library },
+  college: { where: 'the college', who: 'The college master', numbers: B.college },
+};
+const SMITHS = ['bronzesmith', 'ironsmith'];
+
+/** The best place of learning River Bend has, and how many youths can be away at once. */
+function schoolPlace(s: GameState): { place: SchoolPlace; seats: number } | null {
+  const shrine = hasBuilt(s, 'shrine'), library = hasBuilt(s, 'library') && s.age >= 4, college = hasBuilt(s, 'college') && s.age >= 5;
+  const seats = (shrine ? B.school.seats : 0) + (library ? B.library.seats : 0) + (college ? B.college.seats : 0);
+  return college ? { place: 'college', seats } : library ? { place: 'library', seats } : shrine ? { place: 'shrine', seats } : null;
+}
+/** The chance a youth comes back with an idea: better with printers. */
+const ideaChance = (s: GameState, place: SchoolPlace) => PLACES[place].numbers.idea + (hasCraft(s, 'printer') ? B.print.idea : 0);
 
 function schoolRequest(s: GameState): void {
-  // the shrine school asks each spring; with a library, the librarian asks in autumn as well
-  const library = hasBuilt(s, 'library') && s.age >= 4;
-  if (!(s.season === 0 || (library && s.season === 2)) || s.age < 2 || !(hasBuilt(s, 'shrine') || library) || s.requests.some((r) => r.kind === 'school')) return;
+  // the shrine school asks each spring; with a library or a college, they ask in autumn as well
+  const at = schoolPlace(s);
+  if (!at || s.age < 2 || !(s.season === 0 || (at.place !== 'shrine' && s.season === 2)) || s.requests.some((r) => r.kind === 'school')) return;
   const away = s.families.flatMap((f) => f.members).filter((p) => p.schoolUntil).length;
-  if (away >= (hasBuilt(s, 'shrine') ? B.school.seats : 0) + (library ? B.library.seats : 0)) return;
-  const years = library ? B.library.years : B.school.years;
+  if (away >= at.seats) return;
+  const { place } = at, years = PLACES[place].numbers.years;
   const youths = s.families.map((f) => ({ f, p: f.members.filter((p) => p.age >= 12 && p.age <= 15 && !p.schoolUntil && p.ill === 0).sort((a, b) => b.age - a.age)[0] }))
     .filter((x) => x.p).sort((a, b) => b.f.skill - a.f.skill).slice(0, 3);
   if (!youths.length) return;
+  const text = {
+    shrine: `The shrine keeper: “I can teach one bright youth this year: the stars and the seasons, tallies, the old crafts. ${years} years, and they’ll come back knowing more than their parents.”`,
+    library: `The librarian: “There’s a seat at the library for a bright youth: books, numbers, the ways of other lands. ${years} years, and they’ll come back with ideas.”`,
+    college: `The college master: “A place at the college for a bright youth: mathematics, mechanics, the new sciences. ${years} years. Smiths’ children take to the engines.”`,
+  }[place];
   req(s, {
-    from: null, who: library ? 'The librarian' : 'The shrine keeper', kind: 'school', data: { library },
-    text: library
-      ? `The librarian: “There’s a seat at the library for a bright youth: books, numbers, the ways of other lands. ${years} years, and they’ll come back with ideas.”`
-      : `The shrine keeper: “I can teach one bright youth this year: the stars and the seasons, tallies, the old crafts. ${years} years, and they’ll come back knowing more than their parents.”`,
+    from: null, who: PLACES[place].who, kind: 'school', data: { place, library: place !== 'shrine' },
+    text,
     options: [
       ...youths.map(({ f, p }) => ({
         id: String(p.id), label: `Send ${p.name} ${f.name}`,
-        detail: `${p.age}, of the ${craftName(f.craft)}. Away ${years} years (no work). Comes back with ${theFamily(f)}’ skill +1, and ${library ? 'a good chance of' : 'maybe'} an idea for a new craft.`,
+        detail: `${p.age}, of the ${craftName(f.craft)}. Away ${years} years (no work). Comes back with ${theFamily(f)}’ skill +1, and ${place === 'shrine' ? 'maybe' : 'a good chance of'} an idea for a new craft${place === 'college' && SMITHS.includes(f.craft) ? ': maybe engineering' : ''}.`,
       })),
       { id: 'refuse', label: 'Not this year', detail: 'Every pair of hands stays at home.' },
     ],
   });
 }
 
-/** Send a youth to the shrine school (an answered request). */
-export function sendToSchool(s: GameState, personId: number, library = false): void {
+/** Send a youth away to learn (an answered request). `place` true means the library, for older saves. */
+export function sendToSchool(s: GameState, personId: number, place: SchoolPlace | boolean = 'shrine'): void {
+  const at: SchoolPlace = place === true ? 'library' : place === false ? 'shrine' : place;
   for (const f of s.families) {
     const p = f.members.find((m) => m.id === personId);
     if (!p) continue;
-    const years = library ? B.library.years : B.school.years;
+    const years = PLACES[at].numbers.years;
     p.schoolUntil = s.year + years;
-    if (library) p.atLibrary = true;
-    note(s, { day: 0, title: `${p.name} ${f.name} goes to the ${library ? 'library' : 'shrine school'}`, why: `Back in ${years} years, knowing more than when they left.`, tone: 'good', weight: 4, family: f.id, tag: 'school' });
+    if (at === 'library') p.atLibrary = true;
+    if (at === 'college') p.atCollege = true;
+    note(s, { day: 0, title: `${p.name} ${f.name} goes to ${PLACES[at].where}`, why: `Back in ${years} years, knowing more than when they left.`, tone: 'good', weight: 4, family: f.id, tag: 'school' });
     return;
   }
 }
 
-/** Back from the shrine school (at the year's end): the family's skill rises, and they may bring an idea. */
+/** Back from learning (at the year's end): the family's skill rises, and they may bring an idea. */
 export function backFromSchool(s: GameState, f: Family, p: Person): void {
   delete p.schoolUntil;
-  const library = !!p.atLibrary;
+  const place: SchoolPlace = p.atCollege ? 'college' : p.atLibrary ? 'library' : 'shrine';
+  const library = place !== 'shrine';
   delete p.atLibrary;
-  const where = library ? 'the library' : 'the shrine school';
+  delete p.atCollege;
+  const where = PLACES[place].where;
   const was = f.skill;
   f.skill = Math.min(5, Math.round(f.skill) + 1);
   note(s, {
     day: B.daysPerSeason - 1, title: `${p.name} ${f.name} is back from ${where}`, tone: 'good', weight: 5, family: f.id, tag: 'schoolBack',
     why: f.skill > was ? `They’ve taught the family what they learned: ${craftOne(f.craft)} skill ${was} → ${f.skill}.` : `${TheFamily(f)} are already masters, but they’re glad to have ${p.name} home.`,
   });
-  if (rand(s) >= (library ? B.library.idea : B.school.idea) || s.requests.some((r) => r.kind === 'breakthrough')) return;
+  if (rand(s) >= ideaChance(s, place) || s.requests.some((r) => r.kind === 'breakthrough')) return;
   const ideas = Object.entries(CRAFTS).filter(([id, c]) => c.from && c.from.includes(f.craft) && c.age <= s.age + 1 && !hasCraft(s, id)).map(([id]) => id);
+  // a smith's child from the college comes back an engineer
+  if (place === 'college' && SMITHS.includes(f.craft) && !hasCraft(s, 'engineer') && !ideas.includes('engineer')) ideas.push('engineer');
   if (!ideas.length) return;
-  const craft = pickOf(s, ideas);
+  const craft = place === 'college' && ideas.includes('engineer') && SMITHS.includes(f.craft) ? 'engineer' : pickOf(s, ideas);
   learnCraft(s, craft);
   req(s, {
     from: f.id, who: p.name, kind: 'breakthrough', data: { family: f.id, craft },
-    text: `${p.name}, back from ${where}: “${library ? 'I read' : 'The keeper showed me'} how ${craftOne(craft)} is done. We could take it up, if River Bend can do without our ${craftOne(f.craft)}.”`,
+    text: `${p.name}, back from ${where}: “${place === 'college' ? 'We learned' : library ? 'I read' : 'The keeper showed me'} how ${craftOne(craft)} is done. We could take it up, if River Bend can do without our ${craftOne(f.craft)}.”`,
     options: [
       { id: 'take', label: `Take up ${craftOne(craft)}`, detail: `${CRAFTS[craft].effect} (They start at skill 3, and stop ${craftOne(f.craft)}.)` },
       { id: 'keep', label: `Keep to ${craftOne(f.craft)}`, detail: 'The idea is written in the craft book, and they carry on as they are.' },

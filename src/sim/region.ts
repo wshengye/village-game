@@ -8,10 +8,11 @@ import { RIVALS, VILLAGES, PLOTS } from './neighbours';
 import { NAMES, TEMPERAMENT_IDS } from './content';
 import type { Cost, Envoy, EnvoyAction, Family, GameState, Person, Region, Request, Rival } from './types';
 import {
-  addStock, clamp, costText, dailyFood, fullName, longhouse, note, pickOf, rand, randInt, residents, TheFamily, theFamily,
+  addStock, clamp, costText, dailyFood, fullName, hasCraft, longhouse, note, pickOf, rand, randInt, residents, TheFamily, theFamily,
 } from './core';
 import { req, settlerRequest, settlerSeed } from './families';
 import { chiefWay, dealTerms, heldYield, makeTreaty, townHelped, treatiesOpen, treatyWith } from './nation';
+import { hasCanal } from './sea';
 
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -35,7 +36,7 @@ function meet(s: GameState, region: Region, id: string): Rival {
 /** The scouts meet the neighbours: the region map opens. */
 export function openRegion(s: GameState): void {
   if (s.region) return;
-  const region: Region = { rivals: [], villages: [], plots: [], envoys: [], outposts: [], roads: [], roadPlan: null, treaties: [], war: null };
+  const region: Region = { rivals: [], villages: [], plots: [], envoys: [], outposts: [], roads: [], roadPlan: null, canals: [], canalPlan: null, treaties: [], war: null };
   for (const id of Object.keys(VILLAGES)) region.villages.push({ id, people: VILLAGES[id].size, lean: { [NATION_US]: B.villages.startLean }, looksTo: null });
   for (const id of Object.keys(PLOTS)) region.plots.push({ id, owner: null });
   for (const id of Object.keys(RIVALS)) if (rivalArrives(s, id)) meet(s, region, id);
@@ -104,9 +105,10 @@ export function strongestRival(s: GameState): { id: string; pull: number } | nul
 /** Settlers come more often when River Bend pulls harder than its rivals (×0.4 to ×1.6). */
 export function settlerPull(s: GameState): number {
   const rival = strongestRival(s);
-  if (!rival) return s.decrees?.includes('openGates') ? B.decrees.gates : 1;
+  const more = (s.decrees?.includes('openGates') ? B.decrees.gates : 1) * (hasCraft(s, 'printer') ? B.print.pull : 1);
+  if (!rival) return more;
   const us = Math.max(1, pullOf(s, NATION_US));
-  return clamp((2 * us) / (us + Math.max(1, rival.pull)), 0.4, 1.6) * (s.decrees?.includes('openGates') ? B.decrees.gates : 1);
+  return clamp((2 * us) / (us + Math.max(1, rival.pull)), 0.4, 1.6) * more;
 }
 
 /** A family leaving goes over to a rival that pulls harder, if there is one. Returns the rival's name. */
@@ -374,12 +376,12 @@ export function regionSeasonEnd(s: GameState): void {
   newRivals(s);
   // outposts send home what their land yields (more on a road); land held without a family sends less
   for (const o of region.outposts) {
-    const k = (B.outpost.base + B.outpost.perSkill * o.family.skill) * (hasRoad(s, o.plot) ? B.roads.outpostMore : 1);
+    const k = (B.outpost.base + B.outpost.perSkill * o.family.skill) * (hasRoad(s, o.plot) ? B.roads.outpostMore : 1) * (hasCanal(s, o.plot) ? B.canals.landMore : 1);
     for (const [g, n] of Object.entries(PLOTS[o.plot]?.yields ?? {})) addStock(s, g as never, Math.round((n ?? 0) * k), 'outposts');
   }
   for (const p of region.plots) {
     if (p.owner !== NATION_US || region.outposts.some((o) => o.plot === p.id)) continue;
-    for (const [g, n] of Object.entries(heldYield(p.id))) addStock(s, g as never, n ?? 0, 'outposts');
+    for (const [g, n] of Object.entries(heldYield(p.id, hasCanal(s, p.id) ? B.canals.landMore : 1))) addStock(s, g as never, n ?? 0, 'outposts');
   }
   // the rivals: fed or hungry, growing, claiming land, wooing the villages
   for (const r of region.rivals) {
@@ -422,7 +424,7 @@ export function regionSeasonEnd(s: GameState): void {
       const lean = v.lean[n] ?? 0;
       v.lean[n] = clamp(lean - (lean - B.villages.startLean) * B.villages.fade + clamp((pulls[n] - avg) / 10, -B.villages.drift, B.villages.drift), 0, 100);
     }
-    v.lean[NATION_US] = clamp((v.lean[NATION_US] ?? 0) + warmer + (hasRoad(s, v.id) ? B.roads.village : 0), 0, 100);
+    v.lean[NATION_US] = clamp((v.lean[NATION_US] ?? 0) + warmer + (hasRoad(s, v.id) ? B.roads.village : 0) + (hasCanal(s, v.id) ? B.canals.village : 0), 0, 100);
     const best = nations.reduce((a, n) => ((v.lean[n] ?? 0) > (v.lean[a] ?? 0) ? n : a), v.looksTo ?? NATION_US);
     const name = VILLAGES[v.id].name;
     // a village changes friends only when another clearly leads (by `switchBy`)

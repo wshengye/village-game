@@ -24,18 +24,20 @@ import { dayWork, herdDay, idleSeason, ripeHarvest, farmedArea, buildShare } fro
 import { isTown, openMarket, groupRequests, groupAnswer, townBegin, townSeasonEnd, townOpens, marketCosts, troubleOn } from './town';
 import { openRegion, regionRequests, regionWarnings, helpAnswer, sendEnvoys, regionSeasonEnd, envoyCosts, goesOver, newRivals, tollPaid, joinedTowns } from './region';
 import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, chiefAnswer, ultimatumAnswer, nationPeople } from './nation';
+import { seaPlan, seaBegin, seaSeasonEnd, seaCosts, harbourOpen, canCallShip, callShip, printing } from './sea';
 import { GROUP_IDS } from './neighbours';
 import { rollThreats, threatWarnings, scheduleEvents, eventsToday, fallIll, spoilDay, canSendHunters, sendHunters, usesFor } from './threats';
 import {
   villageThreats, planRaid, villageWarnings, villageRequests, villageEvents, villageDay, villageSeasonEnd, villageGrumble,
   holdFestival, payTribute, sendToSchool, backFromSchool, isRaiderFamily, fightFires, canMeetRaiders, meetRaiders, raidersAbout,
-  isVillage, seasonNo,
+  isVillage, seasonNo, type SchoolPlace,
 } from './village';
 
 export * from './core';
 export * from './town';
 export * from './region';
 export * from './nation';
+export * from './sea';
 export {
   defence, canMeetRaiders, meetRaiders, raidersAbout, fightFires, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -63,7 +65,7 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
@@ -80,6 +82,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     lastFestival: 4, restField: false, burning: [], raiders: { paid: 0, came: 0, settled: false, next: null },
     tax: B.tax.start, taxPlan: B.tax.start, groups: noGroups(), guardsPaid: false, market: null, loans: [], borrow: 0, noCreditUntil: 0, region: null,
     chief: null, decrees: [],
+    ships: 0, shipPlan: false, voyages: { coast: 0, far: 0 },
   };
   const id = () => s.nextId++;
   s.buildings.push({ id: id(), kind: 'longhouse', site: -1, work: 0, paid: {}, done: true, owner: null });
@@ -137,6 +140,7 @@ export function planSeason(s: GameState): void {
   groupRequests(s);
   regionRequests(s);
   nationRequests(s);
+  seaPlan(s);
   // the river traders come every season, and so do market days once there's a market (unless the merchants are angry)
   const traderComes = s.season === 2 || ((hasCraft(s, 'trader') || hasBuilt(s, 'market')) && !yearOne(s));
   if (traderComes && !troubleOn(s, 'merchants')) s.trader = traderOffers(s);
@@ -163,7 +167,7 @@ function traderOffers(s: GameState): NonNullable<GameState['trader']> {
 }
 
 function makeWarnings(s: GameState): GameState['warnings'] {
-  const sure = clamp((AGES[s.age]?.signs ?? B.signs.reliability) + (s.perks.almanac ? B.signs.almanac : 0) + (hasBuilt(s, 'watchtower') ? 0.05 : 0), 0, 0.95);
+  const sure = clamp((AGES[s.age]?.signs ?? B.signs.reliability) + (s.perks.almanac ? B.signs.almanac : 0) + (hasBuilt(s, 'watchtower') ? 0.05 : 0) + (printing(s) ? B.print.signs : 0), 0, 0.95);
   const out: GameState['warnings'] = [];
   const say = (season: SeasonIndex, further: boolean) => {
     const actual = s.weather[season];
@@ -246,6 +250,7 @@ export function pendingCosts(s: GameState): Cost & { food: number; wood: number 
   for (const t of s.trader ?? []) if (t.bought) c = addCost(c, t.cost);
   c = addCost(c, envoyCosts(s));
   c = addCost(c, roadCosts(s));
+  c = addCost(c, seaCosts(s));
   // the market: coin to buy and goods to sell; coin from selling and borrowing pays for buying first
   const m = marketCosts(s);
   c = addCost(c, m.pay);
@@ -301,7 +306,7 @@ function applyAnswer(s: GameState, r: Request): void {
       s.restField = a === 'approve';
       break;
     case 'school':
-      if (a !== 'refuse' && a !== 'ignored' && Number.isFinite(Number(a))) sendToSchool(s, Number(a), !!r.data?.library);
+      if (a !== 'refuse' && a !== 'ignored' && Number.isFinite(Number(a))) sendToSchool(s, Number(a), (r.data?.place as SchoolPlace | undefined) ?? !!r.data?.library);
       break;
     case 'tribute':
       if (a === 'approve') { payTribute(s); tollPaid(s); }
@@ -404,6 +409,7 @@ export function beginSeason(s: GameState, forecast = false): void {
   townBegin(s);
   sendEnvoys(s);
   nationBegin(s);
+  seaBegin(s);
   keepPromises(s);
   const w = forecast ? (s.warnings.find((x) => !x.further && (x.kind ?? 'weather') === 'weather')?.predicts ?? s.weather[s.season]) : s.weather[s.season];
   if (forecast) s.weather[s.season] = w;
@@ -557,6 +563,7 @@ export function emergencies(s: GameState): EmergencyOption[] {
   if (s.age >= 1) add('banks', s.active.includes('banks'), s.active.includes('banks') || (free && s.season === 0));
   if (s.age >= 1 && isVillage(s)) add('fire', s.active.includes('fire'), free && s.burning.length > 0 && !s.active.includes('fire'));
   if (s.stage >= 1 && (hasCraft(s, 'hunt') || hasCraft(s, 'warden'))) add('hunters', s.active.includes('hunters'), canSendHunters(s) || canMeetRaiders(s));
+  if (harbourOpen(s)) add('ship', false, canCallShip(s));
   return out;
 }
 
@@ -567,6 +574,7 @@ export function useEmergency(s: GameState, id: EmergencyId): boolean {
     case 'banks': return s.active.includes('banks') ? standDown(s) : raiseBanks(s);
     case 'hunters': return raidersAbout(s) ? meetRaiders(s) : sendHunters(s);
     case 'fire': return fightFires(s);
+    case 'ship': return callShip(s);
     default: return false;
   }
 }
@@ -633,6 +641,7 @@ function endSeason(s: GameState): void {
   villageSeasonEnd(s);
   townSeasonEnd(s);
   nationSeasonEnd(s);
+  seaSeasonEnd(s);
   regionSeasonEnd(s);
   // leaving (to a rival that pulls harder, once there are rivals)
   for (const f of [...s.families]) {
@@ -953,6 +962,13 @@ export function migrate(raw: any): GameState | null {
       s.region.war ??= null;
       for (const r of s.region.rivals) { r.hostile ??= 0; r.truceUntil ??= 0; }
     }
+  }
+  if (s.version < 6) {
+    s.version = 6;
+    s.ships = 0;
+    s.shipPlan = false;
+    s.voyages = { coast: 0, far: 0 };
+    if (s.region) { s.region.canals ??= []; s.region.canalPlan ??= null; }
   }
   return s as GameState;
 }

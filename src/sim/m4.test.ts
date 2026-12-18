@@ -116,7 +116,7 @@ describe('loans', () => {
     S.setBorrow(s, 100);
     S.townBegin(s);
     expect(s.goods.coin).toBe(200);
-    expect(s.loans[0].owed).toBe(S.owedFor(100));
+    expect(s.loans[0].owed).toBe(S.owedFor(s, 100));
     s.year += 1; // a year on: due
     S.townSeasonEnd(s);
     expect(s.loans).toHaveLength(0);

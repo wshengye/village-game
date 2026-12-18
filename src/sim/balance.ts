@@ -336,6 +336,36 @@ export const BALANCE = {
   /** The library (Kingdoms): `seats` more youths, back in `years`, with a better chance (`idea`) of a new craft. */
   library: { seats: 4, years: 2, idea: 0.5 },
 
+  // ── Sail and print ─────────────────────────────────────────────────────────
+  /**
+   * Ships (with a harbour and a family of shipwrights): one built a season for `cost`, up to `base` +
+   * `perWright` for every shipwright family, and never more than `most`. Voyages (neighbours.ts VOYAGES)
+   * sail when the season begins and come home at its end; none sail in winter. The chance of losing a
+   * ship to storms each season (spring, summer, autumn) is `coastLoss` / `farLoss`; Farholm's privateers
+   * add `privateers` while relations are Wary or worse, and a pact with them takes off `pact`. The crew
+   * always get home. A far voyage brings a master (+1 skill to a family) `master` of the time.
+   * "Call in a ship" (an emergency order, with a harbour) buys `relief.food` food for `relief.coin` coin
+   * (× `relief.winter` in winter).
+   */
+  ships: {
+    cost: { wood: 100, tools: 10 }, base: 2, perWright: 2, most: 8,
+    coastLoss: [0.04, 0.02, 0.06], farLoss: [0.14, 0.1, 0.2], privateers: 0.1, pact: 0.05, master: 0.25,
+    relief: { food: 300, coin: 60, winter: 1.5 },
+  },
+  /**
+   * Canals (Sail and print): a road along the river (neighbours.ts CANAL_PLACES) can be widened into a
+   * canal, one a season: stone and coin for every `stoneEvery` / `coinEvery` units of distance. A town on a
+   * canal sends `townMore` (instead of the road's 1.3) and is `loyalty` more loyal; land on one sends
+   * `landMore` more; a free village leans `village` more a season.
+   */
+  canals: { age: 5, stoneEvery: 5, coinEvery: 6, townMore: 1.6, loyalty: 5, landMore: 1.25, village: 1 },
+  /** The bank: loans at `interest` × the usual, and a bigger loan (`size`) on offer. */
+  bank: { interest: 0.5, size: 500 },
+  /** The college (Sail and print): `seats` more, back in `years`, `idea` chance of a new craft; smiths' children favour engineering. */
+  college: { seats: 6, years: 3, idea: 0.6 },
+  /** Printers: the signs are right `signs` more often, settlers come `pull` × as often (they've read of River Bend), and a youth back from learning has `idea` more chance of an idea. */
+  print: { signs: 0.05, pull: 1.15, idea: 0.1 },
+
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,
 } as const;

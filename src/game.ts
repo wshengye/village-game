@@ -181,6 +181,9 @@ class Game {
   road(id: string): void { if (this.s) { S.planRoad(this.s, id); this.changed(); } }
   townWork(id: string, f: S.TownGood): void { if (this.s) { S.setFocus(this.s, id, f); this.changed(); } }
   decree(id: S.DecreeId): void { if (this.s) { S.toggleDecree(this.s, id); this.changed(); } }
+  canal(id: string): void { if (this.s) { S.planCanal(this.s, id); this.changed(); } }
+  ship(): void { if (this.s) { S.planShip(this.s); this.changed(); } }
+  voyage(kind: 'coast' | 'far', n: number): void { if (this.s) { S.setVoyages(this.s, kind, n); this.changed(); } }
 
   begin(): void {
     const s = this.s;

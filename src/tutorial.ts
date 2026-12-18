@@ -3,7 +3,7 @@
 // Steps follow the year-one story in docs/GDD.md §17. Edit the words freely.
 
 import type { GameState, Moment } from './sim/types';
-import { familyById, pendingCosts, canSuggestMatch, matchCandidates, decreesOpen } from './sim/sim';
+import { familyById, pendingCosts, canSuggestMatch, matchCandidates, decreesOpen, harbourOpen, canalsOpen, CANAL_OK } from './sim/sim';
 import { CRAFTS } from './sim/crafts';
 
 export interface Step {
@@ -272,6 +272,14 @@ export const TIPS: Step[] = [
   {
     id: 'decrees', when: (s) => planning(s) && decreesOpen(s), target: ['town'],
     text: () => 'River Bend is a capital! The great hall can make two decrees at a time. Each pleases one group and annoys another, every season it stands.',
+  },
+  {
+    id: 'harbour', when: (s) => planning(s) && harbourOpen(s), target: ['harbour'],
+    text: () => 'The harbour is open. Shipwrights build ships; each season send them out with wares or cloth. Coastal trade is safe; a far voyage pays more but storms take ships. In a famine, call in a ship with food.',
+  },
+  {
+    id: 'canal', when: (s) => planning(s) && canalsOpen(s) && !!s.region?.roads.some((id) => CANAL_OK(id)), target: ['region'],
+    text: () => 'A road along the river can now be dug into a canal: barges carry far more than carts. Open the map and pick a town or plot on a road by the water.',
   },
   {
     id: 'age', when: (s) => planning(s) && s.age >= 1, target: ['council'],

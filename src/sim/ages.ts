@@ -69,7 +69,7 @@ export const EMERGENCIES: Record<EmergencyId, { name: string; off?: string; age:
   guards: { name: 'Send the guards', age: 3, detail: 'Wardens meet the raiders on the path: they’re far weaker when they reach the village.' },
   quarantine: { name: 'Quarantine', age: 4, detail: 'Shut the sick families in: sickness stops spreading, but they can’t work.' },
   beacons: { name: 'Light the beacons', age: 4, detail: 'Friendly neighbours send help: food in a famine, men against raiders.' },
-  ship: { name: 'Call in a ship', age: 5, detail: 'A ship brings food from the coast at a high price (coin).' },
+  ship: { name: 'Call in a ship', age: 5, detail: 'A ship brings 300 food from the coast, for 60 coin (90 in winter). Needs a harbour.' },
   stopworks: { name: 'Stop the works', off: 'Restart the works', age: 6, detail: 'The factories halt: no smoke, no accidents, no output.' },
   relief: { name: 'Send a relief train', age: 6, detail: 'A train carries food to a town in trouble.' },
 };

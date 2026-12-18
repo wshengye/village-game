@@ -197,8 +197,16 @@ function botTown(s: GameState): void {
     if (road && S.canPay(s, S.roadCost(road.id), 2)) S.planRoad(s, road.id);
   }
   if (S.decreesOpen(s) && !s.decrees.length) { S.toggleDecree(s, 'marketPeace'); S.toggleDecree(s, 'grainLaw'); }
+  // the harbour: a ship a season while there's wood, every ship on coastal trade, one far voyage when there are three
+  if (S.canBuildShip(s) && s.wood > 220 && S.canPay(s, B.ships.cost)) S.planShip(s);
+  if (S.canBuildShip(s) && s.market && !s.market.closed && s.goods.tools < 15 && s.goods.coin > 150) S.orderLots(s, 'tools', 2);
+  if (S.harbourOpen(s)) { S.setVoyages(s, 'far', s.ships >= 3 ? 1 : 0); S.setVoyages(s, 'coast', s.ships); }
+  // canals to joined towns on a road
+  const canal = region && S.joinedTowns(s).find((t) => S.canCanal(s, t.id));
+  if (canal && !region.roadPlan && S.canPay(s, S.canalCost(canal.id), 2)) S.planCanal(s, canal.id);
   if (s.market && !s.market.closed && s.food < eat * 40 && s.goods.coin >= (s.market.prices.food ?? 99)) S.orderLots(s, 'food', Math.min(5, Math.floor(s.goods.coin / (s.market.prices.food ?? 99))));
-  if (!S.affordable(s) && region) { region.envoys = []; region.roadPlan = null; }
+  if (!S.affordable(s) && region) { region.envoys = []; region.roadPlan = null; region.canalPlan = null; }
+  if (!S.affordable(s)) { s.shipPlan = false; s.voyages = { coast: 0, far: 0 }; }
   if (!S.affordable(s) && s.market) s.market.orders = {};
 }
 
@@ -220,6 +228,8 @@ export function botWatch(s: GameState): void {
       if (s.bell && (m.tag === 'floodPeak' || m.tag === 'blizzardEnd')) S.allClear(s);
       if (s.active.includes('banks') && m.tag === 'floodPeak') S.useEmergency(s, 'banks');
     }
+    // nearly out of food: call in a ship, if there's a harbour
+    if (s.phase === 'watch' && s.food < S.dailyFood(s) * 5 && S.canCallShip(s)) S.useEmergency(s, 'ship');
   }
 }
 

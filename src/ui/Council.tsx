@@ -287,7 +287,7 @@ function Forecast() {
         {runsOut && <p class="fc-warn"><Icon name="warn" size={16} /> Food runs out around day {runsOut.day + 1}.</p>}
         {fieldIdle && <p class="fc-warn"><Icon name="warn" size={16} /> Nobody is {s.season === 0 ? 'sowing' : 'reaping'} the field.</p>}
         {cold && <p class="fc-warn"><Icon name="warn" size={16} /> The woodpile runs out around day {cold.day + 1}.</p>}
-        {Object.values(cost).some((n) => (n ?? 0) > 0) && <p class="fc-note">Answers and trades cost {S.costText(cost)}.</p>}
+        {Object.values(cost).some((n) => (n ?? 0) > 0) && <p class="fc-note">Answers, trades and plans cost {S.costText(cost)}.</p>}
         {!can && (
           <p class="fc-warn">
             <Icon name="warn" size={16} /> You can’t afford all of that: you’re {S.shortfall(s)} short. Take something back.

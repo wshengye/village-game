@@ -106,6 +106,11 @@ export const RIVALS: Record<string, RivalDef> = {
     personality: 'An old kingdom to the south: slow, powerful and proud of its ways. It values tradition, and a marriage counts for more with it than any gift.',
     at: [610, 575], might: 1.2, sells: 'tools', buys: 'cloth', likes: 'marriage',
   },
+  farholm: {
+    name: 'Farholm', people: 'the Farholm islanders', arrives: { stage: 3, age: 5 }, size: 400, greed: 0.06, charm: 7, colour: '#2f9a96',
+    personality: 'A sea nation from the islands beyond the coast: fast, outward-looking, all ships and harbours. They want the sea trade for themselves; as friends they make it safer, as enemies their privateers prey on your ships.',
+    at: [926, 58], might: 1.1, sells: 'tools', buys: 'food', likes: 'trade',
+  },
 };
 
 // ── Free villages ────────────────────────────────────────────────────────────
@@ -197,6 +202,19 @@ export const DECREES: Record<DecreeId, DecreeDef> = {
   charters: { name: 'Town charters', effect: 'The joined towns keep more of their own: +10 loyalty, but they send a quarter less.', pleases: 'elders', annoys: 'merchants' },
 };
 export const DECREE_IDS = Object.keys(DECREES) as DecreeId[];
+
+// ── The sea (Sail and print) ─────────────────────────────────────────────────
+// Ships sail from the harbour each season with a cargo of wares or cloth (`cargo` a ship) and come home
+// with `coin` a ship: far better than the market's 8 coin for 10 wares. Coastal trade is safe and modest;
+// a far voyage pays well and may bring back a master craftsman, but storms take ships.
+
+export const VOYAGES = {
+  coast: { name: 'Coastal trade', cargo: 20, coin: 40, note: 'Up and down the coast: steady, and seldom a ship lost.' },
+  far: { name: 'A far voyage', cargo: 40, coin: 110, note: 'Beyond the sea: rich, and sometimes a master craftsman comes home with the crew. Storms take more ships.' },
+} as const;
+
+/** Places a canal can reach: along the river, or out on the marsh. */
+export const CANAL_PLACES = ['ashby', 'millbrook', 'fenwick', 'meadow', 'saltflats'];
 
 /** Where River Bend sits on the board. */
 export const HOME_AT: [number, number] = [480, 330];

@@ -5,6 +5,20 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 6,
+    date: '19 Dec',
+    title: 'Sail and print',
+    lines: [
+      'With a harbour and a family of shipwrights, build ships (one a season). Each season, send them out with wares or cloth: coastal trade is safe, a far voyage pays more and may bring home a master craftsman, but storms take ships. None sail in winter.',
+      'In a famine, call in a ship: food from the coast, for coin. It’s a new emergency order once there’s a harbour.',
+      'Farholm, a sea nation, lives on the islands off the north-east. As friends they pay more for your coastal trade; as enemies their privateers hunt your far voyages.',
+      'Roads along the river can be dug into canals. A town on a canal sends more and is more loyal; land on one yields more.',
+      'The bank lends at half the interest, and has a bigger loan on offer.',
+      'The college takes six more youths, for three years. A smith’s child who goes there may come back an engineer, the craft that opens the Steam age.',
+      'Printers make the elders’ signs surer, bring more settlers and help youths come back from learning with ideas.',
+    ],
+  },
+  {
     id: 5,
     date: '19 Dec',
     title: 'Capital and nation',

@@ -37,6 +37,7 @@ export interface Person {
   schoolUntil?: number;
   /** Away at the library rather than the shrine school. */
   atLibrary?: boolean;
+  atCollege?: boolean;
   /** Their own nature: when they head the family, it becomes the family's temperament. */
   temper?: Temperament;
   /** Caught this season's fever (ill with it now, or over it and safe from it until the season ends). */
@@ -383,6 +384,12 @@ export interface GameState {
   chief: { person: number; family: string; since: number } | null;
   /** The great hall's decrees in force (the capital). */
   decrees: DecreeId[];
+
+  // ── Sail and print ──
+  /** Ships at the harbour, whether one is being built this season, and how many sail on each voyage. */
+  ships: number;
+  shipPlan: boolean;
+  voyages: { coast: number; far: number };
 }
 
 /** What a joined town can work at. */
@@ -437,6 +444,9 @@ export interface Region {
   /** Places joined to River Bend by a road, and the road being built this season. */
   roads: string[];
   roadPlan: string | null;
+  /** Roads widened into canals (Sail and print), and the one being dug this season. */
+  canals: string[];
+  canalPlan: string | null;
   treaties: Treaty[];
   /** A war to be settled at the end of this season. */
   war: War | null;

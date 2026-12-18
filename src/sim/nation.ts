@@ -10,6 +10,7 @@ import { die, req } from './families';
 import { isTown, groupsOf, pleaseGroup } from './town';
 import { NATION_US, bringHome, hasRoad, joinedTowns, marriageable, marryInto, pactWith, rivalById, villageById } from './region';
 import { defence } from './village';
+import { hasCanal, linkMore } from './sea';
 
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -98,7 +99,7 @@ export const nationDefence = (s: GameState) => (chiefWay(s) === 'Cautious' ? B.c
 /** What a joined town sends home in a season. */
 export function townSends(s: GameState, v: FreeVillage): Cost {
   const T = B.towns, focus = v.focus ?? VILLAGES[v.id].focus[0];
-  const k = (0.5 + (v.loyalty ?? T.loyalty) / 200) * (hasRoad(s, v.id) ? T.roadMore : 1) * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1);
+  const k = (0.5 + (v.loyalty ?? T.loyalty) / 200) * linkMore(s, v.id, T.roadMore, B.canals.townMore) * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1);
   const out: Cost = { [focus]: Math.round(v.people * FOCUS[focus].per * k) };
   const coin = Math.round(v.people * s.tax * T.coin * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1));
   if (coin > 0) out.coin = coin;
@@ -108,7 +109,7 @@ export function townSends(s: GameState, v: FreeVillage): Cost {
 /** Where a joined town's loyalty is heading. */
 export function loyaltyTarget(s: GameState, v: FreeVillage): number {
   const T = B.towns;
-  return T.settle + (hasRoad(s, v.id) ? T.road : 0) - Math.max(0, s.tax - B.tax.fair) * T.tax
+  return T.settle + (hasRoad(s, v.id) ? T.road : 0) + (hasCanal(s, v.id) ? B.canals.loyalty : 0) - Math.max(0, s.tax - B.tax.fair) * T.tax
     + (chiefWay(s) === 'Proud' ? B.chief.proudLoyalty : 0) + (hasDecree(s, 'charters') ? B.decrees.charterLoyalty : 0);
 }
 
@@ -235,9 +236,9 @@ function roadsSeasonEnd(s: GameState): void {
 }
 
 /** What land held without a family on it (by a road, or won in a war) sends home. */
-export function heldYield(id: string): Cost {
+export function heldYield(id: string, more = 1): Cost {
   const out: Cost = {};
-  for (const [g, n] of Object.entries(PLOTS[id]?.yields ?? {})) out[g as keyof Cost] = Math.round((n ?? 0) * B.roads.heldBy);
+  for (const [g, n] of Object.entries(PLOTS[id]?.yields ?? {})) out[g as keyof Cost] = Math.round((n ?? 0) * B.roads.heldBy * more);
   return out;
 }
 

@@ -575,8 +575,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M2 | Families for real (live, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
 | M3 | Village life (live, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
 | M4 | Town and neighbours (live, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
-| **M5** | Capital and nation (built, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
-| M6 | Sail and print | harbour, ships, canals, banks, the college, the sea nation |
+| M5 | Capital and nation (live, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
+| **M6** | Sail and print (built, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
@@ -912,6 +912,61 @@ These are first proposals too. The numbers are in the "Capital and nation" part 
 - **Not reached:** none of these games reached the capital, because the test player doesn't build a great hall.
 - **For the balance pass after M7:** food still piles up in long games.
 
+### 24.5 M6 as built: the details I proposed
+
+These are first proposals too. The numbers are in the "Sail and print" part of `src/sim/balance.ts`. Farholm, the voyages and the places a canal can reach are in `src/sim/neighbours.ts`. The rules are in `src/sim/sea.ts`; the college is with the other places of learning in `src/sim/village.ts`.
+
+**Ships (a harbour and a family of shipwrights).**
+- **Building:** one ship a season, for 100 wood and 10 tools. The harbour keeps 2 ships, plus 2 for every family of shipwrights, up to 8.
+- **Voyages:** in the council, choose how many ships sail on each voyage. They take their cargo when the season begins and come home at its end. None sail in winter.
+
+  | Voyage | Cargo a ship | Coin a ship | Ships lost (spring / summer / autumn) | Extra |
+  |---|---|---|---|---|
+  | Coastal trade | 20 wares or cloth | 40 | 4% / 2% / 6% | |
+  | A far voyage | 40 wares or cloth | 110 | 14% / 10% / 20% | 25% chance a master comes home: +1 skill to a family |
+
+  - Ships carry wares or cloth, whichever there's more of. The market pays 8 coin for 10 wares, so the sea pays far better.
+  - A lost ship's crew always gets home.
+- **Call in a ship** (a new emergency order with a harbour): 300 food for 60 coin, or 90 in winter.
+
+**Farholm, the sea nation (from Sail and print, at the town stage).**
+- Islanders off the north-east coast: about 400 people, might 1.1. They sell tools, buy food and like fair trade best.
+- **As friends** (relations 15 or more): they pay a fifth more for coastal trade.
+- **As enemies** (relations −15 or less): their privateers add 10% to the chance of losing a ship on a far voyage. A peace pact takes 5% off.
+
+**Canals (from Sail and print).**
+- A road to a place along the water can be dug into a canal, one a season. The places: Ashby, Millbrook, Fenwick, the river meadow and the salt flats.
+- **Cost:** 1 stone for every 5 units of distance on the map and 1 coin for every 6. Millbrook costs about 64 stone and 53 coin.
+- **Effects:**
+  - A town on a canal sends 1.6× (instead of the road's 1.3×) and is 5 more loyal.
+  - Land on a canal yields a quarter more again.
+  - A free village on one leans 1 more a season.
+
+**The bank.**
+- Loans cost half the interest (12.5% instead of 25%).
+- A bigger loan of 500 coin is on offer.
+
+**The college (from Sail and print).**
+- **Seats:** 6 more youths can be away at once, for 3 years each. It asks in spring and autumn.
+- **Ideas:** a 60% chance of an idea for a new craft.
+- **Engineers:** a youth from a family of bronzesmiths or ironsmiths always comes back with engineering as their idea. Engineering is the craft that opens the Steam age.
+
+**Printers.**
+- The elders' signs are right 5% more often.
+- Settlers come 15% more often, because they've read about River Bend.
+- A youth back from any place of learning has 10% more chance of an idea.
+
+**Saves:** version 6. Older saves start with no ships and no canals.
+
+**What the test runs showed.** The test player started a small town in the age of Sail and print, with a harbour, a bank, a family of shipwrights and a family of printers. It played four seeds for 15 years:
+- **Fleets:** 3–4 ships by the end. They made 53–137 voyages and brought home 174–447 coin a year. Storms took ships in 3–8 seasons of each game.
+- **Tools limit the fleet:** each ship needs 10 tools. A town with no smith has to buy them at the market.
+- **Wares:** they no longer pile up, because the ships carry them away. Without the sea, the same games ended with up to 620 wares in store.
+- **Famine:** the test player called in a ship up to 3 times in one game, and no game ended in a famine.
+- **Canals:** the test player dug canals to Ashby, Fenwick and Millbrook in most games.
+- **Towns:** these towns ended smaller than the same games without the sea (62–71 people instead of 99–172). That is because the shipwrights and printers don't farm. Deaths were no higher.
+- **For the balance pass after M7:** coin piles up once the fleet is running (up to 6,000). The railways and factories in M7 should give it somewhere to go.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
@@ -932,7 +987,7 @@ These are first proposals too. The numbers are in the "Capital and nation" part 
 6. **Rivals' names and personalities.** Proposed in 24.3:
    - rivals Thornford, Saltmouth and the Crag clans
    - free villages Ashby, Fenwick, Highcroft and Millbrook
-   The Kingdoms rival is proposed in 24.4 as "the Old Crown". Still open: final names, and the rivals for Sail and print and for Steam.
+   The Kingdoms rival is proposed in 24.4 as "the Old Crown", and the sea nation in 24.5 as "Farholm". Still open: final names, and the rival for Steam.
 7. **Tone around death.**
    - Elders die and disasters can kill.
    - Should young children be protected from random deaths? (Proposed: yes.)

@@ -1,5 +1,6 @@
 // The town at the council (from the town stage): the chief, the tax, how each group feels, the great
-// hall's decrees (the capital), borrowing from the river traders, and buying and selling at the
+// hall's decrees (the capital), the harbour's ships (Harbour.tsx), borrowing from the river traders or the
+// bank, and buying and selling at the
 // market. Everything is paid when the season begins.
 
 import * as S from '../sim/sim';
@@ -8,6 +9,7 @@ import { CHIEF_WAYS, DECREES, DECREE_IDS, GROUPS, GROUP_IDS, LOTS } from '../sim
 import { GOODS } from '../sim/ages';
 import type { GameState, Stock } from '../sim/types';
 import { Icon, useGame } from './bits';
+import { Harbour } from './Harbour';
 
 const pct = (r: number) => `${Math.round(r * 100)}%`;
 
@@ -50,6 +52,7 @@ export function TownPanel({ s }: { s: GameState }) {
         })}
       </ul>
       {S.decreesOpen(s) && <Decrees s={s} />}
+      {S.harbourOpen(s) && <Harbour s={s} />}
       <Loans s={s} />
       {s.market && <MarketBoard s={s} />}
     </section>
@@ -100,18 +103,18 @@ function Loans({ s }: { s: GameState }) {
     const left = loan.due - now;
     return (
       <div class="loan">
-        <p>You owe the river traders <b>{loan.owed} coin</b>, due {left <= 0 ? 'at the end of this season' : `in ${left + 1} seasons`}.</p>
+        <p>You owe {S.lender(s)} <b>{loan.owed} coin</b>, due {left <= 0 ? 'at the end of this season' : `in ${left + 1} seasons`}.</p>
         <button class="ghost small" disabled={s.goods.coin < loan.owed} onClick={() => g.repay()}>Pay it back now</button>
       </div>
     );
   }
-  if (!S.canBorrow(s)) return <p class="hint">The river traders won’t lend again until year {Math.floor(s.noCreditUntil / 4)}.</p>;
+  if (!S.canBorrow(s)) return <p class="hint">{S.lender(s) === 'the bank' ? 'The bank won’t' : 'The river traders won’t'} lend again until year {Math.floor(s.noCreditUntil / 4)}.</p>;
   return (
     <div class="loan">
-      <span>Borrow from the river traders:</span>
-      {B.loans.sizes.map((n) => (
-        <button key={n} class="ghost small" aria-pressed={s.borrow === n} onClick={() => g.borrow(n)} title={`${S.owedFor(n)} coin back within ${B.loans.seasons} seasons`}>
-          {n} coin <small>(pay back {S.owedFor(n)})</small>
+      <span>Borrow from {S.lender(s)}{S.lender(s) === 'the bank' ? ' (half the interest)' : ''}:</span>
+      {S.loanSizes(s).map((n) => (
+        <button key={n} class="ghost small" aria-pressed={s.borrow === n} onClick={() => g.borrow(n)} title={`${S.owedFor(s, n)} coin back within ${B.loans.seasons} seasons`}>
+          {n} coin <small>(pay back {S.owedFor(s, n)})</small>
         </button>
       ))}
     </div>

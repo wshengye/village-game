@@ -5,7 +5,7 @@ import * as S from '../sim/sim';
 import { AGES } from '../sim/ages';
 import { Icon, useGame } from './bits';
 
-const ICON: Record<string, string> = { bell: 'bell', stores: 'stores', banks: 'spade', hunters: 'spear', fire: 'fire' };
+const ICON: Record<string, string> = { bell: 'bell', stores: 'stores', banks: 'spade', hunters: 'spear', fire: 'fire', ship: 'ship' };
 
 export function WatchBar() {
   const g = useGame();

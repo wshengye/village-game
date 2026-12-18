@@ -245,11 +245,15 @@ export function marketDay(s: GameState): void {
 // ── Loans ────────────────────────────────────────────────────────────────────
 
 export const canBorrow = (s: GameState) => isTown(s) && s.loans.length === 0 && seasonNo(s) >= s.noCreditUntil;
-export const owedFor = (amount: number) => Math.round(amount * (1 + B.loans.interest));
+/** With a bank (Sail and print), loans cost half the interest and there's a bigger one on offer. */
+export const interestRate = (s: GameState) => B.loans.interest * (hasBuilt(s, 'bank') ? B.bank.interest : 1);
+export const loanSizes = (s: GameState): number[] => [...B.loans.sizes, ...(hasBuilt(s, 'bank') ? [B.bank.size] : [])];
+export const lender = (s: GameState) => (hasBuilt(s, 'bank') ? 'the bank' : 'the river traders');
+export const owedFor = (s: GameState, amount: number) => Math.round(amount * (1 + interestRate(s)));
 
 export function setBorrow(s: GameState, amount: number): void {
   if (s.phase !== 'plan' || !canBorrow(s)) return;
-  s.borrow = (B.loans.sizes as readonly number[]).includes(amount) && s.borrow !== amount ? amount : 0;
+  s.borrow = loanSizes(s).includes(amount) && s.borrow !== amount ? amount : 0;
 }
 
 /** Pay a loan back now, out of the coin on hand. */
@@ -258,7 +262,7 @@ export function repayLoan(s: GameState): boolean {
   if (!l || s.phase !== 'plan' || s.goods.coin < l.owed) return false;
   addStock(s, 'coin', -l.owed, 'loans');
   s.loans = [];
-  note(s, { day: 0, title: 'The debt is paid', why: `${l.owed} coin back to the river traders, ahead of time.`, tone: 'good', weight: 3, tag: 'loan' });
+  note(s, { day: 0, title: 'The debt is paid', why: `${l.owed} coin back to ${lender(s)}, ahead of time.`, tone: 'good', weight: 3, tag: 'loan' });
   return true;
 }
 
@@ -268,8 +272,8 @@ function takeLoan(s: GameState): void {
   s.borrow = 0;
   if (!canBorrow(s)) return;
   addStock(s, 'coin', amount, 'loans');
-  s.loans.push({ from: 'saltmouth', owed: owedFor(amount), due: seasonNo(s) + B.loans.seasons });
-  note(s, { day: 0, title: `Borrowed ${amount} coin`, why: `From the river traders: ${owedFor(amount)} coin to pay back within ${B.loans.seasons} seasons.`, tone: 'info', weight: 4, tag: 'loan' });
+  s.loans.push({ from: 'saltmouth', owed: owedFor(s, amount), due: seasonNo(s) + B.loans.seasons });
+  note(s, { day: 0, title: `Borrowed ${amount} coin`, why: `From ${lender(s)}: ${owedFor(s, amount)} coin to pay back within ${B.loans.seasons} seasons.`, tone: 'info', weight: 4, tag: 'loan' });
 }
 
 function loansDue(s: GameState): void {
@@ -279,7 +283,7 @@ function loansDue(s: GameState): void {
     s.loans.splice(s.loans.indexOf(l), 1);
     if (s.goods.coin >= l.owed) {
       addStock(s, 'coin', -l.owed, 'loans');
-      note(s, { day: B.daysPerSeason - 1, title: 'The debt is paid', why: `${l.owed} coin back to the river traders, on time.`, tone: 'good', weight: 4, tag: 'loan' });
+      note(s, { day: B.daysPerSeason - 1, title: 'The debt is paid', why: `${l.owed} coin back to ${lender(s)}, on time.`, tone: 'good', weight: 4, tag: 'loan' });
       continue;
     }
     // they take what coin there is, then goods at half their price, and won't lend again for a while

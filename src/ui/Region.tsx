@@ -48,6 +48,8 @@ function scatter(seed: number, n: number, x0: number, y0: number, x1: number, y1
   return Array.from({ length: n }, () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)] as [number, number]).sort((p, q) => p[1] - q[1]);
 }
 
+/** The coast: the sea is to the east, with Farholm's islands off the north-east. */
+const COAST = 'M 880 0 C 870 70, 905 150, 935 250 S 950 520, 925 640';
 const RIVER = 'M -10 150 C 120 170, 210 250, 330 280 S 450 350, 520 330 S 640 285, 720 318 S 850 380, 1010 392';
 
 function Board({ s, place, onPick }: { s: GameState; place: string | null; onPick: (p: string | null) => void }) {
@@ -69,13 +71,19 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
     return {
       peaks: scatter(7, 30, 120, 18, 860, 92).map(([x, y], i) => ({ x, y, w: 26 + (i % 4) * 6, h: 30 + (i % 3) * 8 })).filter((p) => free(p.x - p.w * 0.7, p.x + p.w * 0.7, p.y, p.y + p.h)),
       west: scatter(11, 40, 40, 190, 250, 330).filter(([x, y]) => free(x - 11, x + 11, y - 11, y + 11)),
-      east: scatter(13, 34, 770, 120, 900, 235).filter(([x, y]) => free(x - 11, x + 11, y - 11, y + 11)),
+      east: scatter(13, 34, 770, 120, 872, 235).filter(([x, y]) => free(x - 11, x + 11, y - 11, y + 11)),
       reeds: scatter(17, 40, 300, 500, 540, 610).filter(([x, y]) => free(x - 6, x + 6, y - 10, y + 4)),
     };
   }, []);
   const planned = (id: string) => region.envoys.filter((e) => e.to === id).length;
   const sel = (id: string) => (place === id ? 'sel' : '');
   const at = (id: string) => VILLAGES[id]?.at ?? PLOTS[id]?.at;
+  // the voyages planned this season: the coastal ships close in, the far ones out at the edge of the map
+  const out = S.sailing(s);
+  const sailing: [number, number][] = out ? [
+    ...Array.from({ length: s.voyages.coast }, (_, i) => [962 + (i % 2) * 14, 210 + i * 62] as [number, number]),
+    ...Array.from({ length: s.voyages.far }, (_, i) => [986, 520 - i * 50] as [number, number]),
+  ] : [];
   /** A road from River Bend, bowed a little so it doesn't run dead straight. */
   const roadPath = (id: string) => {
     const [x, y] = at(id)!, [hx, hy] = HOME_AT;
@@ -93,8 +101,14 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
       <rect width={W} height={H} fill="url(#parch)" onClick={() => onPick(null)} />
       <rect width={W} height={H} filter="url(#grain)" pointer-events="none" />
       {/* the sea, the marsh, the river */}
-      <path d="M 940 0 C 925 120, 960 220, 930 330 S 950 520, 925 640 L 1000 640 L 1000 0 Z" fill="#7fa6be" opacity="0.85" pointer-events="none" />
-      <path d="M 940 0 C 925 120, 960 220, 930 330 S 950 520, 925 640" fill="none" stroke="#56788f" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" pointer-events="none" />
+      <path d={`${COAST} L 1000 640 L 1000 0 Z`} fill="#7fa6be" opacity="0.85" pointer-events="none" />
+      <path d={COAST} fill="none" stroke="#56788f" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" pointer-events="none" />
+      {/* the islands out at sea, where Farholm is */}
+      <g pointer-events="none">
+        <path d="M 884 64 C 888 38, 928 28, 956 38 S 980 68, 963 86 S 908 98, 890 86 Z" fill="#d8c597" stroke="#56788f" stroke-width="1.5" />
+        <path d="M 978 128 c 6 -8 18 -8 20 2 s -12 10 -20 -2 z" fill="#d8c597" stroke="#56788f" stroke-width="1.2" />
+      </g>
+      {sailing.map(([x, y], i) => <Sail key={`sail${i}`} x={x} y={y} />)}
       <ellipse cx="420" cy="560" rx="150" ry="62" fill="#a9b48a" opacity="0.55" pointer-events="none" />
       <path d={RIVER} fill="none" stroke="#5f88a8" stroke-width="15" stroke-linecap="round" pointer-events="none" />
       <path d={RIVER} fill="none" stroke="#9cc3da" stroke-width="5" stroke-linecap="round" opacity="0.8" pointer-events="none" />
@@ -127,6 +141,13 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
           </g>
         ))}
         {region.roadPlan && at(region.roadPlan) && <path d={roadPath(region.roadPlan)} fill="none" stroke="#7d5f38" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity="0.8" />}
+        {(region.canals ?? []).filter(at).map((id) => (
+          <g key={`canal-${id}`}>
+            <path d={roadPath(id)} fill="none" stroke="#5f88a8" stroke-width="8" stroke-linecap="round" />
+            <path d={roadPath(id)} fill="none" stroke="#9cc3da" stroke-width="3" stroke-linecap="round" opacity="0.85" />
+          </g>
+        ))}
+        {region.canalPlan && at(region.canalPlan) && <path d={roadPath(region.canalPlan)} fill="none" stroke="#5f88a8" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round" />}
       </g>
       {/* the land */}
       {region.plots.map((p) => {
@@ -197,6 +218,17 @@ function Board({ s, place, onPick }: { s: GameState; place: string | null; onPic
       </g>
       <Compass />
     </svg>
+  );
+}
+
+/** A little sailing ship, out on a voyage. */
+function Sail({ x, y }: { x: number; y: number }) {
+  return (
+    <g pointer-events="none">
+      <path d={`M ${x - 9} ${y} L ${x + 9} ${y} L ${x + 6} ${y + 5} L ${x - 6} ${y + 5} Z`} fill="#6b4a2c" />
+      <path d={`M ${x} ${y - 1} L ${x} ${y - 16} L ${x + 8} ${y - 3} Z`} fill="#f4efe2" stroke="#6b5a44" stroke-width="0.8" />
+      <path d={`M ${x - 1} ${y - 2} L ${x - 1} ${y - 12} L ${x - 7} ${y - 3} Z`} fill="#e6dcc4" stroke="#6b5a44" stroke-width="0.8" />
+    </g>
   );
 }
 
@@ -320,6 +352,9 @@ function RivalPanel({ s, id }: { s: GameState; id: string }) {
       </dl>
       {region.war?.with === id && <p class="warn-line">At war: it will be settled at the end of this season.</p>}
       {!region.war && r.truceUntil > now && <p class="hint">A truce holds for another {Math.ceil((r.truceUntil - now) / 4)} year{r.truceUntil - now > 4 ? 's' : ''}.</p>}
+      {id === 'farholm' && (r.relations <= -15
+        ? <p class="warn-line">Their privateers prey on your far voyages while relations are this bad.</p>
+        : r.relations >= 15 ? <p class="hint">As friends, they pay a fifth more for what your ships bring along the coast{S.pactWith(s, id) ? ', and the pact keeps their privateers off your far voyages' : ''}.</p> : null)}
       {r.hostile >= 2 && r.truceUntil <= now && <p class="warn-line">Hostile for {r.hostile} seasons. At {B.war.hostileFor} they’ll send an ultimatum: gifts, fair trade or a marriage would mend things.</p>}
       <Actions s={s} to={id} />
     </div>
@@ -353,7 +388,7 @@ function TownPanel({ s, id }: { s: GameState; id: string }) {
   return (
     <div class="place">
       <h3>{d.name}</h3>
-      <p class="lede small">One of River Bend’s towns, {d.where}: about {Math.round(v.people)} people{S.hasRoad(s, id) ? ', on a road' : ''}. This season it sends {S.costText(S.townSends(s, v))}.</p>
+      <p class="lede small">One of River Bend’s towns, {d.where}: about {Math.round(v.people)} people{S.hasCanal(s, id) ? ', on a canal' : S.hasRoad(s, id) ? ', on a road' : ''}. This season it sends {S.costText(S.townSends(s, v))}.</p>
       <PullBar name="Loyalty" value={loyalty} colour={loyalty < 40 ? '#b8503a' : US_COLOUR} />
       <p class="hint">
         {aim > loyalty + 1 ? 'Growing more loyal.' : aim < loyalty - 1 ? 'Growing less loyal.' : 'Steady.'} A fair tax{S.hasRoad(s, id) ? '' : ', a road'} and help in hard times keep it loyal; below {B.towns.breakAway} it breaks away.
@@ -374,7 +409,8 @@ function RoadAction({ s, to }: { s: GameState; to: string }) {
   const g = useGame();
   const region = s.region!;
   const on = region.roadPlan === to;
-  if (S.hasRoad(s, to)) return <p class="hint">A road links it to River Bend.</p>;
+  if (S.hasCanal(s, to)) return <p class="hint">A canal links it to River Bend: barges carry far more than carts.</p>;
+  if (S.hasRoad(s, to)) return S.canalsOpen(s) && S.CANAL_OK(to) ? <CanalAction s={s} to={to} /> : <p class="hint">A road links it to River Bend.</p>;
   if (!S.roadsOpen(s) || (!on && !S.canRoad(s, to))) return null;
   const cost = S.roadCost(to);
   const busy = !!region.roadPlan && !on;
@@ -387,6 +423,27 @@ function RoadAction({ s, to }: { s: GameState; to: string }) {
         <span class="trade-name">Build a road</span>
         <span class="trade-cost">{S.costText(cost)}</span>
         <small>{on ? 'Planned: built by the end of the season. Press again to call it off.' : busy ? 'The road crews are busy elsewhere this season.' : `Takes the season. ${what}`}</small>
+      </button>
+    </div>
+  );
+}
+
+/** Widen a road along the river into a canal (one a season, from Sail and print). */
+function CanalAction({ s, to }: { s: GameState; to: string }) {
+  const g = useGame();
+  const region = s.region!;
+  const on = region.canalPlan === to;
+  const cost = S.canalCost(to);
+  const busy = !!region.canalPlan && !on;
+  const what = PLOTS[to] ? `Its yield goes up by a quarter again.` : S.villageById(s, to)!.joined !== undefined ? 'It sends more than by road, and is gladder still to belong.' : 'They warm to River Bend faster still.';
+  return (
+    <div class="envoys">
+      <h4>A canal</h4>
+      <p class="hint">A road links it to River Bend. It lies along the water, so the road could be dug into a canal.</p>
+      <button class="trade" aria-pressed={on} disabled={busy || (!on && !S.canPay(s, cost))} onClick={() => g.canal(to)} title={busy ? 'One canal a season' : ''}>
+        <span class="trade-name">Dig a canal</span>
+        <span class="trade-cost">{S.costText(cost)}</span>
+        <small>{on ? 'Planned: dug by the end of the season. Press again to call it off.' : busy ? 'The diggers are busy elsewhere this season.' : `Takes the season. ${what}`}</small>
       </button>
     </div>
   );
