@@ -1,0 +1,608 @@
+# Village Game — Game Design Document
+
+*Working title; the name is still open (see section 25). Version 0.1, 18 December 2026.*
+
+## 1. Pitch
+
+Three families arrive at a bend in a river with a handful of tools and a season's food. You are not a king and not a god. You are the one the family heads come to: you decide who works where, which marriages go ahead, and what the village does when winter bites.
+
+Each round is one season. You plan with no timer, press go, and watch the season play out: crops grow, people work, floods rise, wolves circle, traders arrive. Then you count the results and plan the next season.
+
+Over generations the camp becomes a hamlet, a village, a town, then a capital at the heart of a nation, with other towns joining you and rival nations growing beside you. The ages turn from campfires to railways. The game never ends: the seasons, the families and the neighbours carry on.
+
+The game is original and sits in the village-builder genre. It shares genre ideas (season-by-season planning, survival against the weather, a settlement that grows over time) but has its own name, setting, art, families and systems.
+
+## 2. Pillars
+
+1. **Get ready, then watch the year happen.** All the decisions happen before the season starts. The season is the test, and the results show exactly how your plan held up.
+2. **Families, not units.** People live in families, and you only ever deal with the head of each family. Marriages, heirs and grudges are the story of the game.
+3. **The seasons are the challenge.** Spring floods, summer droughts, the autumn harvest race and the long winter. Growing bigger never makes the seasons easy, because a bigger village has more to lose.
+4. **Build a nation without conquering it.** Rivals compete for land, people, trade and the loyalty of free villages. War exists, but it is a rare, costly failure, never the goal.
+5. **Start simple, grow deep.** Year one is just food, firewood and shelter. Each new stage adds one new kind of problem, just as you've mastered the last.
+6. **You see trouble coming.** Warning signs and forecasts mean a bad season feels like your mistake, not bad luck.
+
+## 3. Player experience
+
+- **First 10 minutes:** meet the three founding families. Give each head an order for spring: plant the river field, cut wood and build a hut, fish and dry the catch. Read your first warning sign. Press go and watch the first spring. A flood takes a corner of the field. See the results and plan summer.
+- **First hour:** live through the first winter. The woodpile runs low and you ring the bell to bring everyone into the longhouse. The first marriage request arrives. A settler family turns up with a craft you don't have. You choose your first year-end gift. The camp becomes a hamlet.
+- **Long term:** generations come and go. Marriages discover new crafts, and the village moves through the ages. Scouts meet the first rival nation and the free villages around the valley. Free villages join you, roads link your towns, and the capital grows from timber to stone to brick and iron. The first railway arrives with your founders' great-great-grandchildren, and the game carries on.
+
+## 4. The season loop
+
+Every round is one season, in three steps.
+
+### Plan (no timer)
+
+- **Give orders.** Each family head gets one order for the season (work the north field, cut the west wood, build the granary). Orders carry over from last season unless you change them, so big villages stay quick to plan.
+- **Answer requests.** Heads bring requests: an ox, a hut of their own, a marriage, a feast. Each one can be approved, refused or answered with a gift.
+- **Read the signs.** Warnings and forecasts for the season (section 7).
+- **Check the stores.** Food, firewood and goods, with a forecast of how long each will last at this season's rate.
+- **Press "Begin season".** Nothing happens until you do.
+
+### Watch (about 2 minutes at 1×)
+
+- The season plays out: 30 days at about 4 seconds a day. Speeds are pause, 1×, 2× and 4×.
+- Little pixel figures dig, chop, paddle, haul and gather by the fire. Weather rolls in, raiders and animals come along their paths, and events pop up as small labels ("the east granary is empty", "the Reeds' boat is back").
+- You have a small number of **emergency orders** (section 11) for when things go wrong. That's the only control during the season.
+
+### Results
+
+- **Season report:** what each family produced, what was eaten, what spoiled, what was damaged, who was born, married, fell ill or died.
+- **Moments:** the 3–5 most important things that happened, each with a "why" ("the woodpile ran out on day 21 because two families were building instead of cutting").
+- **Families react:** mood and trust changes, new requests.
+- **Year end (after winter):** the year's summary, then a choice of **1 of 3 gifts** (section 4.1).
+
+### 4.1 Year-end gifts
+
+After each winter you pick one of three gifts. They're the main "reward" beyond the harvest itself.
+
+| Gift | What it does (starting values) |
+|---|---|
+| Travelling master | Teaches one family a new craft, or settles and founds a family |
+| Seed stock | +20% yield from one crop, for good |
+| Festival tradition | A yearly festival in one season: +10 mood for everyone that season |
+| Hardy breed | Sheep, goats or oxen that survive hard winters better |
+| A litter of good dogs | Better protection for herds and stores against animals |
+| Settler family | A family with a craft you lack asks to join |
+| Old map | Reveals a piece of the region: a quarry, a salt flat, a free village |
+| Elder's almanac | Forecasts become 10% more reliable |
+
+Gifts are drawn to fit the age and the village's needs, with one wild card each year.
+
+## 5. Time
+
+| Rule | Starting value |
+|---|---|
+| Seasons per year | 4 (spring, summer, autumn, winter) |
+| Days per season | 30 |
+| Watch length at 1× | about 2 minutes (about 4 seconds per day) |
+| Speeds | pause, 1×, 2×, 4× |
+| Planning | no timer; the game waits for you |
+| Time while you're away | none; the game is round-based and waits |
+
+**People age in real-life time.** Children come of age at 16 and can marry from 18. Heads usually step down around 65. A child born in year 2 can marry around year 20, which is roughly 80 seasons later.
+
+That is slow on purpose: every marriage and heir matters. To keep things moving from year one:
+
+- The founding families arrive with grown sons and daughters.
+- Settlers bring young adults.
+- Free villages offer matches.
+- Discoveries have five routes, not just marriage (section 13).
+
+**Technology moves much faster than history.** A village can go from the campfire to the railway within a few generations. That's a deliberate storybook shortcut: people live real lives, and the ages turn at game speed.
+
+## 6. Families
+
+### 6.1 The family
+
+Each family is a household: a **head**, a spouse, children, sometimes grandparents, and sometimes a widowed relative. You only ever talk to the head.
+
+Each family card shows:
+- **Name and craft:** for example, "The Reeds: fishers".
+- **Skill:** 1–5 in their craft. 5 means a master.
+- **Head:** their name, age and temperament.
+- **Members:** each with an age and an icon for their health.
+- **Mood:** 0–100. How life is going right now: food, warmth, work, health, festivals.
+- **Trust:** 0–100. How they feel about *you*: promises kept, requests answered, marriages approved or refused.
+- **Wishes:** what they're hoping for.
+
+| Rule | Starting value |
+|---|---|
+| Founding families | 3 (the Ashfords: wood; the Furrows: farming; the Reeds: fishing). Names are placeholders. |
+| Founding people | 14 (5 + 5 + 4) |
+| Family size | 2–10. Above 10 a grown child must found a new family (if there's a home) or the family gets crowded (−mood). |
+| Working hands | adults 16–59: 1. Youths 12–15: 0.5. Elders 60+: 0.5. Children under 12: 0. |
+| Mood | starts at 60. Below 40, work is 20% slower. Above 75, work is 10% faster and births are more likely. |
+| Trust | starts at 50 |
+| Leaving | if mood is below 25 **and** trust is below 30 at the end of a season, the family may leave (40% chance), and its craft goes with it |
+
+**Mood and trust are separate on purpose.** A family with high trust stays through a terrible winter because they believe in you. A family with low trust leaves the first time things go badly.
+
+### 6.2 Heads and temperaments
+
+Each head has one temperament. It changes what they ask for and how they react.
+
+| Temperament | Tends to |
+|---|---|
+| Steady | ask for little; mood and trust move slowly |
+| Ambitious | want better homes, fields and matches; grows fast when backed |
+| Cautious | want stores and walls; panics in bad seasons |
+| Proud | takes refusals badly and remembers them |
+| Generous | shares food in hard times; well liked by other families |
+| Restless | wants new land and new work; most likely to leave or found an outpost |
+
+### 6.3 Orders
+
+Each head gets **one order per season**. All of the family's working hands carry it out.
+
+- **Work your craft:** at a place you choose (this field, that stretch of river, the west wood).
+- **Build:** a building you've placed. Any family can build; builders and carpenters do it faster.
+- **Help:** lend hands to another family's work (harvest, fire, flood banks).
+- **Learn:** send a youth to a master or a place of learning (later ages).
+- **Rest:** no work. Mood +10, and it helps a sick family recover.
+
+Orders carry over, so in a big village you only change the ones that need changing.
+
+### 6.4 Requests
+
+Heads bring requests during planning. Each one can be **approved**, **refused**, or answered with a **gift** (goods instead of what they asked for).
+
+Examples:
+- "We need an ox."
+- "Our son wants to marry the Reed girl."
+- "We want our own hut."
+- "Hold a feast after the harvest."
+- "We give too much to the common store."
+
+Approving keeps trust up but costs goods, homes or other families' goodwill. Refusing is fine sometimes; refusing a Proud head twice in a row is not.
+
+### 6.5 Marriages
+
+- Families **propose** matches. You **approve**, **refuse**, or **offer a gift** to sweeten a match you want.
+- Refusing upsets both families: −10 trust each, more for Proud heads.
+- A married couple founds a **new family** as soon as there's a free home. Until then they live with one family, which gets crowded.
+- **Marriages beyond the valley:** with free villages or rivals' families, marriages are also diplomacy (section 12). One of your young adults may move away, or one of theirs moves in.
+- **Births:** a couple aged 18–40, with mood of 50 or more and room at home, has a 12% chance of a child each season.
+
+### 6.6 New crafts from pairings
+
+When two families' children marry, the new family's craft comes from the pairing:
+
+- Some pairings create a **new craft** neither parent had. Discovering these is how new skills arrive and how the village reaches the next age.
+- Other pairings simply pass on one parent's craft. The family chooses, and you can suggest.
+- The same craft on both sides keeps that craft and starts the new family at +1 skill.
+- Undiscovered pairings show as "??" in the craft book, with hints from the elders ("the Reeds and the Ashfords together might take to the water differently...").
+
+Starting pairings for the first four ages:
+
+| Pairing | New craft | What it does | Age |
+|---|---|---|---|
+| Hunter + Gatherer | Tanner | hides into warm clothes: less cold in winter | Hearth |
+| Fisher + Hunter | Smoker | smoked fish and meat: spoilage down from about 50% to 5% | Hearth |
+| Farmer + Gatherer | Herbalist | treats sickness; herb gardens | Hearth |
+| Fisher + Woodcutter | Boatwright | boats: fish further out, river trade | Hearth |
+| Farmer + Hunter | Herder | tames goats and sheep | Hearth |
+| Woodcutter + Builder | Carpenter | faster building, better tools and furniture | Hearth |
+| Farmer + Herder | Dairy | cheese and butter: food that keeps through winter | Plough |
+| Farmer + Carpenter | Ploughwright | ox ploughs: fields twice as big. **Opens the Plough age.** | Plough |
+| Builder + Gatherer | Potter | pots and jars: grain spoilage down; kilns | Plough |
+| Herder + Gatherer | Weaver | wool and linen: warmth, trade goods | Plough |
+| Potter + Miner | Bronzesmith | bronze tools: +15% work. **Opens the Bronze age.** | Bronze |
+| Boatwright + Weaver | River trader | trade with the coast; first regular market days | Bronze |
+| Builder + Miner | Mason | stone buildings: fire-proof, flood-proof, long-lasting | Bronze |
+| Bronzesmith + Woodcutter | Ironsmith | charcoal and iron: +25% work, iron ploughs. **Opens the Iron age.** | Iron |
+| Hunter + Carpenter | Warden | guards, watchtowers, gates; better against raiders and animals | Iron |
+| Herbalist + Weaver | Healer | a house of healing: sickness spreads half as far | Iron |
+
+**Miners** don't come from a pairing in the valley. They arrive from the hill village or a travelling master, which shows off the other discovery routes (section 13). Pairings for the later ages are listed as an open question (section 25).
+
+### 6.7 Heirs
+
+- When a head dies or steps down (about 65), the **family chooses** an heir, usually the eldest able adult child, sometimes the spouse.
+- During the planning phase you see who they intend to choose and can **sway** it with a gift or a promise (a field, a home, a place at the school).
+- Swaying works most of the time, but a passed-over sibling may resent it (−20 trust). They may even split off and found their own family, or leave for a rival.
+- The heir's temperament is new, so the family changes with them.
+
+### 6.8 Families arriving and leaving
+
+- **Settlers** arrive at the start of spring and autumn if your village looks like a good place to live (section 12.3). You accept them or turn them away.
+- **Refugees** arrive when a rival or free village has a terrible season. Taking them in costs food and earns their home's gratitude.
+- **Leaving:** see the rule in 6.1. A family that leaves takes its people and its craft. If it was your only potter, the kilns go cold.
+
+## 7. Seasons
+
+Each season is 30 days and tests something different.
+
+| Season | Good for | What it tests |
+|---|---|---|
+| **Spring** | planting, building, births | **Floods** on low fields and riverside homes, mud that slows hauling, thin ice early on. Stores are lowest after winter. |
+| **Summer** | growing, fishing, trade | **Drought** (lower yields, dry wells), **wildfire** in the forest, **boars** in the fields, the **raiding season** |
+| **Autumn** | the harvest, the trade fair | The **harvest race**: crops not brought in before the first frost are lost. Full stores tempt **raiders**, **rats** and **bears**. Storms damage roofs. |
+| **Winter** | crafts indoors, ice fishing | **Firewood and stored food**, **wolves**, **sickness**, blizzards that stop outdoor work, elders' deaths. Snow closes the roads and the north pass. |
+
+### 7.1 Each year's weather
+
+Each season is drawn as **mild, normal or hard** at the start of the year. Hard seasons cluster: a hard winter is more likely after a wet autumn.
+
+### 7.2 Warning signs and forecasts
+
+Each planning phase shows warnings for the coming season and, more vaguely, the one after:
+
+- **Signs** read by the elders: "the geese flew north early: a hard winter", "the river is high with meltwater", "the oak leaves are small: a dry summer".
+- **Scouts and travellers:** "raiders camped beyond the north pass", "a bear has been seen near the marsh", "fever in the fen village".
+- **Each warning shows how sure it is.** Early on, signs are right about 60% of the time. Later ages improve this:
+
+| Age | Forecasts come from | Reliability (starting value) |
+|---|---|---|
+| Hearth | elders' signs | 60% |
+| Plough / Bronze | sky-watchers at the shrine | 70% |
+| Kingdoms | the almanac | 80% |
+| Sail and print | sailors' and printed reports | 85% |
+| Steam | barometers and telegraph | 90% |
+
+Raiders and animals come with **visible warnings**: footprints, campfires, a scout's report. A raid never comes out of nowhere.
+
+## 8. Stages of growth
+
+The village grows in **size** (stages) and in **know-how** (ages, section 14). Each stage adds one new kind of problem.
+
+| Stage | Needs (starting values) | What's new |
+|---|---|---|
+| **Camp** | start (14 people) | Just food, firewood and shelter. Get through the first winter. |
+| **Hamlet** | 25 people and a store pit or granary | Storage and food that spoils, a travelling trader, wild animals |
+| **Village** | 60 people and a meeting place or shrine | Moods and festivals, sickness, caring for the soil, the first raiders |
+| **Town** | 150 people and a market | The groups (farmers, merchants, elders, guards), taxes, prices and loans. Scouts meet the first rival and the free villages; the region map opens. |
+| **Capital** | 400 people, a great hall and a joined town | Other towns join you, roads link them, treaties, the nation map |
+
+The stages and ages are separate. A big village in the Bronze age is fine. Some ages need a stage (for example, Kingdoms needs a town).
+
+## 9. Challenges
+
+Four groups of challenges, each brought in at a stage so nobody faces them all in year one.
+
+| Group | Challenge | Arrives at |
+|---|---|---|
+| **Looking after the land** | Spring floods on low ground | Camp |
+| | Forests run out if over-cut; bare hills flood more | Hamlet |
+| | Pests: rats in stores, birds in fields, blight on one crop | Hamlet |
+| | Soil wears out: farm a field 3 years running and it loses 15% a year; rest it or manure it | Village |
+| | Fire spreads through wooden homes in dry summers; wells, gaps and stone slow it | Village |
+| **People's mood and health** | Cold and hunger | Camp |
+| | Mood: overwork, the same food every day, no festivals, crowding | Village |
+| | Sickness: crowding and dirty water spread it; herbalists, wells and rest stop it | Village |
+| | Smoke and crowded streets | Steam |
+| **Groups and leadership** | Families with the same craft act as a group and want things together | Town |
+| | Your own chief ages; who succeeds matters | Town |
+| | Laws and decrees that please some groups and annoy others | Capital |
+| **Money and trade** | The travelling trader: swap goods | Hamlet |
+| | Seasonal prices: grain is cheap after harvest, dear by late winter | Town |
+| | Snow and floods close the trade roads | Town |
+| | Loans: borrow to get through a bad winter, pay back with interest | Town |
+| | Taxes: the share each family gives the common store becomes a tax | Town |
+
+**Sharing becomes tax.** In the camp, families put a share of what they make into the common store (starting at 30%). It feeds everyone when things go wrong. By the town stage this share becomes a proper tax that the groups argue about.
+
+## 10. Threats
+
+Fighting stays small. You never control fighters directly: you prepare defences, and the emergency orders decide the moments that matter.
+
+### 10.1 Weather and nature
+
+| Threat | When | Effect | Defences |
+|---|---|---|---|
+| Flood | spring | drowns low fields, damages riverside buildings | flood banks, building on high ground, marsh as a buffer |
+| Drought | summer | yields −30%, wells run low | wells, irrigation ditches, storing water |
+| Wildfire | summer | burns forest, can jump to wooden homes | firebreaks, clearings, stone buildings |
+| Storm | autumn | roof damage, boats lost | carpenters, sheltered harbour |
+| Blizzard | winter | no outdoor work for 2–5 days; anyone outside risks freezing | warm clothes, the bell, stores in reach |
+| Cold snap | winter | firewood use ×1.5 | woodpiles, better homes |
+| Pests and blight | summer and autumn | lost stores or one crop | cats and dogs, pots and granaries, mixing crops |
+
+### 10.2 Wild animals
+
+| Animal | When | What they do | Defences |
+|---|---|---|---|
+| Wolves | winter, forest edge | take herd animals; danger to anyone alone outside at night | pens, dogs, torches, hunters' patrols |
+| Bears | autumn | raid stores and beehives | sealed stores, dogs, hunters |
+| Boars | summer | trample fields | fences, hunters |
+| Foxes and birds | all year | hens, seed | coops, scarecrows, children on watch |
+
+Animals come along visible paths from the forest and marsh, and a warning comes first ("wolf tracks near the west pens").
+
+### 10.3 Raiders
+
+- **Where and when:** raiders arrive along known paths (the north pass, the river, the marsh track), mostly in late summer and autumn, when stores are full.
+- **How big:** the band's size follows how rich your stores look. Wealth draws trouble.
+- **The warning:** scouts report a raiding camp at least one season ahead.
+- **During the watch:** they march up their path. Fences, gates, watchtowers, guards (wardens) and dogs slow and stop them, and the emergency orders (bell, gates, send the guards) can turn the moment.
+- **Outcome:** driven off, took some stores, or burned a building. People are usually hurt rather than killed; deaths are rare.
+- **The peaceful way:** pay them off, or feed them in a famine year. Raiders who are treated well enough, often enough, may settle as a new family or a free village.
+
+## 11. Emergency orders
+
+During the watch you get a few **uses** per season. Each order has a cost, so using one is a real decision.
+
+| Age | New orders | Uses per season |
+|---|---|---|
+| Hearth | **Ring the bell:** everyone gathers inside (safe from wolves, raiders and blizzards; work stops). **Open the stores:** anyone hungry eats from the common store (+mood, stores drop). | 2 |
+| Plough | **All hands to the fire:** everyone fights a fire. **Raise the banks:** everyone works the flood banks. | 2 |
+| Bronze | **Send the hunters:** to a spot on the map (animals, scouting). | 3 |
+| Iron | **Close the gates.** **Send the guards:** wardens go to a spot. | 3 |
+| Kingdoms | **Call the fire watch.** **Quarantine** a street to stop sickness spreading. **Light the beacons:** friendly villages send help. | 4 |
+| Sail and print | **Call in a ship:** emergency food from the coast, at a high price. | 4 |
+| Steam | **Stop the works:** factories halt (less smoke, no accidents, no output). **Relief train** to a town in trouble. | 5 |
+
+## 12. Rivals and free villages
+
+### 12.1 Relations
+
+Every neighbour (rival or free village) has a **relations** value from −100 to 100, shown as **Hostile, Wary, Neutral, Friendly or Allied**. Trade, help, marriages, gifts and kept promises raise it. Land grabs, broken deals, refused help and stolen settlers lower it.
+
+### 12.2 Winning over free villages
+
+Free villages are independent hamlets around the valley. Each one **leans** towards one nation or another (0–100 per nation).
+
+Leaning goes up when you:
+- **help in a hard season:** send food in a famine, guards against raiders, healers in a sickness;
+- **trade fairly:** a fair price beats a cheap one;
+- **marry into their families:** both sides gain a young adult and a link;
+- **invite them to festivals.**
+
+When a free village leans **70 or more** towards you and you're at least a town, it asks to **join**. It becomes a town in your nation, managed from the region map. This is the main way the village becomes a nation without conquering anyone.
+
+### 12.3 The people race
+
+- Settlers choose which nation to join by its **pull**: food security, average mood, homes, fame and how heavy the taxes are.
+- Your unhappy families compare your pull with a rival's when they think about leaving.
+- Rivals' bad seasons send refugees your way, and yours send them theirs.
+
+### 12.4 The land race
+
+- The region map has **land plots**: river meadow, the east forest, the quarry, the salt flats, the iron hills.
+- You claim one by sending a family to found an outpost there, or by building a road to it. Rivals claim plots too.
+- Claimed plots produce goods for their nation. A rival that holds the only quarry sells you stone at their price.
+
+### 12.5 Trade rivalry
+
+- Each good has a **price** on each market, moving with the seasons and with supply.
+- Rivals sell the same goods cheaper, or control rare ones (salt, iron).
+- **Trade deals** lock in a price and amount for a year. Breaking one hurts relations.
+
+### 12.6 War: rare, and settled in a report
+
+- War only becomes possible after relations stay **Hostile** for a full year and something sparks it: a land dispute, a broken treaty, a stolen family.
+- First comes an **ultimatum**. You can give in, pay, or settle it with a marriage.
+- If war happens, it's settled in **one report** at the end of the season. Your strength (wardens, walls, iron, allies, mood) is set against theirs.
+- Both sides lose people, goods and goodwill. The winner takes the disputed plot, then a 5-year truce begins.
+- War never takes your capital and never ends the game. It's a failure to avoid, not a goal.
+
+### 12.7 Rivals by age
+
+New rivals appear as the world opens up. Each has a clear personality.
+
+| Arrives | Rival (placeholder) | Personality |
+|---|---|---|
+| Town stage | **The neighbour across the river** | a clan much like yours; competes for meadows and settlers; could become a close friend |
+| Bronze | **The river traders** downstream | rich, all about deals; sell everything, buy loyalty |
+| Iron | **The hill clans** beyond the north pass | proud land-grabbers; raid when hungry; respect strength and keep their word |
+| Kingdoms | **The old crown** to the south | a slow, powerful, old-fashioned kingdom; values tradition and marriages |
+| Sail and print | **The sea nation** | fast, outward-looking; ships, harbours and trade routes |
+| Steam | **The factory power** | huge output, crowded and smoky; wants your coal and your workers |
+
+## 13. Discoveries
+
+New crafts, and with them the next age, come by five routes.
+
+1. **Marriages:** the craft pairings in 6.6. These are the big leaps.
+2. **Practice makes masters:** a family's skill grows as it works its craft (+1 about every 8 seasons of steady work, faster with a master nearby). A skill-5 master has a 5% chance each season of a breakthrough in their craft (a potter's kiln leads towards bronze casting).
+3. **Travelling masters:** experts arrive as year-end gifts or are hired from traders and rivals. They teach one family a craft, or settle and found their own family.
+4. **Learning from neighbours:** friendly relations plus trade or marriages with a village or rival that has a craft you lack gives a yearly chance to learn it. It works both ways.
+5. **Places of learning:** a shrine school (Bronze), then a library (Kingdoms), then a college (Sail and print). Send bright youths (12–15) for 2–4 years. They come back with +1 skill and a chance of a new craft. These speed up the later ages.
+
+The **craft book** shows every craft found so far, silhouettes of nearby undiscovered ones, and the elders' hints.
+
+## 14. The ages
+
+Each age opens when you discover its key craft, sometimes also needing a stage. The look of the whole valley changes with it: homes, clothes, tools and lights.
+
+| # | Age | Opens with | Highlights |
+|---|---|---|---|
+| 1 | **Hearth** | the start | huts, the longhouse, campfire, foraging, fishing, hand-planted fields, drying racks, store pits |
+| 2 | **Plough** | Ploughwright | oxen and big fields, herding, pottery, granary, wells, dairy, weaving |
+| 3 | **Bronze** | Bronzesmith | bronze tools, river trade and market days, stone footings, the shrine school |
+| 4 | **Iron** | Ironsmith | iron tools and ploughs, timber halls, palisades and watchtowers, roads, wardens, hill clans |
+| 5 | **Kingdoms** | Mason + a town with a market | stone towns, watermills, great halls, coins, taxes, the library, towns joining, the old crown |
+| 6 | **Sail and print** | Shipwright and printer | a harbour, ships, canals, books, banks, the college, the sea nation |
+| 7 | **Steam** | Engineer (an ironsmith line plus the college) | steam pumps and mills, railways, factories, coal, smoke, crowded streets, the factory power |
+
+**The game keeps going after steam.** There's no end screen. The seasons, the families and the rivals carry on, and the nation keeps growing. A **chronicle** records the great moments: founding, first harvest, each new age, famous families, the worst winter. The **family tree** stretches back to the three founding families.
+
+The steam age also brings the old problems back in new forms: smoke harms the land, crowding spreads sickness, and factory families and farming families clash.
+
+## 15. The two views
+
+- **The valley (up close):** your capital and its valley in the HD-2D look (section 19). All planning, watching and family business happens here. The camera stays at a few fixed angles so the pixels stay crisp.
+- **The region map (pulled back):** a painted board showing your towns, rivals, free villages, land plots and roads. Seasons show as colour and snow on the board. It opens at the town stage, when scouts meet the neighbours.
+- **Joined towns** are managed lightly from the map:
+  - set each town's **focus** (food, wood, trade, crafts) and its **tax**;
+  - answer its **mayor's** requests;
+  - families there show as numbers and summaries, not individuals.
+
+## 16. The River Bend valley
+
+Everyone starts in the same handmade valley. It's about 800 m × 600 m, and the close-up camera shows about 60–120 m across at a time. Every challenge has a home on the map.
+
+```
+                                  N
+   ^^^^^^^^^^^^^^ IRON HILLS (ore, stone, deep snow) ^^^^^^^^^^^^^  ==> north pass ==> (hill clans, later)
+   ^^^^   Stonecrop (free village)            ^^^ quarry ^^^
+ TTTTTTTTT
+ TTTTTTTTT  WESTWOOD          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~>  RIVER MOUTH and SEA
+ TTTTTTTTT  (wood, game,    ~~~         ......... fields                       (sea traders, salt flats)
+ TTTTTTTTT   berries,      ~~   (CAMP)  ......... (flood in spring)
+ TTTTTTTTT   wolves)        ~~~~~~~                                          Saltmere (free village)
+   Oakhollow (free village)      MEADOWS (grazing, boars)
+                         ,,,,,,,,,, REEDMARSH (reeds, eels, herbs, fever) ,,,,,,,,,,
+                         ,,,,,,,,,,   Fenby (free village)   ,,,,,,,,,,  ==> south track ==> (the old crown, later)
+```
+
+| Area | Offers | Risks |
+|---|---|---|
+| **The Bend** (camp) | flat, rich soil, fresh water, fish | spring floods on the low side |
+| **Westwood** (forest hills) | wood, game, berries, mushrooms | wolves in winter, wildfire in summer, runs out if over-cut |
+| **Meadows** | grazing, hay | boars in summer |
+| **Reedmarsh** (south) | reeds for roofs and baskets, eels, healing herbs | fever, mud, flooding |
+| **Iron Hills** (north) | ore, stone, high pasture | deep snow, the pass closes in winter, raiders come this way |
+| **River mouth** (east) | salt, sea fish, traders | storms, the road east floods in spring |
+
+The free village names are placeholders. Across the river lies the first neighbour (section 12.7), met at the town stage.
+
+## 17. Year one, a walkthrough
+
+**Spring.** The Ashfords (wood), the Furrows (farming) and the Reeds (fishing) arrive at the Bend: 14 people with a longhouse frame, a campfire and a season's food. The orders:
+- the Furrows clear and sow the river field;
+- the Ashfords cut wood and build a second hut;
+- the Reeds fish and dry the catch.
+
+The warning: *the geese flew north early, so a hard winter is coming (60% sure).*
+
+**Watch.** Little pixel figures dig, chop and paddle. On day 9 the river rises and covers the low corner of the field.
+
+**Results.** Two thirds of the field is sown, 40 dried fish are stored and the hut is half built. Old Wen Furrow asks for an ox.
+
+**Summer.** Crops grow. The Reeds' catch is at its best. A dry spell trims the field's promise. A settler family of gatherers asks to join, and you accept.
+
+**Autumn.** The harvest race: the Ashfords lend a hand so the field is in before the first frost. Rats get into a store pit. The travelling trader arrives with salt.
+
+**Winter.** The real test. Midwinter, the woodpile runs low, so you **ring the bell**, and everyone shares one fire in the longhouse. Everyone lives, but grandmother Reed falls ill.
+
+**Year end.** Year one is designed to be tight: a sensible plan ends winter with about 10% of food spare. The gift choice: a travelling potter, a hardy goat breed, or a harvest festival. The Furrow son and the Reed daughter ask to marry. Farming plus fishing could pass on either craft, or lead somewhere new.
+
+## 18. Starting numbers
+
+All starting values, to be tuned in a commented balance file.
+
+| Thing | Starting value |
+|---|---|
+| Starting stores | 200 food, 60 firewood |
+| Starting buildings | longhouse (sleeps everyone, crowded: −10 mood), campfire, 1 hut |
+| Food eaten | 1 food per person per day (30 a season); children under 10 eat half |
+| Year-one food need | about 1,600 food |
+| Firewood per home per day | winter 1, spring and autumn 0.3, summer 0.1; longhouse ×2 |
+| Year-one firewood need | about 150 loads |
+| Woodcutter | 3 loads a day (2 in winter) |
+| Fisher | food per day: 6 in summer, 4 in spring and autumn, 1 in winter (through the ice) |
+| Gatherer | 4 food a day from spring to autumn; nothing in winter |
+| Hunter | 5 food a day plus hides |
+| Hand-planted field | about 600 food at harvest in a normal year, needs 2 hands from spring to autumn |
+| Hut | 40 wood and 60 working days; houses one family |
+| Spoilage per season | fresh fish 50%, fresh meat 40%, berries 60%, grain in a pit 10%, grain in a granary 5%, dried or smoked 5% |
+| Common store share | 30% of what families produce |
+| Emergency orders | 2 uses per season in Hearth |
+
+## 19. Art direction
+
+**The look:** pixel-art sprites standing in a lit 3D world, often called "HD-2D". The user's style reference is Final Fantasy Resonance (Square Enix, October 2026). We use the **technique only**, with our own world, characters and art.
+
+- **Pixel sprites:** villagers, animals, trees, crops and small props are pixel art standing in the 3D world, always facing the camera.
+- **A 3D world:** terrain, the river, fields and buildings are 3D, with pixel-art textures (nearest-neighbour, no smoothing) in the same palette.
+- **Light and depth:** tilt-shift blur at the top and bottom of the screen for the model-railway feel, warm firelight and window glow with bloom, soft fog, long shadows at dusk.
+- **The seasons transform the valley:** spring blossom and mud, summer green and fireflies, autumn orange with falling leaves, winter snow on roofs and a half-frozen river.
+- **The ages transform it too:** round huts → timber halls → stone → brick and iron, with clothes and tools changing to match.
+
+### 19.1 The sprite pipeline (Blender)
+
+Sprites are made by **rendering simple 3D models in Blender** at very low resolution, then snapping their colours to a fixed palette. This gives consistent pixel art for hundreds of animation frames. Any sheet can be swapped for hand-drawn pixel art later, using the same layout.
+
+| Rule | Value |
+|---|---|
+| Scale | 24 pixels per metre (a 1.7 m adult is about 41 px tall) |
+| Camera | orthographic, looking down at **30°**, the same angle as the game camera |
+| Villager frame | 32 × 48 px |
+| Directions | toward the camera, away, and side (the other side mirrored) |
+| Animations | idle, walk (4 frames), work (2 frames), sit |
+| Palette | one fixed palette of about 45 colours, shared with the world textures |
+| Outline | 1 px darker outline around each sprite |
+| Script | `blender/build_sprites.py`, run with `npm run sprites` |
+
+**Keeping pixels crisp:**
+- The camera's angle is fixed at 30°.
+- Zoom moves in steps that keep each sprite pixel a whole number of screen pixels (2×, 3×, 4×).
+- The camera turns only in 90° steps, so sprites always face it properly.
+
+## 20. Audio
+
+Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling fire), work sounds that rise and fall with what the families are doing, a bell for the emergency order, and a short theme that grows with each age.
+
+## 21. Camera and controls
+
+- **Desktop:**
+  - drag to pan;
+  - scroll to zoom in steps;
+  - Q and E turn the view in 90° steps;
+  - click a family head or building to open its card;
+  - Enter begins the season;
+  - Space pauses during the watch;
+  - 1–3 set the speed;
+  - number keys or buttons give the emergency orders.
+- **Phone:**
+  - one finger pans, pinch zooms in steps, tap selects;
+  - family cards and requests open as bottom sheets;
+  - a large "Begin season" button;
+  - emergency orders sit in a bottom bar during the watch.
+- **Region map:** drag and zoom freely (it's a painted board, so it has no pixel-snapping limits); tap a town, rival or village to see its card.
+
+## 22. Tech
+
+- **Browser first:** Vite, TypeScript (strict), Three.js (WebGL), with Preact for the interface (as in Tower Empire) and Vitest for simulation tests. Hosted on GitHub Pages.
+- **The simulation is separate from the drawing.** A season runs as fixed steps from a seed, so it can be fast-forwarded, replayed and tested without graphics. This also keeps a later Unreal version possible.
+- **Phone budget (starting values):** up to about 300 sprites on screen, one shadow-casting light, tilt-shift blur at half resolution, lower particle counts.
+- **Unreal later:** maybe for a deluxe desktop version, and for trailers and key art in the meantime.
+- **Folder:** `/Users/wongshengye/village-game`
+
+## 23. Saving
+
+- **Local first:** an autosave after every season's results, plus a few manual save slots in the browser (IndexedDB). Export and import a save file.
+- **Nothing happens while you're away:** the game is round-based and waits for you.
+- **Cloud saves and sign-in:** an open question (section 25).
+
+## 24. Milestones
+
+| # | Focus | Contents |
+|---|---|---|
+| **M0** | Look test (in progress, 18 Dec 2026) | The camp by the river in the browser: pixel villagers, huts, campfire, river, the four seasons, snowfall. Checks the HD-2D look and the Blender sprite pipeline. |
+| M1 | Camp and first year | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
+| M2 | Families for real | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
+| M3 | Village life | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
+| M4 | Town and neighbours | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
+| M5 | Capital and nation | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
+| M6 | Sail and print | harbour, ships, canals, banks, the college, the sea nation |
+| M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
+
+Audio, cloud saves and a phone layout pass run alongside from M1.
+
+## 25. Open questions for the next design rounds
+
+1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
+
+   | Name | Note |
+   |---|---|
+   | **Kinfield** | families and fields. Nearest match: the board game *Kinfire Chronicles*. |
+   | **Kinsfold** | a fold of kin. Nearest match: the board game *Kinswinds*. |
+   | **The Turning Year** | the seasons and the ages. Nearest match: *The Transition Year*. |
+   | **Seasons of Kin** | says what it is. "Seasons of …" titles are common, so it may be harder to find in searches. |
+   | **Almanac of Ages** | the elders' almanac and the ages. Nearest match: the *Almanac* board game series. |
+
+   "Hearth & Harvest" was checked and is already taken.
+2. **Raiders and animals in detail.**
+   - How often do they come, and how big are they?
+   - Can raiders be befriended and settle?
+   - How visible should the fights be during the watch?
+3. **Buildings per age.** The full list for each age: homes, stores, workplaces, defences and places of learning, with costs.
+4. **Craft pairings after the Iron age.** Pairings for Kingdoms, Sail and print, and Steam (mason, shipwright, printer, engineer and others).
+5. **Saves and sign-in.** Local only for now. Reuse the Tower Empire account for cloud saves, or keep the two games separate?
+6. **Rivals' names and personalities.** Final names, looks, and what each one wants for each age.
+7. **Tone around death.**
+   - Elders die and disasters can kill.
+   - Should young children be protected from random deaths? (Proposed: yes.)
+8. **How many families before planning gets heavy.** Orders carry over between seasons, but at 50+ families we may need group orders ("all farming families: the north fields").

@@ -1,0 +1,198 @@
+{
+ "ppm": 24,
+ "pitchDeg": 30,
+ "frames": {
+  "broadleaf_a_spring": {
+   "x": 0,
+   "y": 0,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_a_summer": {
+   "x": 96,
+   "y": 0,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_a_autumn": {
+   "x": 192,
+   "y": 0,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_a_winter": {
+   "x": 288,
+   "y": 0,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_b_spring": {
+   "x": 0,
+   "y": 128,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_b_summer": {
+   "x": 96,
+   "y": 128,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_b_autumn": {
+   "x": 192,
+   "y": 128,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "broadleaf_b_winter": {
+   "x": 288,
+   "y": 128,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_a_spring": {
+   "x": 0,
+   "y": 256,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_a_summer": {
+   "x": 96,
+   "y": 256,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_a_autumn": {
+   "x": 192,
+   "y": 256,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_a_winter": {
+   "x": 288,
+   "y": 256,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_b_spring": {
+   "x": 0,
+   "y": 384,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_b_summer": {
+   "x": 96,
+   "y": 384,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_b_autumn": {
+   "x": 192,
+   "y": 384,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "pine_b_winter": {
+   "x": 288,
+   "y": 384,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "bush_a_spring": {
+   "x": 0,
+   "y": 512,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "bush_a_summer": {
+   "x": 96,
+   "y": 512,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "bush_a_autumn": {
+   "x": 192,
+   "y": 512,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "bush_a_winter": {
+   "x": 288,
+   "y": 512,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "reeds_a_spring": {
+   "x": 0,
+   "y": 640,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "reeds_a_summer": {
+   "x": 96,
+   "y": 640,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "reeds_a_autumn": {
+   "x": 192,
+   "y": 640,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  },
+  "reeds_a_winter": {
+   "x": 288,
+   "y": 640,
+   "w": 96,
+   "h": 128,
+   "anchorX": 48,
+   "anchorY": 122
+  }
+ }
+}
