@@ -7,7 +7,7 @@ import { AGES } from '../sim/ages';
 import type { GameState } from '../sim/types';
 import { Icon, useGame } from './bits';
 
-function Sheet({ title, eyebrow, onClose, children, wide }: { title: string; eyebrow?: string; onClose: () => void; children: preact.ComponentChildren; wide?: boolean }) {
+export function Sheet({ title, eyebrow, onClose, children, wide }: { title: string; eyebrow?: string; onClose: () => void; children: preact.ComponentChildren; wide?: boolean }) {
   return (
     <div class="modal-wrap" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section class={`modal panel sheet-modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>

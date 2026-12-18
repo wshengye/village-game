@@ -250,6 +250,14 @@ export const TIPS: Step[] = [
     text: () => 'The shrine keeper will teach one bright youth a year. They’re away three years and do no work, but they come back with their family’s skill a step higher, and sometimes with an idea for a craft nobody here has tried.',
   },
   {
+    id: 'town', when: (s) => planning(s) && s.stage >= 3, target: ['town'],
+    text: () => 'A town now! The share has become a tax: set it here, and watch the groups. Each wants something; refuse one too often and it makes trouble. Market day buys and sells in lots, and the river traders will lend coin.',
+  },
+  {
+    id: 'region', when: (s) => planning(s) && !!s.region, target: ['region'],
+    text: () => 'The scouts have met the neighbours. Open the region map: send envoys to win over the free villages, and families to hold free land before a rival takes it. Settlers go wherever life looks best.',
+  },
+  {
     id: 'age', when: (s) => planning(s) && s.age >= 1, target: ['council'],
     text: () => 'A new age! Look at the build list: new homes and buildings have opened. The trader brings new things, and the elders read the signs more surely. Each age’s key craft opens the next.',
   },

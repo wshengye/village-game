@@ -21,6 +21,9 @@ import {
   overcrowded, lifelineRequests,
 } from './families';
 import { dayWork, herdDay, idleSeason, ripeHarvest, farmedArea, buildShare } from './work';
+import { isTown, openMarket, groupRequests, groupAnswer, townBegin, townSeasonEnd, townOpens, marketCosts, troubleOn } from './town';
+import { openRegion, regionRequests, regionWarnings, helpAnswer, sendEnvoys, regionSeasonEnd, envoyCosts, goesOver, newRivals, tollPaid } from './region';
+import { GROUP_IDS } from './neighbours';
 import { rollThreats, threatWarnings, scheduleEvents, eventsToday, fallIll, spoilDay, canSendHunters, sendHunters, usesFor } from './threats';
 import {
   villageThreats, planRaid, villageWarnings, villageRequests, villageEvents, villageDay, villageSeasonEnd, villageGrumble,
@@ -29,6 +32,8 @@ import {
 } from './village';
 
 export * from './core';
+export * from './town';
+export * from './region';
 export {
   defence, canMeetRaiders, meetRaiders, raidersAbout, fightFires, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -56,7 +61,8 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
+const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
   const s: GameState = {
@@ -70,6 +76,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     chronicle: [], nextId: 1, tutorial: { on: tutorial, seen: [] }, gone: [], past: [], hungryDays: 0, coldDays: 0,
     matchAsked: -1, tips: [], coming: [],
     lastFestival: 4, restField: false, burning: [], raiders: { paid: 0, came: 0, settled: false, next: null },
+    tax: B.tax.start, taxPlan: B.tax.start, groups: noGroups(), guardsPaid: false, market: null, loans: [], borrow: 0, noCreditUntil: 0, region: null,
   };
   const id = () => s.nextId++;
   s.buildings.push({ id: id(), kind: 'longhouse', site: -1, work: 0, paid: {}, done: true, owner: null });
@@ -119,13 +126,20 @@ export function planSeason(s: GameState): void {
   planRaid(s);
   s.warnings = [...makeWarnings(s), ...threatWarnings(s)];
   s.warnings.push(...villageWarnings(s));
+  for (const text of regionWarnings(s)) s.warnings.push({ season: s.season, predicts: 'hard', text, sure: 0.9, further: false, kind: 'claim' });
   if (yearOne(s)) yearOneRequests(s);
   else randomRequests(s);
   lifelineRequests(s);
   villageRequests(s);
-  // the river traders come every season, and so do market days once there's a market
+  groupRequests(s);
+  regionRequests(s);
+  // the river traders come every season, and so do market days once there's a market (unless the merchants are angry)
   const traderComes = s.season === 2 || ((hasCraft(s, 'trader') || hasBuilt(s, 'market')) && !yearOne(s));
-  if (traderComes) s.trader = traderOffers(s);
+  if (traderComes && !troubleOn(s, 'merchants')) s.trader = traderOffers(s);
+  s.market = openMarket(s);
+  if (s.region) s.region.envoys = [];
+  s.borrow = 0;
+  s.taxPlan = s.tax;
   // helpers whose family has nothing to do all season (or has gone) go back to their own craft
   for (const f of s.families) {
     const o = f.order;
@@ -226,6 +240,12 @@ export function pendingCosts(s: GameState): Cost & { food: number; wood: number 
   let c: Cost = {};
   for (const r of s.requests) c = addCost(c, r.options.find((o) => o.id === r.answer)?.cost);
   for (const t of s.trader ?? []) if (t.bought) c = addCost(c, t.cost);
+  c = addCost(c, envoyCosts(s));
+  // the market: coin to buy and goods to sell; coin from selling and borrowing pays for buying first
+  const m = marketCosts(s);
+  c = addCost(c, m.pay);
+  const coin = (c.coin ?? 0) - m.get - s.borrow;
+  if (coin > 0) c.coin = coin; else delete c.coin;
   return { ...c, food: c.food ?? 0, wood: c.wood ?? 0 };
 }
 
@@ -251,7 +271,7 @@ function applyAnswer(s: GameState, r: Request): void {
   const choice = r.options.find((o) => o.id === a);
   if (choice?.cost) pay(s, choice.cost, 'gifts');
   const refused = a === 'refuse' || a === 'ignored';
-  if (f && !['marriage', 'craft', 'breakthrough', 'heir', 'fallow', 'school', 'tribute'].includes(r.kind)) {
+  if (f && !['marriage', 'craft', 'breakthrough', 'heir', 'fallow', 'school', 'tribute', 'group', 'help'].includes(r.kind)) {
     if (refused) { trustChange(f, a === 'ignored' ? -4 : -7); f.refusals++; moodChange(f, -3); }
     else f.refusals = 0;
   }
@@ -279,7 +299,13 @@ function applyAnswer(s: GameState, r: Request): void {
       if (a !== 'refuse' && a !== 'ignored' && Number.isFinite(Number(a))) sendToSchool(s, Number(a));
       break;
     case 'tribute':
-      if (a === 'approve') payTribute(s);
+      if (a === 'approve') { payTribute(s); tollPaid(s); }
+      break;
+    case 'group':
+      groupAnswer(s, r);
+      break;
+    case 'help':
+      helpAnswer(s, r);
       break;
     case 'rest':
       if (f && a === 'approve') { f.order = { kind: 'rest' }; trustChange(f, 6); }
@@ -361,6 +387,8 @@ export function beginSeason(s: GameState, forecast = false): void {
     note(s, { day: 0, title: `Bought ${t.name.charAt(0).toLowerCase()}${t.name.slice(1)} from the trader`, why: t.detail, tone: 'good', weight: 3, tag: 'trade' });
   }
   s.trader = null;
+  townBegin(s);
+  sendEnvoys(s);
   keepPromises(s);
   const w = forecast ? (s.warnings.find((x) => !x.further && (x.kind ?? 'weather') === 'weather')?.predicts ?? s.weather[s.season]) : s.weather[s.season];
   if (forecast) s.weather[s.season] = w;
@@ -588,12 +616,15 @@ function endSeason(s: GameState): void {
   }
   herdSeason(s);
   villageSeasonEnd(s);
-  // leaving
+  townSeasonEnd(s);
+  regionSeasonEnd(s);
+  // leaving (to a rival that pulls harder, once there are rivals)
   for (const f of [...s.families]) {
     if (f.mood < B.leave.mood && f.trust < B.leave.trust && rand(s) < B.leave.chance) {
-      note(s, { day: last, title: `${TheFamily(f)} have left`, why: `Unhappy (mood ${Math.round(f.mood)}) and no longer trusting you (trust ${Math.round(f.trust)}), they packed up and walked away, and took their ${craftOne(f.craft)} with them.`, tone: 'bad', weight: 10, family: f.id });
+      const to = goesOver(s, f);
+      note(s, { day: last, title: to ? `${TheFamily(f)} went over to ${to}` : `${TheFamily(f)} have left`, why: `Unhappy (mood ${Math.round(f.mood)}) and no longer trusting you (trust ${Math.round(f.trust)}), they packed up and ${to ? `went to ${to}, where life looked better,` : 'walked away,'} and took their ${craftOne(f.craft)} with them.`, tone: 'bad', weight: 10, family: f.id });
       if (f.home !== longhouse(s).id) { const h = s.buildings.find((b) => b.id === f.home); if (h && h.owner === f.id) h.owner = null; }
-      familyGone(s, f, 'left River Bend');
+      familyGone(s, f, to ? `went over to ${to}` : 'left River Bend');
     }
   }
   births(s);
@@ -623,7 +654,10 @@ function checkStage(s: GameState): void {
     const was = STAGES[s.stage - 1].name;
     note(s, { day: B.daysPerSeason - 1, title: `The ${was} has become a ${next.name}`, why: `${peopleCount(s)} people: River Bend is a proper ${next.name} now. ${next.brings}`, tone: 'good', weight: 10, stop: true, tag: `stage${s.stage}` });
     s.chronicle.push({ year: s.year, season: s.season, text: `The ${was} grew into a ${next.name}.` });
+    if (s.stage === 3) { townOpens(s); openRegion(s); }
   }
+  // an older save that's already a town: open the map now
+  if (isTown(s) && !s.region) openRegion(s);
 }
 
 /** What opens each age (see ages.ts for the words). */
@@ -647,6 +681,7 @@ export function checkAge(s: GameState): void {
     note(s, { day: s.day, title: `The ${A.name} age`, why: A.arrives, tone: 'good', weight: 10, stop: s.phase === 'watch', tag: `age${s.age}` });
     s.chronicle.push({ year: s.year, season: s.season, text: `River Bend entered the ${A.name} age.` });
   }
+  newRivals(s);
 }
 
 const SEASON_TITLE = ['Spring', 'Summer', 'Autumn', 'Winter'];
@@ -876,6 +911,17 @@ export function migrate(raw: any): GameState | null {
     s.restField = false;
     s.burning = [];
     s.raiders = { paid: 0, came: 0, settled: false, next: null };
+  }
+  if (s.version < 4) {
+    s.version = 4;
+    s.tax = s.taxPlan = B.tax.start;
+    s.groups = noGroups();
+    s.guardsPaid = false;
+    s.market = null;
+    s.loans = [];
+    s.borrow = 0;
+    s.noCreditUntil = 0;
+    s.region = null;
   }
   return s as GameState;
 }

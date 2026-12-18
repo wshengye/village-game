@@ -9,6 +9,7 @@ import { STRUCTURES, structureName, isHome } from '../sim/structures';
 import { GOODS } from '../sim/ages';
 import type { Family, Order, Request, GameState, Good } from '../sim/types';
 import { Icon, Meter, Portrait, SEASON_TITLE, hands, useGame, plural } from './bits';
+import { TownPanel } from './Town';
 
 export function Council() {
   const g = useGame();
@@ -37,6 +38,7 @@ export function Council() {
           <div class="council-tools">
             <button class="ghost small" data-coach="book" onClick={() => g.openModal('book')}><Icon name="book" size={18} /> Craft book</button>
             <button class="ghost small" data-coach="match" disabled={!S.canSuggestMatch(s)} title={S.canSuggestMatch(s) ? 'Suggest who should marry whom' : 'One suggestion a season'} onClick={() => g.openModal('match')}><Icon name="rings" size={18} /> Suggest a match</button>
+            {s.region && <button class="ghost small" data-coach="region" onClick={() => g.openModal('region')}><Icon name="map" size={18} /> Region map{S.envoysLeft(s) > 0 ? <span class="count">{S.envoysLeft(s)}</span> : null}</button>}
           </div>
         )}
         <section class="group-block">
@@ -49,6 +51,7 @@ export function Council() {
             {s.requests.map((r) => <RequestCard key={r.id} r={r} />)}
           </section>
         )}
+        {S.isTown(s) && <TownPanel s={s} />}
         {s.trader && <Trader s={s} />}
       </div>
       <Forecast />

@@ -10,6 +10,7 @@ import {
   rand, pickOf, randInt, clamp, headOf, theFamily, TheFamily, familyById, longhouse, inLonghouse, freeHome, note,
   moodChange, trustChange, hasCraft, dailyFood, peopleCount, findPerson, residents,
 } from './core';
+import { settlerPull } from './region';
 
 export const req = (s: GameState, r: Omit<Request, 'id' | 'answer'>): Request => {
   const full: Request = { ...r, id: s.nextId++, answer: null };
@@ -478,7 +479,8 @@ export function randomRequests(s: GameState): void {
   }
   // settlers come at the start of spring and autumn if River Bend looks like a good place to live
   const avgMood = s.families.reduce((a, f) => a + f.mood, 0) / Math.max(1, s.families.length);
-  if ((s.season === 0 || s.season === 2) && avgMood >= 50 && s.food > dailyFood(s) * 12 && rand(s) < B.settlers) {
+  // (once there are rivals, settlers come more often when River Bend pulls harder than they do)
+  if ((s.season === 0 || s.season === 2) && avgMood >= 50 && s.food > dailyFood(s) * 12 && rand(s) < B.settlers * settlerPull(s)) {
     const where = ['camp', 'hamlet', 'village', 'town', 'town'][s.stage];
     settlerRequest(s, settlerSeed(s), `A family on the road stops at the fire. “We’ve heard good things of the ${where} at the river bend. Is there room for us?”`);
   }

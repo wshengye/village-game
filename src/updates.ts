@@ -5,6 +5,21 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 4,
+    date: '19 Dec',
+    title: 'Town and neighbours',
+    lines: [
+      'Once River Bend is a town, the share becomes a tax. Set it on the new town panel in the council: more coin, but families feel it.',
+      'Families now act in groups (farmers, merchants, guards and elders). Each asks for something now and then; refuse a group too often and it makes trouble for a season.',
+      'With a market, market day comes each season: buy and sell food, wood, stone, ore, tools, cloth and wares in lots. Prices change with the season.',
+      'The river traders lend coin. Pay it back on time, or they take goods instead.',
+      'The scouts have found the neighbours: Thornford across the river, Saltmouth at the river mouth from the Bronze age, and the Crag clans in the hills from the Iron age.',
+      'Open the region map to send envoys: gifts, fair trade, festival invitations and marriages win over the four free villages. Villages that look to River Bend send gifts every spring and autumn.',
+      'Send a family out to hold free land (the meadow, the east forest, the quarry, the salt flats or the iron hills) before a rival takes it.',
+      'Settlers go wherever life looks best, and unhappy families may go over to a rival.',
+    ],
+  },
+  {
     id: 3,
     date: '19 Dec',
     title: 'Village life',

@@ -573,8 +573,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M0 | Look test (done, 18 Dec 2026) | The camp by the river in the browser: pixel villagers, huts, campfire, river, the four seasons, snowfall. Checks the HD-2D look and the Blender sprite pipeline. |
 | M1 | Camp and first year (live, 19 Dec 2026) | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
 | M2 | Families for real (live, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
-| **M3** | Village life (built, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
-| M4 | Town and neighbours | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
+| M3 | Village life (live, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
+| **M4** | Town and neighbours (built, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print | harbour, ships, canals, banks, the college, the sea nation |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
@@ -674,6 +674,125 @@ These are first proposals too. The numbers are in the "Village life" part of `sr
 
 **Pacing check.** The test player keeps six valleys going for 50 years with no child deaths. Four reach the village stage (years 14–39), and three reach the Bronze age (years 27–48). Fever, fires, raids, tolls, the school and a settled band all happen along the way. Long games still end up with too much food and moods of 80–90; that's for the balance pass after M7.
 
+### 24.3 M4 as built: the details I proposed
+
+These are first proposals too. The numbers are in the "Town and neighbours" part of `src/sim/balance.ts`. The groups, rivals, free villages and land are in `src/sim/neighbours.ts`, with a note on each. The rules are in `src/sim/town.ts` (groups, tax, market, loans) and `src/sim/region.ts` (the map, envoys, rivals, villages, outposts). All of it starts when River Bend becomes a town.
+
+**The tax.**
+- At the town stage the share becomes a tax: 20% to start, set in steps of 10, 15, 20, 25, 30 and 40% on the town panel in the council.
+- It brings in about 1.5 coin a season for every working hand at 100%, scaled by the rate.
+- Above 20%, every family loses mood each season (40 × the extra). Raising it costs 3 mood at once.
+- The merchants feel the tax 1.5×, the guards 0.5× and the elders 0.8×.
+
+**The groups.**
+- Every family belongs to one group by its craft: **the farmers**, **the merchants** (traders, potters, weavers and other makers) or **the guards** (hunters and wardens).
+- Heads aged 60 or more, herbalists and healers are also **the elders**.
+- Each season the unhappiest group with a want asks for something (a quarter of the time nobody asks):
+
+  | Group | Wants |
+  |---|---|
+  | Farmers | a lower tax (above 20%), or grain bought in for the winter |
+  | Merchants | a lower tax (above 15%), or a fair in spring or summer |
+  | Guards | to be paid (15 coin a season, and paid guards add 3 to the defence), or a palisade after a raid |
+  | Elders | the winter rites (60 food) |
+
+- Saying yes gives the group +6 mood. Refusing costs it 4 and adds a grudge.
+- **Trouble:** at 3 grudges the group makes trouble for a season:
+  - farmers hold back 15% of the harvest
+  - merchants shut the market and keep the trader away
+  - guards won't go out against raiders or animals, and the defence halves
+  - elders cost every family 3 mood
+- Grudges fade by one each winter.
+
+**The market.** With a market built, market day comes at the start of each season:
+- Goods are traded in lots: 100 food, 50 wood, 20 stone, 20 ore, 5 tools, 10 cloth or 10 wares. The base prices are 8, 6, 10, 12, 15, 10 and 8 coin a lot.
+- Food costs 1.3× in spring, 1.1× in summer, 0.7× in autumn and 1.0× in winter.
+- Prices wander by up to 12% each season.
+- Land held by a rival makes its good 1.4× dearer. Land you hold makes it 0.8× cheaper.
+- Selling gets 80% of the price. Up to 10 lots of each good, either way.
+- **Closed:** when the merchants are making trouble, or when the signs say deep snow (winter) or a flood (spring).
+
+**Loans.** The river traders lend 100 or 250 coin at 25%, due back within 4 seasons.
+- You can pay back early.
+- If it isn't paid back on time, they seize half of every good, lend nothing for 8 seasons, and Saltmouth thinks 20 worse of you.
+
+**The rivals.**
+
+| Rival | When they show up | How they behave |
+|---|---|---|
+| **Thornford** | with the region (town stage) | a clan much like yours across the river. About 140 people; eyes free land 12% of seasons; charm 4. |
+| **Saltmouth** | from the Bronze age | a river-mouth trading town. About 220 people; eyes land only 5% of seasons; charm 6. |
+| **The Crag clans** | from the Iron age | the hill clans. About 90 people; eyes land 20% of seasons; charm 2. At good relations (30+) they stop raiding River Bend; paying their toll raises relations by 12. |
+
+- **Each season,** a rival's stores drift back towards fair, with a 12% chance of a bad season. It grows when fed, and relations drift back towards 0.
+- **Taking land:** a rival that has eyed a free plot takes it at the end of the season. You're warned when the season starts.
+- **Stopping them:** send a family to hold the plot first, or warn them off. A warning works 60% of the time and costs 8 relations.
+- **Refugees:** when a rival's stores run low and relations are −20 or better, a family may cross over (a 50% chance a season). It asks to be taken in, like any settlers.
+
+**Settlers choose.**
+- Each side's pull is made of:
+  - food stored (up to 30 for 120 days)
+  - mood (0.3 a point)
+  - empty homes (2 each, up to 5 homes)
+  - the age (3 a level)
+  - villages that look to them (4 each)
+  - a light tax (−40 × every point above 15%)
+- New settlers come 0.4× to 1.6× as often by how your pull compares with the strongest rival's.
+- A family that leaves goes over to that rival if it pulls harder.
+- The region map shows the pulls side by side.
+
+**The free villages.**
+
+| Village | Where | People | Sends home as a friend |
+|---|---|---|---|
+| **Ashby** | west forest | 40 | 80 wood |
+| **Fenwick** | marsh | 30 | 120 food |
+| **Highcroft** | highlands | 35 | 15 ore and 10 cloth |
+| **Millbrook** | downriver | 50 | 100 food and 10 wares |
+
+- **How they lean:** each leans towards every side from 0 to 100, starting at 20 towards River Bend. Each season the lean drifts by pull (up to 1) and fades 4% back towards 20.
+- **Friends:**
+  - A village looks to a side at 70 and stays until it drops below 55.
+  - A village that looks to River Bend sends its gift every spring and autumn, all in one "Gifts from friends" note.
+  - Rivals woo the villages too.
+- **Asking for help:** a village in trouble (18% a season) asks for 120 food. Help gives +15 lean; refusing costs 4.
+
+**Envoys.** 2 a season (3 from the Iron age), sent from the region map:
+- **Gift:** 80 food. +7 lean with a village, or +8 relations with a rival.
+- **Fair trade:** 10 wares for 14 coin. +5 lean or +4 relations.
+- **Festival invitation (villages):** 30 food. +5 lean, or +10 in a season with a festival.
+- **Marriage:** one of your young people (16–30, single, not a head) marries out and one of theirs marries in. +12 lean or +10 relations.
+- **Outpost (free land):** a family moves out to hold the plot and sends home its yield. The yield is 70% of the full amount, plus 10% for each skill level.
+- **Warning (a rival eyeing land):** described above.
+
+**The land.**
+- The river meadow (120 food a season)
+- The east forest (60 wood)
+- The quarry (25 stone)
+- The salt flats (8 coin, and salt that slows spoilage)
+- The iron hills (20 ore)
+- Whoever holds a plot also gets its good cheaper at the market.
+
+**The Iron age.** It brings the third envoy and the Crag clans. Iron buildings and crafts were already in place from M2.
+
+**On screen.**
+- **The town panel** in the council has the tax steps with an income and mood hint, each group's mood and grudges, loans, and market day.
+- **The region map** is a parchment board with the river, mountains, forests and marsh. It shows:
+  - each rival with its flag and relations
+  - each village with a lean bar, and a ring in the colour of the side it looks to
+  - each plot with its owner's flag, and a "!" when a rival has its eye on it
+  - a sealed letter for each envoy planned this season
+- Picking a place opens its panel and envoy choices.
+- The eldest gives a first-time tip for the town and for the region map.
+
+**Pacing check.** On three seeds, the test player keeps a town going for 10 years. Coin runs between 4 and 90 and loans are rare. Villages end up split between River Bend, the rivals and nobody. Rivals claim a plot now and then, and groups make trouble 2–6 times. The test player keeps the tax at 15%; a greedier player meets the groups sooner.
+
+**Saved for M5.**
+- free villages joining as towns
+- roads between places
+- treaties and war
+- the chief ageing and the succession at the top
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
@@ -691,7 +810,10 @@ These are first proposals too. The numbers are in the "Village life" part of `sr
 3. **Buildings per age.** The full list for each age: homes, stores, workplaces, defences and places of learning, with costs.
 4. **Craft pairings after the Iron age.** Pairings for Kingdoms, Sail and print, and Steam (mason, shipwright, printer, engineer and others).
 5. **Saves and sign-in.** Local only for now. Reuse the Tower Empire account for cloud saves, or keep the two games separate?
-6. **Rivals' names and personalities.** Final names, looks, and what each one wants for each age.
+6. **Rivals' names and personalities.** Proposed in 24.3:
+   - rivals Thornford, Saltmouth and the Crag clans
+   - free villages Ashby, Fenwick, Highcroft and Millbrook
+   Still open: final names, and what each one wants in the Kingdoms age and after.
 7. **Tone around death.**
    - Elders die and disasters can kill.
    - Should young children be protected from random deaths? (Proposed: yes.)

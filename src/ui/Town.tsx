@@ -1,0 +1,110 @@
+// The town at the council (from the town stage): set the tax, see how each group feels, borrow from
+// the river traders, and buy and sell at the market. Everything is paid when the season begins.
+
+import * as S from '../sim/sim';
+import { BALANCE as B } from '../sim/balance';
+import { GROUPS, GROUP_IDS, LOTS } from '../sim/neighbours';
+import { GOODS } from '../sim/ages';
+import type { GameState, Stock } from '../sim/types';
+import { Icon, useGame } from './bits';
+
+const pct = (r: number) => `${Math.round(r * 100)}%`;
+
+export function TownPanel({ s }: { s: GameState }) {
+  const g = useGame();
+  const plan = s.taxPlan;
+  const feel = S.taxMood(plan);
+  return (
+    <section class="group-block town" data-coach="town">
+      <h3>The town <span class="coin-now"><Icon name="coin" size={16} /> {Math.round(s.goods.coin)}</span></h3>
+      <div class="tax">
+        <span class="tax-label">Tax</span>
+        <div class="steps" role="radiogroup" aria-label="Tax">
+          {B.tax.steps.map((r) => (
+            <button key={r} role="radio" aria-checked={plan === r} class={plan === r ? 'on' : ''} onClick={() => g.setTax(r)}>{pct(r)}</button>
+          ))}
+        </div>
+      </div>
+      <p class="hint">
+        About {S.taxIncome(s, plan)} coin a season.{' '}
+        {feel === 0 ? 'Families think it fair.' : feel > 0 ? `Families like it light (+${feel} mood a season).` : `Families feel it (${feel} mood a season, the merchants more).`}
+        {plan > s.tax ? ` Raising it costs ${-B.tax.raise} mood at once.` : ''}
+      </p>
+      <ul class="groups">
+        {GROUP_IDS.map((id) => {
+          const fams = S.groupFamilies(s, id);
+          if (!fams.length) return null;
+          const mood = Math.round(S.groupMood(s, id) ?? 0);
+          const st = s.groups[id];
+          return (
+            <li key={id} title={GROUPS[id].note}>
+              <b>{GROUPS[id].name}</b>
+              <span class="muted">{fams.length} {fams.length === 1 ? 'family' : 'families'}</span>
+              <span class={`gmood ${mood < 40 ? 'bad' : mood >= 70 ? 'good' : ''}`}>mood {mood}</span>
+              {st.trouble > 0 ? <span class="tag-bad">making trouble</span>
+                : <span class="grudge" aria-label={`Refused ${st.grudge} of ${B.groups.trouble}`}>{Array.from({ length: B.groups.trouble }, (_, i) => <span key={i} class={i < st.grudge ? 'on' : ''} />)}</span>}
+            </li>
+          );
+        })}
+      </ul>
+      <Loans s={s} />
+      {s.market && <MarketBoard s={s} />}
+    </section>
+  );
+}
+
+function Loans({ s }: { s: GameState }) {
+  const g = useGame();
+  const loan = s.loans[0];
+  const now = s.year * 4 + s.season;
+  if (loan) {
+    const left = loan.due - now;
+    return (
+      <div class="loan">
+        <p>You owe the river traders <b>{loan.owed} coin</b>, due {left <= 0 ? 'at the end of this season' : `in ${left + 1} seasons`}.</p>
+        <button class="ghost small" disabled={s.goods.coin < loan.owed} onClick={() => g.repay()}>Pay it back now</button>
+      </div>
+    );
+  }
+  if (!S.canBorrow(s)) return <p class="hint">The river traders won’t lend again until year {Math.floor(s.noCreditUntil / 4)}.</p>;
+  return (
+    <div class="loan">
+      <span>Borrow from the river traders:</span>
+      {B.loans.sizes.map((n) => (
+        <button key={n} class="ghost small" aria-pressed={s.borrow === n} onClick={() => g.borrow(n)} title={`${S.owedFor(n)} coin back within ${B.loans.seasons} seasons`}>
+          {n} coin <small>(pay back {S.owedFor(n)})</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function MarketBoard({ s }: { s: GameState }) {
+  const g = useGame();
+  const m = s.market!;
+  if (m.closed) return <p class="market-closed"><Icon name="warn" size={16} /> Market: {m.closed}</p>;
+  const goods = (Object.keys(m.prices) as Stock[]).filter((k) => LOTS[k]);
+  const { get } = S.marketCosts(s);
+  return (
+    <div class="market">
+      <h4>Market day <span class="muted">coin a lot · buy / sell</span></h4>
+      {goods.map((k) => {
+        const lot = LOTS[k]!, n = m.orders[k] ?? 0;
+        const have = Math.floor(S.stockOf(s, k) / lot.size);
+        const name = k === 'food' ? 'Food' : k === 'wood' ? 'Wood' : GOODS[k as keyof typeof GOODS].name;
+        return (
+          <div key={k} class="lot">
+            <span class="lot-name"><Icon name={k === 'food' ? 'food' : k === 'wood' ? 'wood' : GOODS[k as keyof typeof GOODS].icon} size={16} /> {name} <small>×{lot.size}</small></span>
+            <span class="lot-price">{m.prices[k]} / {S.sellPrice(s, k)}</span>
+            <span class="lot-ctl">
+              <button class="ghost small" aria-label={`Sell a lot of ${name}`} disabled={n <= -have || n <= -B.market.maxLots} onClick={() => g.orderLots(k, n - 1)}>−</button>
+              <b class={n > 0 ? 'buy' : n < 0 ? 'sell' : ''}>{n > 0 ? `+${n}` : n}</b>
+              <button class="ghost small" aria-label={`Buy a lot of ${name}`} disabled={n >= B.market.maxLots} onClick={() => g.orderLots(k, n + 1)}>+</button>
+            </span>
+          </div>
+        );
+      })}
+      {get > 0 && <p class="hint">Selling brings in {get} coin, which pays for buying first.</p>}
+    </div>
+  );
+}

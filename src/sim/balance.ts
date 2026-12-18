@@ -232,6 +232,63 @@ export const BALANCE = {
   /** The shrine school (Bronze age on): one youth (12–15) each spring, for `years`; the chance they come back with an idea for a new craft; how many can be away at once. */
   school: { years: 3, idea: 0.35, seats: 3 },
 
+  // ── Town and neighbours (from the town stage) ──────────────────────────────
+  /**
+   * Tax: the camp's share becomes a tax at the town stage, starting at `start`. Each season it brings in
+   * `perHand` coin for every working adult (merchants' families pay double) times the rate. Above `fair`
+   * every family loses `mood` × (rate − fair) mood a season (below it they gain), scaled by how much
+   * their group cares (neighbours.ts). Raising it costs `raise` mood straight away.
+   */
+  tax: { start: 0.2, fair: 0.2, perHand: 1.5, mood: 40, raise: -3, steps: [0.1, 0.15, 0.2, 0.25, 0.3, 0.4] },
+  /**
+   * The groups: one demand a season at the council. Refuse `trouble` times and that group makes trouble
+   * for a season (see GROUPS). Grudges ease by one a year. Granting a demand lifts the group's mood by `please`;
+   * refusing costs `refuse`. Paid guards cost `guardPay` coin a season and add `guardDefence` against raiders.
+   */
+  groups: { trouble: 3, please: 6, refuse: -4, guardPay: 15, guardDefence: 3, harvestHeld: 0.15, eldersSay: -3 },
+  /**
+   * Market prices (lots and base prices in neighbours.ts): food by season (cheap after the harvest, dear
+   * by spring), a little chance each season, dearer when only a rival holds the land a good comes from and
+   * cheaper when you do. Selling fetches `sell` of the price. Snow closes the roads in a winter the signs
+   * call hard; floods close the river road in a spring they call hard.
+   */
+  market: { foodBySeason: [1.3, 1.1, 0.7, 1.0], jitter: 0.12, rivalLand: 1.4, ownLand: 0.8, sell: 0.8, maxLots: 10 },
+  /** Loans from the river traders: how much, how much is owed back, and seasons to pay. One at a time; an unpaid debt shuts you out for `banned` seasons, and they take goods at `seize` of their price. */
+  loans: { sizes: [100, 250], interest: 0.25, seasons: 4, banned: 8, seize: 0.5 },
+  /**
+   * The neighbours: envoys a season (one more from the Iron age); what a gift, a fair trade, a festival
+   * invitation and a marriage add to a free village's lean or a rival's relations; how much is sent.
+   */
+  envoys: {
+    perSeason: 2, ironExtra: 1,
+    gift: { food: 80, lean: 7, relations: 8 },
+    trade: { lot: 10, coin: 14, lean: 5, relations: 4 },
+    festival: { food: 30, lean: 5, heldLean: 10 },
+    marriage: { lean: 12, relations: 10 },
+    warn: { relations: -8, backOff: 0.6 },
+  },
+  /**
+   * The free villages lean towards whoever pulls hardest: `drift` a season at most. Without tending, every
+   * lean fades back towards `startLean` by `fade` of the gap a season. A village asks for
+   * help (`troubleChance` a season, one at a time): `helpFood` food, +`helpLean`; refusing costs `refuseLean`.
+   * At `friendly` it looks to that nation. Rivals woo one village a season (their charm, neighbours.ts).
+   */
+  villages: { drift: 1, fade: 0.04, troubleChance: 0.18, helpFood: 120, helpLean: 15, refuseLean: -4, friendly: 70, startLean: 20 },
+  /**
+   * Rivals: they grow `growth` a season when well fed; a bad season (`badChance`) sends refugees your way
+   * when relations are no worse than `refugeesFrom`. Relations drift back towards 0 by 1 a season. They
+   * claim land they've marked out unless you hold it first or warn them off. The Crag clans don't raid
+   * once relations reach `noRaids`; paying their toll adds `tollRelations`.
+   */
+  rivals: { growth: 0.015, badChance: 0.12, refugeesFrom: -20, noRaids: 30, tollRelations: 12 },
+  /**
+   * Pull: why settlers choose a nation, and why unhappy families go over to a rival. Days of food in store
+   * (up to `foodDays`), average mood, free homes, the age, friendly villages, and the tax.
+   */
+  pull: { foodDays: 120, food: 30, mood: 0.3, home: 2, homes: 5, age: 3, village: 4, tax: 40 },
+  /** An outpost family sends home its land's yield (neighbours.ts) × (`base` + `perSkill` × skill). */
+  outpost: { base: 0.7, perSkill: 0.1 },
+
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,
 } as const;

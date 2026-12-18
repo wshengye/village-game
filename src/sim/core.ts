@@ -5,7 +5,7 @@ import { BALANCE as B } from './balance';
 import { CRAFTS } from './crafts';
 import { STRUCTURES, isHome } from './structures';
 import { AGES } from './ages';
-import type { Building, Cost, Family, GameState, Good, Moment, Person, SeasonEvent } from './types';
+import type { Building, Cost, Family, GameState, Good, Moment, Person, SeasonEvent, Stock } from './types';
 import { lowShare } from '../world';
 
 // ── Random numbers (kept in the save, so a game replays the same way) ────────
@@ -92,7 +92,7 @@ export const herdRoom = (s: GameState) => B.herd.room + standing(s, 'pen').lengt
 
 // ── Goods and costs ──────────────────────────────────────────────────────────
 
-export type Stock = 'food' | 'wood' | Good;
+export type { Stock };
 export function stockOf(s: GameState, g: Stock): number {
   return g === 'food' ? s.food : g === 'wood' ? s.wood : s.goods[g] ?? 0;
 }
@@ -205,7 +205,8 @@ export function spoilMul(s: GameState): number {
   const sp = B.spoil;
   let m = 1 - Math.min(sp.smokerMax, presence(s, 'smoker') * sp.smoker);
   m *= 1 - Math.min(sp.potterMax, presence(s, 'potter') * sp.potter);
-  if (s.perks.salt) m *= sp.salt;
+  // salt from the trader, or from an outpost on the salt flats
+  if (s.perks.salt || s.region?.outposts.some((o) => o.plot === 'saltflats')) m *= sp.salt;
   if (s.families.some((f) => f.craft === 'dairy' || f.craft === 'miller')) m *= sp.dairy;
   return m;
 }

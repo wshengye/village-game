@@ -9,6 +9,8 @@ export type Craft = string;
 export type BuildingKind = string;
 /** Goods kept in the common store besides food and wood (see GOODS in ages.ts). */
 export type Good = 'stone' | 'ore' | 'tools' | 'cloth' | 'wares' | 'coin' | 'coal';
+/** Anything kept in store: food, wood and the goods. */
+export type Stock = 'food' | 'wood' | Good;
 /** Anything that can be paid: food, wood or a good. */
 export type Cost = Partial<Record<'food' | 'wood' | Good, number>>;
 
@@ -158,7 +160,7 @@ export interface Warning {
   sure: number;
   further: boolean;
   /** Not weather: animals, raiders, fever, fire. */
-  kind?: 'weather' | 'animals' | 'raiders' | 'fever' | 'fire';
+  kind?: 'weather' | 'animals' | 'raiders' | 'fever' | 'fire' | 'claim';
 }
 
 export interface Choice {
@@ -171,7 +173,7 @@ export interface Choice {
 export type RequestKind =
   | 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools'
   | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp'
-  | 'fallow' | 'school';
+  | 'fallow' | 'school' | 'loan';
 
 export interface Request {
   id: number;
@@ -355,6 +357,99 @@ export interface GameState {
   /** Buildings on fire right now, since which day, and whether everyone is fighting it. */
   burning: { building: number; since: number; fought?: boolean }[];
   raiders: Raiders;
+
+  // ── Town and neighbours (from the town stage) ──
+  /** The share of what's made that goes to the common store as tax, 0–1 (the camp's share until the town stage). */
+  tax: number;
+  /** The tax chosen at the council for the coming season (takes effect when it begins). */
+  taxPlan: number;
+  /** Each group's grudge (refused demands) and seasons of trouble left. */
+  groups: Record<GroupId, { grudge: number; trouble: number }>;
+  /** The guards are paid every season (a group's demand). */
+  guardsPaid: boolean;
+  /** Market day at the council: prices in coin a lot, and lots bought (+) or sold (−). Null without a market. */
+  market: Market | null;
+  /** Money owed, and the season until which nobody will lend (after a debt went unpaid). */
+  loans: Loan[];
+  borrow: number;
+  noCreditUntil: number;
+  /** The region map, once the scouts have met the neighbours (town stage). */
+  region: Region | null;
+}
+
+/** The town's groups: families sharing a kind of work, and the elders. */
+export type GroupId = 'farmers' | 'merchants' | 'guards' | 'elders';
+
+export interface Market {
+  prices: Partial<Record<Stock, number>>;
+  /** Lots ordered: + to buy, − to sell. */
+  orders: Partial<Record<Stock, number>>;
+  /** Why the market is shut this season (snow on the roads, the river in flood), if it is. */
+  closed: string | null;
+}
+
+export interface Loan {
+  from: string;
+  /** Coin owed, and the season number (year × 4 + season) it must be paid by. */
+  owed: number;
+  due: number;
+}
+
+/** Neighbours: rival nations, free villages and land, on the region map. */
+export interface Region {
+  rivals: Rival[];
+  villages: FreeVillage[];
+  plots: LandPlot[];
+  /** Envoys planned this season (sent when it begins). */
+  envoys: Envoy[];
+  /** Families who went out to hold a piece of land. */
+  outposts: Outpost[];
+}
+
+export interface Rival {
+  id: string;
+  people: number;
+  /** How well fed they are, 0–1. */
+  food: number;
+  mood: number;
+  /** −100 hostile … 100 allied. */
+  relations: number;
+  /** Year they were met. */
+  met: number;
+  /** Land they mean to claim next season (the scouts saw them marking it out). */
+  eyeing: string | null;
+}
+
+export interface FreeVillage {
+  id: string;
+  people: number;
+  /** How far it leans towards each nation, 0–100 ('us' is River Bend). */
+  lean: Record<string, number>;
+  /** Who it looks to now (70 or more), once it has said so. */
+  looksTo: string | null;
+}
+
+export interface LandPlot {
+  id: string;
+  /** 'us', a rival's id, or null while nobody holds it. */
+  owner: string | null;
+}
+
+export type EnvoyAction = 'gift' | 'trade' | 'marriage' | 'festival' | 'outpost' | 'warn';
+
+export interface Envoy {
+  /** A rival, a free village or a piece of land. */
+  to: string;
+  action: EnvoyAction;
+  /** Who goes: the family founding an outpost, or the young person marrying out. */
+  family?: string;
+  person?: number;
+}
+
+export interface Outpost {
+  plot: string;
+  family: Family;
+  since: number;
 }
 
 /** Trouble on its way this season. */

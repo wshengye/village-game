@@ -11,6 +11,7 @@ import { WatchBar, Toasts } from './Watch';
 import { Results, YearEnd, Title, Over } from './Report';
 import { Coach } from './Coach';
 import { CraftBook, Matchmaker, News } from './Families';
+import { RegionMap } from './Region';
 
 export function App() {
   const g = useGame();
@@ -24,6 +25,7 @@ export function App() {
       {s?.phase === 'plan' && <Council />}
       {s?.phase === 'plan' && g.modal === 'book' && <CraftBook />}
       {s?.phase === 'plan' && g.modal === 'match' && <Matchmaker />}
+      {s?.phase === 'plan' && g.modal === 'region' && s.region && <RegionMap />}
       {s?.phase === 'watch' && <WatchBar />}
       <Toasts />
       {s?.phase === 'results' && <Results />}

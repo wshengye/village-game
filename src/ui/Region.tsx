@@ -1,0 +1,355 @@
+// The region map (from the town stage): a painted board of the land beyond the valley. River Bend in
+// the middle, the rival nations, the free villages and the land nobody holds yet. Pick a place to see
+// how things stand there and send an envoy (two a season, three from the Iron age).
+
+import { useMemo, useState } from 'preact/hooks';
+import * as S from '../sim/sim';
+import { RIVALS, VILLAGES, PLOTS, HOME_AT } from '../sim/neighbours';
+import { craftName, cap } from '../sim/crafts';
+import type { EnvoyAction, GameState } from '../sim/types';
+import { useGame } from './bits';
+import { Sheet } from './Families';
+
+const W = 1000, H = 640;
+const US_COLOUR = '#d9a63a';
+const colourOf = (id: string | null) => (id === 'us' ? US_COLOUR : id ? RIVALS[id]?.colour ?? '#888' : '#888');
+
+export function RegionMap() {
+  const g = useGame();
+  const s = g.s!;
+  const region = s.region!;
+  const place = g.place;
+  const left = S.envoysLeft(s);
+  return (
+    <Sheet title="The region" eyebrow={`Envoys this season: ${left} of ${S.envoysPerSeason(s)} left`} onClose={() => g.openModal(null)} wide>
+      <div class="region">
+        <Board s={s} place={place} onPick={(p) => g.pick(p)} />
+        <aside class="region-side">
+          {!place && <Overview s={s} />}
+          {place === 'us' && <Home s={s} />}
+          {place && RIVALS[place] && region.rivals.some((r) => r.id === place) && <RivalPanel s={s} id={place} />}
+          {place && VILLAGES[place] && <VillagePanel s={s} id={place} />}
+          {place && PLOTS[place] && <PlotPanel s={s} id={place} />}
+        </aside>
+      </div>
+    </Sheet>
+  );
+}
+
+// ── The board ────────────────────────────────────────────────────────────────
+
+/** A steady scatter of points (the same every time) for trees, peaks and reeds. */
+function scatter(seed: number, n: number, x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  let a = seed;
+  const r = () => ((a = (a * 16807) % 2147483647) / 2147483647);
+  return Array.from({ length: n }, () => [x0 + r() * (x1 - x0), y0 + r() * (y1 - y0)] as [number, number]).sort((p, q) => p[1] - q[1]);
+}
+
+const RIVER = 'M -10 150 C 120 170, 210 250, 330 280 S 450 350, 520 330 S 640 285, 720 318 S 850 380, 1010 392';
+
+function Board({ s, place, onPick }: { s: GameState; place: string | null; onPick: (p: string | null) => void }) {
+  const region = s.region!;
+  const deco = useMemo(() => {
+    // scenery keeps clear of each place and its name, so the names stay readable
+    const box = ([a, b]: [number, number], name: string, below: number) => [a - Math.max(34, name.length * 5.5), a + Math.max(34, name.length * 5.5), b - 34, b + below];
+    const boxes = [
+      box(HOME_AT, 'River Bend', 56),
+      ...Object.values(RIVALS).map((d) => box(d.at, d.name, 62)),
+      ...Object.values(VILLAGES).map((d) => box(d.at, d.name, 50)),
+      // a plot keeps only its mark and its name clear, so the east forest stays a forest
+      ...Object.values(PLOTS).flatMap((d) => [
+        [d.at[0] - 22, d.at[0] + 22, d.at[1] - 24, d.at[1] + 16],
+        [d.at[0] - Math.max(28, d.name.length * 4.5), d.at[0] + Math.max(28, d.name.length * 4.5), d.at[1] + 16, d.at[1] + 40],
+      ]),
+    ];
+    const free = (x0: number, x1: number, y0: number, y1: number) => boxes.every(([a0, a1, b0, b1]) => x1 < a0 || x0 > a1 || y1 < b0 || y0 > b1);
+    return {
+      peaks: scatter(7, 30, 120, 18, 860, 92).map(([x, y], i) => ({ x, y, w: 26 + (i % 4) * 6, h: 30 + (i % 3) * 8 })).filter((p) => free(p.x - p.w * 0.7, p.x + p.w * 0.7, p.y, p.y + p.h)),
+      west: scatter(11, 40, 40, 190, 250, 330).filter(([x, y]) => free(x - 11, x + 11, y - 11, y + 11)),
+      east: scatter(13, 34, 770, 120, 900, 235).filter(([x, y]) => free(x - 11, x + 11, y - 11, y + 11)),
+      reeds: scatter(17, 40, 300, 500, 540, 610).filter(([x, y]) => free(x - 6, x + 6, y - 10, y + 4)),
+    };
+  }, []);
+  const planned = (id: string) => region.envoys.filter((e) => e.to === id).length;
+  const sel = (id: string) => (place === id ? 'sel' : '');
+  return (
+    <svg class="board" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="The region map" onClick={(e) => { if (e.target === e.currentTarget) onPick(null); }}>
+      <defs>
+        <radialGradient id="parch" cx="50%" cy="45%" r="75%">
+          <stop offset="0" stop-color="#efe3c6" /><stop offset="0.75" stop-color="#ddc89e" /><stop offset="1" stop-color="#bfa577" />
+        </radialGradient>
+        <filter id="grain"><feTurbulence baseFrequency="0.9" numOctaves="2" seed="3" /><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.16  0 0 0 0.09 0" /><feComposite in2="SourceGraphic" operator="in" /></filter>
+      </defs>
+      <rect width={W} height={H} fill="url(#parch)" onClick={() => onPick(null)} />
+      <rect width={W} height={H} filter="url(#grain)" pointer-events="none" />
+      {/* the sea, the marsh, the river */}
+      <path d="M 940 0 C 925 120, 960 220, 930 330 S 950 520, 925 640 L 1000 640 L 1000 0 Z" fill="#7fa6be" opacity="0.85" pointer-events="none" />
+      <path d="M 940 0 C 925 120, 960 220, 930 330 S 950 520, 925 640" fill="none" stroke="#56788f" stroke-width="2" stroke-dasharray="1 6" stroke-linecap="round" pointer-events="none" />
+      <ellipse cx="420" cy="560" rx="150" ry="62" fill="#a9b48a" opacity="0.55" pointer-events="none" />
+      <path d={RIVER} fill="none" stroke="#5f88a8" stroke-width="15" stroke-linecap="round" pointer-events="none" />
+      <path d={RIVER} fill="none" stroke="#9cc3da" stroke-width="5" stroke-linecap="round" opacity="0.8" pointer-events="none" />
+      {/* mountains along the north, the forests west and east, reeds on the marsh */}
+      <g pointer-events="none">
+        {deco.peaks.map(({ x, y, w, h }, i) => {
+          return (
+            <g key={`p${i}`}>
+              <path d={`M ${x - w} ${y + h} L ${x} ${y} L ${x + w} ${y + h} Z`} fill="#a39276" stroke="#6b5a44" stroke-width="1.2" />
+              <path d={`M ${x} ${y} L ${x + w} ${y + h} L ${x + w * 0.2} ${y + h} Z`} fill="#857459" />
+              <path d={`M ${x - w * 0.3} ${y + h * 0.3} L ${x} ${y} L ${x + w * 0.3} ${y + h * 0.3} L ${x + w * 0.1} ${y + h * 0.24} L ${x - w * 0.08} ${y + h * 0.32} Z`} fill="#f4efe2" />
+            </g>
+          );
+        })}
+        {[...deco.west, ...deco.east].map(([x, y], i) => (
+          <g key={`t${i}`}>
+            <ellipse cx={x + 2} cy={y + 9} rx="10" ry="4" fill="#6b5a44" opacity="0.25" />
+            <circle cx={x} cy={y} r={9 + (i % 3)} fill={i % 2 ? '#62804a' : '#557341'} stroke="#3e5430" stroke-width="1" />
+            <circle cx={x - 3} cy={y - 3} r="3.5" fill="#7c9a5c" opacity="0.8" />
+          </g>
+        ))}
+        {deco.reeds.map(([x, y], i) => <path key={`r${i}`} d={`M ${x} ${y} l -3 -10 M ${x} ${y} l 1 -12 M ${x} ${y} l 4 -9`} stroke="#6c7a52" stroke-width="1.3" fill="none" />)}
+      </g>
+      {/* the land */}
+      {region.plots.map((p) => {
+        const d = PLOTS[p.id], [x, y] = d.at;
+        const eyed = region.rivals.find((r) => r.eyeing === p.id);
+        return (
+          <g key={p.id} class={`spot ${sel(p.id)}`} onClick={() => onPick(p.id)} tabIndex={0} role="button" aria-label={d.name}>
+            <circle cx={x} cy={y} r="26" class="hit" />
+            <circle cx={x} cy={y} r="17" fill={p.owner ? colourOf(p.owner) : 'none'} fill-opacity={p.owner ? 0.28 : 0} stroke={p.owner ? colourOf(p.owner) : '#6b5a44'} stroke-width="2" stroke-dasharray={p.owner ? '' : '4 4'} />
+            <PlotGlyph id={p.id} x={x} y={y} />
+            {p.owner && <path d={`M ${x + 10} ${y - 8} l 0 -22 l 14 5 l -14 5`} fill={colourOf(p.owner)} stroke="#3b2d1d" stroke-width="1.2" />}
+            {eyed && <text x={x - 18} y={y - 16} class="eye" fill={colourOf(eyed.id)}>!</text>}
+            <text x={x} y={y + 34} class="label small">{cap(d.name.replace(/^The /, ''))}</text>
+            {planned(p.id) > 0 && <Envoy x={x + 20} y={y + 12} />}
+          </g>
+        );
+      })}
+      {/* the free villages */}
+      {region.villages.map((v) => {
+        const d = VILLAGES[v.id], [x, y] = d.at;
+        const rival = region.rivals.map((r) => r.id).sort((a, b) => (v.lean[b] ?? 0) - (v.lean[a] ?? 0))[0];
+        const us = v.lean.us ?? 0, them = rival ? v.lean[rival] ?? 0 : 0;
+        return (
+          <g key={v.id} class={`spot ${sel(v.id)}`} onClick={() => onPick(v.id)} tabIndex={0} role="button" aria-label={d.name}>
+            <circle cx={x} cy={y} r="30" class="hit" />
+            {v.looksTo && <circle cx={x} cy={y} r="24" fill="none" stroke={colourOf(v.looksTo)} stroke-width="3" />}
+            <Hut x={x - 9} y={y + 3} /><Hut x={x + 8} y={y + 6} /><Hut x={x} y={y - 6} />
+            <text x={x} y={y + 38} class="label">{d.name}</text>
+            <g transform={`translate(${x - 30} ${y + 44})`}>
+              <rect width="60" height="6" rx="3" fill="#6b5a44" opacity="0.25" />
+              <rect width={(us / 100) * 60} height="6" rx="3" fill={US_COLOUR} />
+              {rival && <rect x={60 - (them / 100) * 60} width={(them / 100) * 60} height="6" rx="3" fill={colourOf(rival)} opacity="0.85" />}
+            </g>
+            {planned(v.id) > 0 && <Envoy x={x + 26} y={y - 20} />}
+          </g>
+        );
+      })}
+      {/* the rivals */}
+      {region.rivals.map((r) => {
+        const d = RIVALS[r.id], [x, y] = d.at;
+        return (
+          <g key={r.id} class={`spot ${sel(r.id)}`} onClick={() => onPick(r.id)} tabIndex={0} role="button" aria-label={d.name}>
+            <circle cx={x} cy={y} r="34" class="hit" />
+            <Town x={x} y={y} colour={d.colour} />
+            <text x={x} y={y + 40} class="label big">{cap(d.name)}</text>
+            <text x={x} y={y + 56} class="label small rel">{S.relationWord(r.relations)}</text>
+            {planned(r.id) > 0 && <Envoy x={x + 30} y={y - 22} />}
+          </g>
+        );
+      })}
+      {/* River Bend */}
+      <g class={`spot ${sel('us')}`} onClick={() => onPick('us')} tabIndex={0} role="button" aria-label="River Bend">
+        <circle cx={HOME_AT[0]} cy={HOME_AT[1]} r="38" class="hit" />
+        <circle cx={HOME_AT[0]} cy={HOME_AT[1]} r="28" fill="#f3e4bd" stroke={US_COLOUR} stroke-width="3.5" />
+        <Town x={HOME_AT[0]} y={HOME_AT[1] + 4} colour={US_COLOUR} />
+        <text x={HOME_AT[0]} y={HOME_AT[1] + 48} class="label big">River Bend</text>
+      </g>
+      <Compass />
+    </svg>
+  );
+}
+
+function Hut({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <rect x={x - 6} y={y - 3} width="12" height="9" fill="#c9a774" stroke="#5a4630" stroke-width="1" />
+      <path d={`M ${x - 9} ${y - 2} L ${x} ${y - 11} L ${x + 9} ${y - 2} Z`} fill="#8a6a3f" stroke="#5a4630" stroke-width="1" />
+    </g>
+  );
+}
+
+function Town({ x, y, colour }: { x: number; y: number; colour: string }) {
+  return (
+    <g>
+      <Hut x={x - 12} y={y + 4} /><Hut x={x + 12} y={y + 5} />
+      <rect x={x - 7} y={y - 14} width="14" height="18" fill="#d8bf8c" stroke="#5a4630" stroke-width="1.2" />
+      <path d={`M ${x - 10} ${y - 13} L ${x} ${y - 25} L ${x + 10} ${y - 13} Z`} fill="#7d5f38" stroke="#5a4630" stroke-width="1.2" />
+      <path d={`M ${x} ${y - 25} l 0 -12 l 12 4 l -12 4`} fill={colour} stroke="#3b2d1d" stroke-width="1" />
+    </g>
+  );
+}
+
+function PlotGlyph({ id, x, y }: { id: string; x: number; y: number }) {
+  switch (id) {
+    case 'meadow': return <g stroke="#5f7d3a" stroke-width="2" fill="none">{[-8, -2, 4, 10].map((dx) => <path key={dx} d={`M ${x + dx - 1} ${y + 7} q 2 -8 0 -14`} />)}</g>;
+    case 'forest': return <g><circle cx={x - 5} cy={y + 1} r="7" fill="#557341" /><circle cx={x + 5} cy={y - 2} r="7" fill="#62804a" /></g>;
+    case 'quarry': return <g fill="#a39276" stroke="#5a4630" stroke-width="1"><rect x={x - 10} y={y - 2} width="10" height="8" /><rect x={x + 1} y={y - 6} width="9" height="12" /></g>;
+    case 'saltflats': return <g fill="#f6f3ea" stroke="#9a8f7a" stroke-width="1"><path d={`M ${x - 10} ${y + 6} l 6 -12 l 6 12 Z`} /><path d={`M ${x} ${y + 6} l 6 -10 l 6 10 Z`} /></g>;
+    case 'ironhills': return <g><path d={`M ${x - 12} ${y + 7} L ${x - 3} ${y - 8} L ${x + 6} ${y + 7} Z`} fill="#7e6f63" stroke="#4d4038" /><circle cx={x + 7} cy={y + 2} r="3" fill="#b06a3c" /></g>;
+    default: return null;
+  }
+}
+
+function Envoy({ x, y }: { x: number; y: number }) {
+  return (
+    <g class="envoy-mark">
+      <circle cx={x} cy={y} r="9" fill={US_COLOUR} stroke="#3b2d1d" stroke-width="1.2" />
+      <path d={`M ${x - 5} ${y - 3} h 10 v 7 h -10 Z M ${x - 5} ${y - 3} l 5 4 l 5 -4`} fill="#fff6dd" stroke="#3b2d1d" stroke-width="1" />
+    </g>
+  );
+}
+
+function Compass() {
+  return (
+    <g transform="translate(70 575)" pointer-events="none" opacity="0.75">
+      <circle r="22" fill="none" stroke="#6b5a44" stroke-width="1.2" />
+      <path d="M 0 -20 L 5 0 L 0 20 L -5 0 Z" fill="#6b5a44" />
+      <text y="-27" class="label small">N</text>
+    </g>
+  );
+}
+
+// ── The side panel ───────────────────────────────────────────────────────────
+
+function Overview({ s }: { s: GameState }) {
+  const region = s.region!;
+  const us = S.pullOf(s, 'us');
+  return (
+    <div class="place">
+      <h3>Beyond the valley</h3>
+      <p class="lede small">Pick a place on the map. Envoys carry gifts, fair trade, festival invitations and marriages; a family can go out to hold free land.</p>
+      <h4>Why settlers choose</h4>
+      <PullBar name="River Bend" value={us} colour={US_COLOUR} />
+      {region.rivals.map((r) => <PullBar key={r.id} name={cap(RIVALS[r.id].name)} value={S.pullOf(s, r.id)} colour={RIVALS[r.id].colour} />)}
+      <p class="hint">Food in store, good moods, empty homes, friends among the villages and a light tax all draw settlers. Unhappy families go wherever pulls hardest.</p>
+    </div>
+  );
+}
+
+function PullBar({ name, value, colour }: { name: string; value: number; colour: string }) {
+  return (
+    <div class="pull">
+      <span>{name}</span>
+      <span class="bar"><span style={{ width: `${Math.min(100, value)}%`, background: colour }} /></span>
+      <b>{Math.round(value)}</b>
+    </div>
+  );
+}
+
+function Home({ s }: { s: GameState }) {
+  const outposts = s.region!.outposts;
+  return (
+    <div class="place">
+      <h3>River Bend</h3>
+      <p class="lede small">{S.peopleCount(s)} people in the town{outposts.length ? `, and ${outposts.reduce((a, o) => a + o.family.members.length, 0)} out at the outposts` : ''}.</p>
+      {outposts.length > 0 && (
+        <ul class="outposts">
+          {outposts.map((o) => <li key={o.plot}><b>{PLOTS[o.plot].name}</b>: {S.TheFamily(o.family)}, since year {o.since}. Sends {S.costText(PLOTS[o.plot].yields)} a season.</li>)}
+        </ul>
+      )}
+      <PullBar name="Pull" value={S.pullOf(s, 'us')} colour={US_COLOUR} />
+    </div>
+  );
+}
+
+function RivalPanel({ s, id }: { s: GameState; id: string }) {
+  const r = S.rivalById(s, id)!;
+  const d = RIVALS[id];
+  const held = s.region!.plots.filter((p) => p.owner === id).map((p) => PLOTS[p.id].name.toLowerCase());
+  return (
+    <div class="place">
+      <h3 style={{ color: d.colour }}>{cap(d.name)}</h3>
+      <p class="lede small">{d.personality}</p>
+      <dl class="facts">
+        <dt>People</dt><dd>about {r.people}</dd>
+        <dt>Relations</dt><dd>{S.relationWord(r.relations)} ({Math.round(r.relations)})</dd>
+        <dt>Stores</dt><dd>{r.food > 0.75 ? 'full' : r.food > 0.45 ? 'fair' : 'running low'}</dd>
+        {held.length > 0 && <><dt>Holds</dt><dd>{held.join(', ')}</dd></>}
+        {r.eyeing && <><dt>Has its eye on</dt><dd class="bad">{PLOTS[r.eyeing].name.toLowerCase()}</dd></>}
+      </dl>
+      <Actions s={s} to={id} />
+    </div>
+  );
+}
+
+function VillagePanel({ s, id }: { s: GameState; id: string }) {
+  const v = S.villageById(s, id)!;
+  const d = VILLAGES[id];
+  const nations = ['us', ...s.region!.rivals.map((r) => r.id)];
+  return (
+    <div class="place">
+      <h3>{d.name}</h3>
+      <p class="lede small">A free village {d.where}, about {v.people} people. {v.looksTo ? `It looks to ${v.looksTo === 'us' ? 'River Bend' : RIVALS[v.looksTo].name}.` : 'It belongs to nobody yet.'}</p>
+      <h4>Leans towards</h4>
+      {nations.map((n) => <PullBar key={n} name={n === 'us' ? 'River Bend' : cap(RIVALS[n].name)} value={v.lean[n] ?? 0} colour={colourOf(n)} />)}
+      <p class="hint">At 70 it looks to that nation. Friends of River Bend send {S.costText(d.sends)} each spring and autumn.</p>
+      <Actions s={s} to={id} />
+    </div>
+  );
+}
+
+function PlotPanel({ s, id }: { s: GameState; id: string }) {
+  const p = S.plotById(s, id)!;
+  const d = PLOTS[id];
+  const outpost = s.region!.outposts.find((o) => o.plot === id);
+  const eyed = s.region!.rivals.find((r) => r.eyeing === id);
+  return (
+    <div class="place">
+      <h3>{d.name}</h3>
+      <p class="lede small">
+        {p.owner === 'us' ? `Yours: ${outpost ? S.TheFamily(outpost.family) : 'an outpost'} hold it and send home ${S.costText(d.yields)} a season.`
+          : p.owner ? `${cap(RIVALS[p.owner].name)} hold it${d.good ? `, so ${d.good} costs you more at the market` : ''}.`
+          : `Nobody holds it yet. Whoever does gets ${S.costText(d.yields)} a season${d.salt ? ' and salt to keep the food' : ''}${d.good ? `, and cheaper ${d.good} at the market` : ''}.`}
+      </p>
+      {eyed && !p.owner && <p class="warn-line">{cap(RIVALS[eyed.id].name)} have their eye on it: they’ll take it at the end of this season unless a family of yours holds it first, or you warn them off.</p>}
+      <Actions s={s} to={id} />
+    </div>
+  );
+}
+
+function Actions({ s, to }: { s: GameState; to: string }) {
+  const g = useGame();
+  const region = s.region!;
+  const choices = S.envoyChoices(s, to);
+  const [family, setFamily] = useState<string>('');
+  if (!choices.length) return null;
+  const left = S.envoysLeft(s);
+  const sent = (a: EnvoyAction) => region.envoys.some((e) => e.to === to && e.action === a);
+  const fams = [...s.families].sort((a, b) => a.members.length - b.members.length);
+  return (
+    <div class="envoys">
+      <h4>Send an envoy</h4>
+      {choices.map((c) => {
+        const on = sent(c.action);
+        const outpost = c.action === 'outpost';
+        return (
+          <div key={c.action} class="envoy-choice">
+            {outpost && !on && (
+              <select value={family} onChange={(e) => setFamily((e.target as HTMLSelectElement).value)} aria-label="Which family goes">
+                <option value="">Which family goes?</option>
+                {fams.map((f) => <option key={f.id} value={f.id}>{S.TheFamily(f)}: {f.members.length}, {craftName(f.craft)}</option>)}
+              </select>
+            )}
+            <button class="trade" aria-pressed={on} disabled={!on && (!c.can || left <= 0 || (outpost && !family))}
+              onClick={() => g.envoy({ to, action: c.action, family: outpost ? family : undefined })}
+              title={!c.can ? c.why : left <= 0 && !on ? 'No envoys left this season' : ''}>
+              <span class="trade-name">{c.label}</span>
+              <span class="trade-cost">{c.cost ? S.costText(c.cost) : ''}</span>
+              <small>{on ? 'Planned: goes when the season begins. Press again to call it off.' : !c.can ? c.why : c.detail}</small>
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

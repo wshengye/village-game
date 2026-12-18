@@ -16,6 +16,8 @@ import {
   rand, randInt, pickOf, clamp, note, moodChange, headOf, TheFamily, theFamily, dailyFood, longhouse, residents,
   hasBuilt, standing, presence, hasCraft, addStock, fieldsCleared, herdSize, dryOn, peopleCount, familyById,
 } from './core';
+import { guardsDefence, troubleOn } from './town';
+import { cragsAtPeace } from './region';
 import { req, die, learnCraft, feastCost, settlerRequest } from './families';
 import { fallIll } from './threats';
 
@@ -145,7 +147,8 @@ export function planRaid(s: GameState): void {
   if (r && seasonNo(r) < seasonNo(s)) s.raiders.next = null;
   if (s.raiders.next || !isVillage(s) || s.year === 1 || (s.season !== 0 && s.season !== 1)) return;
   const wealth = clamp(s.food / Math.max(1, dailyFood(s) * B.raid.richDays), 0.5, 2);
-  if (rand(s) >= B.raid.chance * wealth * (s.raiders.settled ? 0.5 : 1)) return;
+  // a band that settled, or hill clans on good terms (Iron age), mean fewer raids
+  if (rand(s) >= B.raid.chance * wealth * (s.raiders.settled ? 0.5 : 1) * (cragsAtPeace(s) ? 0.3 : 1)) return;
   const size = clamp(Math.round(B.raid.size + s.food / B.raid.perFood + randInt(s, 3)), B.raid.size, B.raid.max);
   s.raiders.next = {
     year: s.year, season: (s.season + 1) as SeasonIndex, size, from: pickOf(s, ['pass', 'river', 'marsh'] as RaidPath[]),
@@ -511,7 +514,7 @@ export function raidersAbout(s: GameState): Extract<SeasonEvent, { kind: 'raid' 
   return s.events.find((e): e is Extract<SeasonEvent, { kind: 'raid' }> => e.kind === 'raid' && s.day >= e.day - 1 && s.day <= e.day);
 }
 export const canMeetRaiders = (s: GameState) =>
-  s.phase === 'watch' && s.uses > 0 && !!raidersAbout(s) && !s.active.includes('hunters') && (hasCraft(s, 'hunt') || hasCraft(s, 'warden'));
+  s.phase === 'watch' && s.uses > 0 && !!raidersAbout(s) && !s.active.includes('hunters') && (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !troubleOn(s, 'guards');
 
 /** Send the hunters (and wardens) out to meet the raiders on the path. */
 export function meetRaiders(s: GameState): boolean {
@@ -535,12 +538,14 @@ function raidersSighted(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>)
 export function defence(s: GameState): number {
   const R = B.raid;
   let d = presence(s, 'hunt') * R.hunter + presence(s, 'warden') * R.warden + (s.perks.dogs ? R.dogs : 0)
-    + (hasBuilt(s, 'palisade') ? R.palisade : 0) + (hasBuilt(s, 'wall') ? R.wall : 0) + standing(s, 'watchtower').length * R.tower;
+    + (hasBuilt(s, 'palisade') ? R.palisade : 0) + (hasBuilt(s, 'wall') ? R.wall : 0) + standing(s, 'watchtower').length * R.tower
+    + guardsDefence(s);
   if (s.active.includes('hunters')) {
     const hands = s.families.filter((f) => f.craft === 'hunt' || f.craft === 'warden').reduce((a, f) => a + f.members.filter((p) => p.age >= 16 && p.age < 60 && p.ill === 0).length, 0);
     d += hands * R.sent;
   }
-  return d;
+  // angry guards (town stage) stay at home
+  return troubleOn(s, 'guards') ? d * 0.5 : d;
 }
 
 function raidersArrive(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>, forecast: boolean): void {

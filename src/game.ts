@@ -3,7 +3,7 @@
 
 import * as S from './sim/sim';
 import { BALANCE as B } from './sim/balance';
-import type { BuildingKind, GameState, GiftId, Moment, Order } from './sim/types';
+import type { BuildingKind, Envoy, GameState, GiftId, Moment, Order } from './sim/types';
 import type { EmergencyId } from './sim/ages';
 import { UPDATES } from './updates';
 import { saveGame, loadGame, importGame } from './save';
@@ -29,7 +29,9 @@ class Game {
   /** A quick fade to black between seasons. */
   fading = false;
   /** A panel open over the council: the craft book or the matchmaker. */
-  modal: 'book' | 'match' | null = null;
+  modal: 'book' | 'match' | 'region' | null = null;
+  /** The place picked on the region map. */
+  place: string | null = null;
   /** What happened when you last suggested a match. */
   matchResult: { ok: boolean; text: string } | null = null;
   /** Update notes the player hasn't seen yet (shown once, newest first). */
@@ -168,6 +170,15 @@ class Game {
     this.changed();
   }
 
+  // ── The town and the neighbours ────────────────────────────────────────────
+
+  setTax(rate: number): void { if (this.s) { S.setTax(this.s, rate); this.changed(); } }
+  orderLots(g: S.Stock, n: number): void { if (this.s) { S.orderLots(this.s, g, n); this.changed(); } }
+  borrow(amount: number): void { if (this.s) { S.setBorrow(this.s, amount); this.changed(); } }
+  repay(): void { if (this.s && S.repayLoan(this.s)) this.changed(); }
+  envoy(e: Envoy): void { if (this.s) { S.planEnvoy(this.s, e); this.changed(); } }
+  pick(place: string | null): void { this.place = place; this.changed(); }
+
   begin(): void {
     const s = this.s;
     if (!s || s.phase !== 'plan' || !S.affordable(s)) return;
@@ -217,7 +228,7 @@ class Game {
     this.changed();
   }
 
-  openModal(m: 'book' | 'match' | null): void {
+  openModal(m: 'book' | 'match' | 'region' | null): void {
     this.modal = m;
     if (m !== 'match') this.matchResult = null;
     this.changed();

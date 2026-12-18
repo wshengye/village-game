@@ -127,6 +127,7 @@ export function botPlan(s: GameState): void {
   // the trader: food-savers and herds when there's food to spare
   for (const t of s.trader ?? []) if (['dogs', 'sheep', 'goats', 'salt', 'nets'].includes(t.id) && S.canPay(s, t.cost) && (t.cost.food ?? 0) < s.food - eat * 45) S.toggleTrade(s, t.id);
   if (!S.affordable(s)) for (const t of s.trader ?? []) if (t.bought) S.toggleTrade(s, t.id);
+  botTown(s);
   // a match that could found a new craft, once a season
   if (S.canSuggestMatch(s) && comfortable(s)) {
     const m = S.matchCandidates(s).find((x) => x.craft && !s.known.includes(x.craft));
@@ -165,7 +166,27 @@ function answerNew(s: GameState, r: Request): boolean {
     return true;
   }
   if (r.kind === 'heir') { S.answer(s, r.id, 'favoured'); return true; }
+  // town: grant a group what it asks when it's affordable, and help a village in a good year
+  if (r.kind === 'group') { S.answer(s, r.id, S.canPay(s, r.options[0].cost ?? {}) && s.food > S.dailyFood(s) * 30 ? 'approve' : 'refuse'); return true; }
+  if (r.kind === 'help') { S.answer(s, r.id, s.food > S.dailyFood(s) * 90 ? 'approve' : 'refuse'); return true; }
   return false;
+}
+
+/** Town: envoys to the village closest to looking to River Bend, outposts on free land, and grain when food runs short. */
+function botTown(s: GameState): void {
+  const region = s.region, eat = S.dailyFood(s);
+  if (region) {
+    // claim land a rival has its eye on, or the meadow, with a small family that isn't the only one at its craft
+    const want = region.rivals.find((r) => r.eyeing)?.eyeing ?? (s.families.length > 8 ? region.plots.find((p) => !p.owner)?.id : undefined);
+    const spare = [...s.families].sort((a, b) => a.members.length - b.members.length).find((f) => s.families.filter((x) => x.craft === f.craft).length > 1);
+    if (want && spare && S.plotById(s, want)?.owner === null) S.planEnvoy(s, { to: want, action: 'outpost', family: spare.id });
+    const v = [...region.villages].filter((x) => x.looksTo !== 'us').sort((a, b) => (b.lean.us ?? 0) - (a.lean.us ?? 0))[0];
+    if (v && s.food > eat * 80) S.planEnvoy(s, { to: v.id, action: 'gift' });
+    if (v && s.goods.wares + s.goods.cloth >= 10) S.planEnvoy(s, { to: v.id, action: 'trade' });
+  }
+  if (s.market && !s.market.closed && s.food < eat * 40 && s.goods.coin >= (s.market.prices.food ?? 99)) S.orderLots(s, 'food', Math.min(5, Math.floor(s.goods.coin / (s.market.prices.food ?? 99))));
+  if (!S.affordable(s) && region) region.envoys = [];
+  if (!S.affordable(s) && s.market) s.market.orders = {};
 }
 
 export function botWatch(s: GameState): void {

@@ -189,6 +189,7 @@ const ICONS: Record<string, string[]> = {
   coal: ['............', '............', '.....kk.....', '...kkekk....', '..kkkkkkk...', '.kkekkkkkk..', '.kkkkkkekkk.', 'kkkkekkkkkk.', 'kkkkkkkkkkk.', '.kkkkkkkkk..', '............', '............'],
   herd: ['............', '.b......b...', '..b....b....', '...xxxx.....', '..xxkxxxxxx.', '.xxxxxxxxxxx', '..xxxxxxxxxx', '...xxxxxxxx.', '...b.b..b.b.', '...b.b..b.b.', '............', '............'],
   book: ['............', '..rrrrrrrr..', '.rWWWWWWWr..', '.rWkkkkWWr..', '.rWWWWWWWr..', '.rWkkkWWWr..', '.rWWWWWWWr..', '.rWkkkkkWr..', '.rrrrrrrrr..', '..bbbbbbbbb.', '............', '............'],
+  map: ['............', '.ttt.sss.ttt', '.tGt.sss.tvt', '.tGG.svs.vvt', '.tGt.vvs.tvt', '.tvv.svs.ttt', '.ttv.sss.tGt', '.tGt.sGs.tGt', '.ttt.sss.ttt', '............', '............', '............'],
   rings: ['............', '............', '..ggg..ggg..', '.g...gg...g.', 'g...g..g...g', 'g...g..g...g', 'g...g..g...g', '.g...gg...g.', '..ggg..ggg..', '............', '............', '............'],
   spear: ['..........SS', '.........SWS', '........SSS.', '.......bS...', '......bb....', '.....bb.....', '....bb......', '...bb.......', '..bb........', '.bb.........', 'bb..........', '............'],
   spade: ['.....bbb....', '......b.....', '......b.....', '......b.....', '......b.....', '....SSSSS...', '....SWSSS...', '....SSSSS...', '....SSSSS...', '.....SSS....', '......S.....', '............'],

@@ -9,6 +9,7 @@ import {
   rand, randInt, pickOf, activeEvent, handsOf, note, addStock, storeRoom, spoilMul, herdSize, standing, animalGuard,
   hasPit, moodChange, hasCraft, lowShareOf, clamp,
 } from './core';
+import { troubleOn } from './town';
 import { workTarget } from './work';
 
 // ── Planning: what trouble is coming, and does anyone see the signs ──────────
@@ -255,7 +256,7 @@ export function animalsAbout(s: GameState): SeasonEvent | undefined {
     && s.day >= e.day - 1 && s.day < e.day + ('days' in e ? e.days : 1));
 }
 export function canSendHunters(s: GameState): boolean {
-  return s.phase === 'watch' && s.uses > 0 && s.stage >= 1 && (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !!animalsAbout(s);
+  return s.phase === 'watch' && s.uses > 0 && s.stage >= 1 && (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !!animalsAbout(s) && !troubleOn(s, 'guards');
 }
 export function sendHunters(s: GameState): boolean {
   const e = animalsAbout(s);

@@ -12,6 +12,7 @@ import {
   stockOf, inLonghouse, residents, moodChange, theFamily, TheFamily, hasBuilt, standing, herdSize, herdRoom, toolBonus,
   type Stock, fieldsCleared, hasCraft, presence, clamp, peopleCount,
 } from './core';
+import { harvestHeldBack } from './town';
 import { foundWaitingCouples } from './families';
 
 // ── Who works on what ────────────────────────────────────────────────────────
@@ -287,7 +288,8 @@ export function ripeHarvest(s: GameState): number {
   const mill = hasCraft(s, 'miller') ? 1.2 : 1;
   const ground = 1 - (fd.fresh ?? 0) * (1 - B.field.newGround);
   // tired soil (from the village stage) gives less
-  return B.field.yield * (s.soil ?? 1) * ground * s.fieldArea * sown * tend * B.field.summer[s.weather[1] ?? 'normal'] * (s.perks.seed ? 1.2 : 1) * iron * mill * (1 - fd.trampled);
+  // angry farmers (town stage) hold some back
+  return B.field.yield * (s.soil ?? 1) * ground * s.fieldArea * sown * tend * B.field.summer[s.weather[1] ?? 'normal'] * (s.perks.seed ? 1.2 : 1) * iron * mill * (1 - fd.trampled) * harvestHeldBack(s);
 }
 
 /** How much land is farmed this year: cleared fields, twice over once there are ploughs. */
