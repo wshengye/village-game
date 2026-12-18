@@ -101,6 +101,9 @@ button.icon { padding: 5px; min-width: 38px; display: inline-flex; align-items: 
 .stat-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
 .stat-label span { color: var(--muted); }
 .stat.low .stat-label span { color: var(--bad); }
+.goods-row { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; align-content: center; padding: 2px 8px 2px 12px; max-width: 230px; border-left: 1px solid var(--edge); }
+.good { display: inline-flex; align-items: center; gap: 4px; font: 600 13.5px/1.2 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.good .stat-to { font-size: 11.5px; }
 
 /* ── The council (planning) ── */
 .council {
@@ -235,9 +238,44 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 .eyebrow { font: 600 11.5px var(--sans); color: var(--gold-2); text-transform: uppercase; letter-spacing: 0.08em; }
 .modal h2 { font-size: 30px; margin: 4px 0 14px; line-height: 1.1; }
+
+/* ── Craft book, matchmaker, what's new ── */
+.council-tools { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.council-tools button { flex: 1; justify-content: center; display: inline-flex; gap: 6px; align-items: center; }
+.sheet-modal { position: relative; }
+.sheet-modal.wide { width: min(780px, 100%); }
+.sheet-modal .close { position: absolute; top: 14px; right: 14px; }
+.sheet-modal h3 { font-size: 16px; color: var(--gold-2); margin: 16px 0 8px; }
+.sheet-modal .lede { color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.age-next { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(159, 187, 227, 0.08); border: 1px solid rgba(159, 187, 227, 0.2); display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.crafts { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.crafts li { padding: 9px 11px; border-radius: 9px; border: 1px solid rgba(243, 234, 215, 0.1); background: rgba(243, 234, 215, 0.04); }
+.crafts li b { font: 600 15px var(--serif); }
+.crafts li .who { display: block; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.crafts li p { font-size: 13px; color: var(--text-2); margin-top: 4px; line-height: 1.4; }
+.crafts li.reach { border-color: rgba(232, 196, 132, 0.35); background: rgba(232, 196, 132, 0.07); }
+.crafts li.far { opacity: 0.75; }
+.crafts li.far em { color: var(--gold-2); font-style: normal; }
+.crafts li.lost { opacity: 0.7; }
+.matches { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.matches li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(243, 234, 215, 0.1); background: rgba(243, 234, 215, 0.04); }
+.matches .pair { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.matches .could { grid-column: 1; font-size: 13px; color: var(--text-2); }
+.matches .could .new { color: var(--gold-2); }
+.matches .chance { color: var(--muted); }
+.matches button { grid-column: 2; grid-row: 1 / span 2; }
+.who-chip { font-size: 13.5px; font-weight: 600; padding: 2px 8px 2px 7px; border-left: 3px solid var(--fam); border-radius: 4px; background: rgba(243, 234, 215, 0.05); }
+.match-result { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-size: 14px; }
+.match-result.good { background: rgba(141, 211, 140, 0.12); color: var(--good); }
+.match-result.bad { background: rgba(255, 147, 110, 0.1); color: var(--warn); }
+.news-item + .news-item { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.news-item h3 small { font: 500 12px var(--sans); color: var(--muted); margin-left: 6px; }
+.news-item ul { margin: 6px 0 0 18px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+.news-item li + li { margin-top: 4px; }
+.sub-orders small.warn { color: var(--warn); }
 .modal h3 { font-size: 17px; color: var(--gold-2); margin: 18px 0 8px; }
 .modal h3 small { font: 500 12px var(--sans); color: var(--muted); margin-left: 6px; }
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .tile { border: 1px solid rgba(243, 234, 215, 0.12); border-radius: 10px; padding: 9px 11px; background: rgba(243, 234, 215, 0.03); }
 .tile-top { display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 12.5px; }
 .tile-num { font: 600 15px var(--sans); margin-top: 4px; font-variant-numeric: tabular-nums; color: var(--text-2); }
@@ -300,6 +338,7 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 .coach-tip { position: fixed; left: 0; top: 0; z-index: 21; width: min(330px, calc(100vw - 20px)); padding: 12px 14px; border-color: var(--edge-strong); background: rgba(28, 21, 33, 0.97); will-change: transform; }
 .coach-who { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
 .coach-who b { display: block; font: 600 15px var(--serif); color: var(--gold-2); }
+.coach-title { font: 400 13px var(--sans); color: var(--muted); }
 .coach-tip > p { font: 15px/1.45 var(--serif); }
 .coach-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .coach-actions .primary { min-width: 90px; }
@@ -330,6 +369,9 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
   .stat-num { font-size: 15px; }
   .stat-to { font-size: 11.5px; }
   .stat-label { font-size: 10px; }
+  .stores { flex-wrap: wrap; }
+  .goods-row { flex-basis: 100%; max-width: none; border-left: 0; border-top: 1px solid var(--edge); justify-content: center; padding: 3px 4px 0; gap: 2px 10px; }
+  .good { font-size: 12px; }
   .council { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 64vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
   .council.tucked .council-body, .council.tucked .forecast { display: none; }
   .council-head { padding: 10px 12px 8px; }

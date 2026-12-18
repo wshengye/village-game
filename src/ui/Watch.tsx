@@ -1,13 +1,18 @@
 // The watch: the season plays out. Speed controls, the two emergency orders, and news as it happens.
 
 import * as S from '../sim/sim';
+import { AGES } from '../sim/ages';
 import { Icon, useGame } from './bits';
+
+const ICON: Record<string, string> = { bell: 'bell', stores: 'stores', banks: 'spade', hunters: 'spear' };
 
 export function WatchBar() {
   const g = useGame();
   const s = g.s!;
   const stop = g.stopReason();
-  const pip = (n: number) => Array.from({ length: 2 }, (_, i) => <span key={i} class={`pip ${i < n ? 'on' : ''}`} />);
+  const most = Math.max(s.uses, AGES[s.age]?.uses ?? 2);
+  const pip = (n: number) => Array.from({ length: most }, (_, i) => <span key={i} class={`pip ${i < n ? 'on' : ''}`} />);
+  const extra = S.emergencies(s).filter((e) => e.id !== 'bell' && e.id !== 'stores');
   return (
     <div class="watchbar panel" role="toolbar" aria-label="The watch">
       <div class="speeds" data-coach="speed">
@@ -27,6 +32,12 @@ export function WatchBar() {
           <Icon name="stores" size={24} />
           <span>Open the stores</span>
         </button>
+        {extra.map((e) => (
+          <button key={e.id} class={`order-btn ${e.on ? 'ringing' : ''}`} data-coach={e.id} onClick={() => g.emergency(e.id)} disabled={!e.can} title={`${e.label}: ${e.detail}`}>
+            <Icon name={ICON[e.id] ?? 'warn'} size={24} />
+            <span>{e.label}</span>
+          </button>
+        ))}
         <span class="uses" title="Emergency orders left this season">{pip(s.uses)} <small>left</small></span>
       </div>
       {stop && g.paused && <p class="stopped">Paused: {stop.title.toLowerCase()}. Press play to carry on.</p>}

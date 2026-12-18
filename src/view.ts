@@ -7,18 +7,24 @@ import { buildTerrain, type Terrain } from './terrain';
 import { buildWater } from './water';
 import { buildCamp, snowUniform, type Camp } from './props';
 import { BillboardSet, spriteLight } from './billboards';
-import { loadVillagers, loadTrees, type VillagerSheet } from './sheets';
+import { loadVillagers, loadTrees, loadAnimals, type VillagerSheet } from './sheets';
+import { Animals } from './animals';
+import { Town } from './town';
+
+/** Spare smoke sources for chimneys beyond the homes (kilns, smithies, the shrine's fire bowl…). */
+const EXTRA_SMOKE = 16;
 import { Villagers, type Who, type Task } from './villagers';
 import { Particles, type Weather as Fx } from './particles';
 import { buildPost } from './post';
 import { CameraRig } from './camera';
 import { SEASONS, timeAt, namedTime } from './look';
-import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE } from './world';
+import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK } from './world';
+import { STRUCTURES } from './sim/structures';
 import { flameSheet, C, type Season } from './pixeltex';
 import { Crops } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
-import type { GameState, Person, Family } from './sim/types';
+import type { GameState, Person, Family, Building } from './sim/types';
 import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse } from './sim/sim';
 
 export interface Screen { x: number; y: number; on: boolean }
@@ -38,6 +44,10 @@ export class View {
   private trees!: BillboardSet;
   private people!: BillboardSet;
   private villagers!: Villagers;
+  private animals: Animals | null = null;
+  private town = new Town();
+  /** The age whose clothes the villagers wear. */
+  private sheetAge = 0;
   private flame!: BillboardSet;
   private flames = flameSheet();
   private crops = new Crops();
@@ -85,6 +95,7 @@ export class View {
     this.scene.add(this.water.mesh);
     this.camp = buildCamp();
     this.scene.add(this.camp.group);
+    this.scene.add(this.town.group);
     this.fireLight.position.copy(this.camp.fire).add(new THREE.Vector3(0, 0.6, 0));
     this.scene.add(this.fireLight);
     for (let i = 0; i < 4; i++) {
@@ -92,7 +103,7 @@ export class View {
       this.scene.add(l);
       this.doorLights.push(l);
     }
-    const chimneys = [this.camp.longhouseChimney, ...this.camp.huts.map((h) => h.chimney)];
+    const chimneys = [this.camp.longhouseChimney, ...this.camp.huts.map((h) => h.chimney), ...Array.from({ length: EXTRA_SMOKE }, () => new THREE.Vector3(0, -400, 0))];
     this.particles = new Particles(this.camp.fire.clone().setY(this.camp.fire.y - 0.3), chimneys);
     this.scene.add(this.particles.group);
     this.scene.add(this.crops.set.mesh);
@@ -103,7 +114,7 @@ export class View {
 
   static async create(container: HTMLElement): Promise<View> {
     const v = new View(container);
-    const [vSheet, tSheet] = await Promise.all([loadVillagers(), loadTrees()]);
+    const [vSheet, tSheet, aSheet] = await Promise.all([loadVillagers(), loadTrees(), loadAnimals()]);
     v.villagerSheet = vSheet;
     v.treeSheet = tSheet;
     v.trees = new BillboardSet(tSheet.tex, 4000, { ppm: tSheet.ppm, castShadow: true });
@@ -111,6 +122,7 @@ export class View {
     v.people = new BillboardSet(vSheet.tex, 96, { ppm: vSheet.ppm, castShadow: true, nudge: 0.35 });
     v.scene.add(v.people.mesh);
     v.villagers = new Villagers(v.people, vSheet, v.camp);
+    if (aSheet) { v.animals = new Animals(aSheet); v.scene.add(v.animals.mesh); }
     v.flame = new BillboardSet(v.flames.tex, 2, { ppm: 24, unlit: true, glow: 2.4 });
     v.scene.add(v.flame.mesh);
     v.applyLook(true);
@@ -176,7 +188,7 @@ export class View {
       slot.set(!b ? { stage: 'none' } : b.done ? { stage: 'done' } : { stage: 'frame', progress: b.work / 60 });
       const home = !!b && b.done && lived.has(b.id) && !bell;
       this.particles.setEmitter(2 + slot.site, home ? slot.chimney : null);
-      if (home && this.litDoors.length < 4) this.litDoors.push(slot.door);
+      if (home) this.litDoors.push(slot.door);
     }
     for (const slot of this.camp.huts) {
       const b = hutAt.get(slot.site);
@@ -190,7 +202,20 @@ export class View {
       this.camp.fields[i].set(!b ? { stage: 'none' } : b.done ? { stage: 'done' } : { stage: 'frame', progress: b.work / 50 });
       this.terrain.setField(i, !!b?.done);
     });
+    // everything past the camp, from the building kit: lit and smoking when lived in or at work
+    this.town.sync(s);
+    let extra = 0;
+    for (const { building: b, model: m } of this.town.all()) {
+      const st = STRUCTURES[b.kind];
+      const home = !!st?.homes;
+      const lit = b.done && !b.ruined && (home ? lived.has(b.id) && !bell : true);
+      for (const d of m.doors) if (lit) this.litDoors.push(d); else (d.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
+      if (home && st.plot === 'home') this.particles.setEmitter(2 + b.site, lit ? m.chimneys[0] ?? null : null);
+      else if (lit) for (const c of m.chimneys) if (extra < EXTRA_SMOKE) this.particles.setEmitter(2 + HUT_SITES.length + extra++, c);
+    }
+    for (; extra < EXTRA_SMOKE; extra++) this.particles.setEmitter(2 + HUT_SITES.length + extra, null);
     this.camp.refreshObstacles();
+    this.camp.obstacles.push(...this.town.footprints());
 
     // water and weather
     const flooding = s.phase === 'watch' && floodOn(s);
@@ -207,14 +232,25 @@ export class View {
       t: s.phase === 'watch' ? s.day / 30 : s.phase === 'plan' ? 0 : 1, area: s.fieldArea,
     });
 
-    // people
+    // people, in the clothes of their age, and the animals
+    this.dressFor(s.age);
     this.villagers.sync(this.peopleOf(s), snap);
+    this.animals?.sync(s, snap);
+  }
+
+  /** Swap the villagers' sheet when River Bend enters a new age (or a save from another age loads). */
+  private dressFor(age: number): void {
+    if (age === this.sheetAge) return;
+    this.sheetAge = age;
+    loadVillagers(age).then((sheet) => { if (this.sheetAge === age) this.villagers.setSheet(sheet); });
   }
 
   private titleScene(snap: boolean): void {
     this.todGoal = 1.1;
     if (snap) this.tod = this.todGoal;
     this.villagers?.sync([], snap);
+    this.animals?.sync(null, snap);
+    if (this.villagers) this.dressFor(0);
   }
 
   /** Who is where, from the families' orders, the bell, sickness and the time of the season. */
@@ -224,11 +260,12 @@ export class View {
     const lh = longhouse(s).id;
     s.families.forEach((f, fi) => {
       const homeB = s.buildings.find((b) => b.id === f.home);
-      const home = homeB && homeB.id !== lh ? this.camp.huts[homeB.site]?.doorstep : this.camp.longhouseStep;
+      const model = homeB ? this.town.modelOf(homeB.id) : undefined;
+      const home = model ? model.doorstep : homeB && homeB.id !== lh ? this.camp.huts[homeB.site]?.doorstep : this.camp.longhouseStep;
       const act = activityOf(s, f);
       const head = headOf(f);
       for (const p of f.members) {
-        const who: Who = { id: p.id, variant: variantOf(p), task: 'fire', home, child: p.age < 12, elder: p.age >= 60 };
+        const who: Who = { id: p.id, variant: variantOf(p, f), task: 'fire', home, child: p.age < 12, elder: p.age >= 60 };
         if (p.ill > 0) who.task = 'home';
         else if (!watch) {
           // evening: the heads stand at the council fire; everyone else sits about or plays
@@ -264,8 +301,11 @@ export class View {
     const flick = 0.82 + noise2(this.time * 7, 0.5) * 0.3;
     this.fireLight.intensity = 15 * t.fire * flick;
     this.fireLight.color.set(C.flame1);
+    // the four lit doors nearest the middle of the view get real lights; the rest just glow
+    const near = this.litDoors.length <= 4 ? this.litDoors
+      : [...this.litDoors].sort((a, b) => a.pos.distanceToSquared(rig.target) - b.pos.distanceToSquared(rig.target)).slice(0, 4);
     this.doorLights.forEach((l, i) => {
-      const d = this.litDoors[i];
+      const d = near[i];
       l.intensity = d ? 7 * t.doors * (0.9 + noise2(this.time * 3 + i * 9, 1) * 0.2) : 0;
       if (d) l.position.copy(d.pos).setY(d.pos.y + 0.2);
     });
@@ -273,7 +313,7 @@ export class View {
     if (!this.litDoors.includes(this.camp.longhouseDoor)) (this.camp.longhouseDoor.glow.material as THREE.MeshBasicMaterial).color.setRGB(0, 0, 0);
     spriteLight.uFireCol.value[0].set(C.flame1).multiplyScalar(1.15 * t.fire * flick);
     for (let i = 1; i < 5; i++) {
-      const d = this.litDoors[i - 1];
+      const d = near[i - 1];
       if (d) spriteLight.uFirePos.value[i].copy(d.pos);
       spriteLight.uFireCol.value[i].set(C.flame1).multiplyScalar(d ? 0.5 * t.doors : 0);
     }
@@ -290,6 +330,8 @@ export class View {
     this.cropView.water = this.waterLevel;
     this.crops.update(this.cropView);
     this.villagers.update(dt, this.time, rig.yaw);
+    this.animals?.update(dt, this.time, rig.yaw);
+    this.town.update(this.time, dt);
     this.particles.update(this.time, rig.target, rig.px, spriteLight.uAmbient.value.clone().add(spriteLight.uSun.value), t.fire * flick);
     this.post.composer.render(dt);
   }
@@ -353,23 +395,39 @@ export class View {
   setTilt(on: boolean): void { this.post.setTilt(on); }
 }
 
-/** Which sprite a person uses, by age and sex. */
-export function variantOf(p: Person): string {
+/** Which sprite a person uses, by age and sex (and the wardens' guard kit, in the ages that have it). */
+export function variantOf(p: Person, f?: Family): string {
   if (p.age < 12) return p.sex === 'm' ? 'boy' : 'girl';
+  if (f?.craft === 'warden' && p.sex === 'm' && p.age >= 16 && p.age < 60) return 'guard';
   if (p.age < 25) return p.sex === 'm' ? 'young_man' : 'young_woman';
   if (p.age < 60) return p.sex === 'm' ? 'man' : 'woman';
   return p.sex === 'm' ? 'old_man' : 'old_woman';
 }
 
+/** Where a building stands (its plot's centre and size), for the builders to gather round. */
+function plotOf(b: Building): { x: number; z: number; r: number } | null {
+  const kind = STRUCTURES[b.kind]?.plot;
+  if (kind === 'home') return HUT_SITES[b.site] ?? null;
+  if (kind === 'big' || kind === 'centre' || kind === 'river' || kind === 'hill') return PLOTS[kind][b.site] ?? null;
+  if (kind === 'line') { const [x, z] = FLOODBANK[1]; return { x, z, r: 2 }; }
+  return null;
+}
+
 function workTask(who: Who, act: ReturnType<typeof activityOf>, s: GameState, p: Person): void {
+  // the banks are being raised: every spare hand is out on them
+  if (s.active.includes('banks')) { const [x, z] = FLOODBANK[p.id % FLOODBANK.length]; who.task = 'build'; who.plot = { x, z, r: 1.5 }; return; }
   switch (act.kind) {
     case 'rest': who.task = 'rest'; return;
     case 'odd': who.task = 'odd'; return;
     case 'build': {
       const b = act.building;
       if (b.kind === 'hut') { who.task = 'build'; who.site = b.site; }
-      else if (b.kind === 'pit') who.task = 'pit';
-      else { who.task = 'field'; who.field = b.site; }
+      else if (b.kind === 'pit' && b.site === 0) who.task = 'pit';
+      else if (b.kind === 'field') { who.task = 'field'; who.field = b.site; }
+      else {
+        const plot = plotOf(b);
+        if (plot) { who.task = 'build'; who.plot = plot; } else who.task = 'odd';
+      }
       return;
     }
     case 'craft': {

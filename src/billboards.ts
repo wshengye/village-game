@@ -57,8 +57,10 @@ const BILLBOARD_BODY = /* glsl */ `
 
 export class BillboardSet {
   readonly mesh: THREE.InstancedMesh;
-  readonly sheetW: number;
-  readonly sheetH: number;
+  sheetW: number;
+  sheetH: number;
+  /** The sheet, shared by the colour pass and the shadow pass. */
+  private mapU: { value: THREE.Texture };
   private rect: THREE.InstancedBufferAttribute;
   private size: THREE.InstancedBufferAttribute;
   private flip: THREE.InstancedBufferAttribute;
@@ -68,6 +70,7 @@ export class BillboardSet {
   constructor(readonly texture: THREE.Texture, readonly max: number, readonly opts: BillboardOptions) {
     const img = texture.image as { width: number; height: number };
     this.sheetW = img.width; this.sheetH = img.height;
+    this.mapU = { value: texture };
     const geo = new THREE.PlaneGeometry(1, 1);
     geo.translate(0, 0.5, 0);
     this.rect = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
@@ -81,7 +84,7 @@ export class BillboardSet {
     geo.setAttribute('aSway', this.sway);
 
     const mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: texture }, uGlow: { value: opts.glow ?? 1 }, uNudge: { value: opts.nudge ?? 0 }, ...spriteLight, ...THREE.UniformsLib.fog },
+      uniforms: { map: this.mapU, uGlow: { value: opts.glow ?? 1 }, uNudge: { value: opts.nudge ?? 0 }, ...spriteLight, ...THREE.UniformsLib.fog },
       fog: true,
       defines: opts.unlit ? { UNLIT: 1 } : {},
       vertexShader: /* glsl */ `
@@ -135,7 +138,7 @@ export class BillboardSet {
       depth.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = spriteLight.uTime;
         shader.uniforms.uWind = spriteLight.uWind;
-        shader.uniforms.uSpriteMap = { value: texture };
+        shader.uniforms.uSpriteMap = this.mapU;
         shader.uniforms.uNudge = { value: 0 };
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\n' + BILLBOARD_VERTEX + '\nvarying vec2 vSpriteUv;')
@@ -164,6 +167,13 @@ export class BillboardSet {
     this.m.makeTranslation(x, y, z);
     this.mesh.setMatrixAt(i, this.m);
     if (i >= this.mesh.count) this.mesh.count = i + 1;
+  }
+
+  /** Swap in another sheet (the same frames, new clothes). Sprites already placed keep their old frame until set again. */
+  setTexture(tex: THREE.Texture): void {
+    const img = tex.image as { width: number; height: number };
+    this.sheetW = img.width; this.sheetH = img.height;
+    this.mapU.value = tex;
   }
 
   commit(): void {

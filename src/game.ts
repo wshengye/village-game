@@ -3,7 +3,9 @@
 
 import * as S from './sim/sim';
 import { BALANCE as B } from './sim/balance';
-import type { BuildingKind, GameState, GiftId, Moment, Order, TradeId } from './sim/types';
+import type { BuildingKind, GameState, GiftId, Moment, Order } from './sim/types';
+import type { EmergencyId } from './sim/ages';
+import { UPDATES } from './updates';
 import { saveGame, loadGame, importGame } from './save';
 import type { View } from './view';
 import { settleSteps } from './tutorial';
@@ -26,6 +28,12 @@ class Game {
   sheetOpen = true;
   /** A quick fade to black between seasons. */
   fading = false;
+  /** A panel open over the council: the craft book or the matchmaker. */
+  modal: 'book' | 'match' | null = null;
+  /** What happened when you last suggested a match. */
+  matchResult: { ok: boolean; text: string } | null = null;
+  /** Update notes the player hasn't seen yet (shown once, newest first). */
+  news: typeof UPDATES = [];
   version = 0;
   private listeners = new Set<() => void>();
   private fc: S.Forecast | null = null;
@@ -36,6 +44,13 @@ class Game {
     this.view = view;
     const saved = await loadGame();
     this.saved = saved && saved.phase !== 'over' ? saved : null;
+    // what's new since this browser last played (nothing on a first visit)
+    try {
+      const last = Number(localStorage.getItem('river-bend:news') ?? '0');
+      const newest = UPDATES[0]?.id ?? 0;
+      if (last && newest > last) this.news = UPDATES.filter((u) => u.id > last);
+      localStorage.setItem('river-bend:news', String(newest));
+    } catch { /* no storage */ }
     view.sync(null, true);
     this.changed();
   }
@@ -110,6 +125,13 @@ class Game {
     this.changed();
   }
 
+  /** A first-time tip has been read ('off' turns them all off). */
+  tipSeen(id: string): void {
+    if (!this.s || this.s.tips.includes(id)) return;
+    this.s.tips.push(id);
+    this.changed();
+  }
+
   /** Mark a tutorial step as seen. */
   seen(id: string): void {
     if (!this.s || this.s.tutorial.seen.includes(id)) return;
@@ -140,7 +162,7 @@ class Game {
     this.changed();
   }
 
-  trade(id: TradeId): void {
+  trade(id: string): void {
     if (!this.s) return;
     S.toggleTrade(this.s, id);
     this.changed();
@@ -149,6 +171,7 @@ class Game {
   begin(): void {
     const s = this.s;
     if (!s || s.phase !== 'plan' || !S.affordable(s)) return;
+    this.modal = null; this.matchResult = null;
     S.beginSeason(s);
     this.clock = 0;
     this.paused = false;
@@ -174,6 +197,33 @@ class Game {
   openStores(): void {
     if (this.s && S.openStores(this.s)) { this.toast(this.s.log[this.s.log.length - 1]); this.changed(); }
   }
+
+  /** Any emergency order (the bell and the stores have their own buttons too). */
+  emergency(id: EmergencyId): void {
+    const s = this.s;
+    if (!s) return;
+    if (id === 'bell') { this.ring(); return; }
+    const before = s.log.length;
+    if (!S.useEmergency(s, id)) return;
+    for (const m of s.log.slice(before)) this.toast(m);
+    if (this.paused && this.stopReason()) this.paused = false;
+    this.changed();
+  }
+
+  /** Suggest a match between two young people (once a season). */
+  suggestMatch(m: S.MatchPair): void {
+    if (!this.s) return;
+    this.matchResult = S.suggestMatch(this.s, m);
+    this.changed();
+  }
+
+  openModal(m: 'book' | 'match' | null): void {
+    this.modal = m;
+    if (m !== 'match') this.matchResult = null;
+    this.changed();
+  }
+
+  dismissNews(): void { this.news = []; this.changed(); }
 
   /** The watch paused itself for something: what (to show), if anything. */
   stopReason(): Moment | null {

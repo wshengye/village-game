@@ -1,12 +1,17 @@
 """
-build_sprites.py - Hearth-age sprite sheets for the HD-2D look test.
+build_sprites.py - sprite sheets for River Bend's HD-2D look.
 
 Run from the repo root:
     npm run sprites
 which calls:
     Blender -b --factory-startup -P blender/build_sprites.py --
-Optional, for quick iteration:  ... -- --only villagers   (or --only trees)
-(--only skips palette.json, which needs both sheets.)
+Optional, for quick iteration (comma-separate several):
+    ... -- --only villagers        the Hearth villagers sheet
+    ... -- --only ages             every later-age villagers sheet
+    ... -- --only iron             one age (plough, bronze, iron, kingdoms, sail, steam)
+    ... -- --only animals          the animals sheet
+    ... -- --only trees            the trees sheet
+(--only skips palette.json, which needs every sheet.)
 
 How it works
   1. Every villager pose and every tree is built from primitives (spheres,
@@ -23,9 +28,41 @@ How it works
 Nothing is random except seeded RNGs, so a rerun gives identical files.
 
 Outputs (public/sprites/):
-    villagers.png / villagers.json   8 variants x 3 directions x 8 poses, 32x48 frames
+    villagers.png / villagers.json   Hearth age: 8 variants x 3 directions x 8 poses, 32x48 frames
+    villagers-<age>.png / .json      one per later age (plough, bronze, iron, kingdoms, sail,
+                                     steam), same layout; iron onwards add a 9th variant, guard
+    animals.png / animals.json       9 kinds x 3 directions x 6 poses, 64x64 frames
     trees.png / trees.json           6 tree kinds x 4 seasons, 96x128 frames
     palette.json                     the colours actually used
+
+Villager sheet layout (villagers.json and every villagers-<age>.json)
+    frameW, frameH   32, 48
+    footPx           the idle feet (outline included) end this many px above the frame bottom;
+                     the game anchors a frame at (frameW / 2, frameH - footPx)
+    columns          idle, walk0, walk1, walk2, walk3, work0, work1, sit   (left to right)
+    dirs             S, N, E   (E faces screen-right; mirror it for W)
+    variants         man, woman, old_man, old_woman, young_man, young_woman, boy, girl
+                     (+ guard on the iron, kingdoms, sail and steam sheets)
+    rows             len(variants) * len(dirs); row = variant * len(dirs) + dir
+    age              (age sheets only) the age's name
+    For the guard, work0 = spear held ready and work1 = a downward stab.
+
+Animal sheet layout (animals.json)
+    frameW, frameH   64, 64
+    footPx           the animal's ground point - the spot on the ground under the middle of
+                     its body, halfway between front and hind legs - sits this many px above
+                     the frame bottom at
+                     x = frameW / 2, in every frame. Anchor at (frameW / 2, frameH - footPx),
+                     like the villagers. Seen from the side (E) the feet stand on that line;
+                     seen head-on (S) or from behind (N) the nearer feet reach a few px below
+                     it and the far end of the body rises above, exactly as in the 3D view.
+    columns          idle, walk0, walk1, walk2, walk3, act
+    dirs             S, N, E   (E faces screen-right; mirror it for W)
+    kinds            ox, goat, sheep, dog, wolf, bear, boar, horse, hen
+    acts             kind -> what its "act" frame shows: graze (head down to the grass:
+                     ox, goat, sheep, horse), peck (hen), sit (dog), lunge (wolf, snarling),
+                     rear (bear, up on its hind legs, roaring), charge (boar, head down)
+    rows             len(kinds) * len(dirs); row = kind * len(dirs) + dir
 """
 
 import bpy
@@ -146,6 +183,25 @@ RAMPS = {
     "straw":       ["#dcae78", "#c08a55", "#9c6b43"],
     "straw_pale":  ["#e6dcc3", "#b9a888", "#9c6b43"],
     "cattail":     ["#7a4e35", "#5c3b2e", "#47323a"],
+    # later-age cloth and metal
+    "white":     ["#e9eef5", "#c7ccd4", "#9aa0ad"],   # bleached linen: coifs, aprons, collars
+    "black":     ["#47323a", "#2e2230"],              # never the darkest colour: that one is the eyes
+    "slate":     ["#6d7383", "#4a4f5c", "#2e2230"],   # dark grey wool / tweed
+    "navy":      ["#4b5a8a", "#2b4a6e", "#2e2230"],
+    "red":       ["#c05a4a", "#b0452c", "#7a2e22"],
+    "sky":       ["#b8d0e6", "#86a8cf", "#4b5a8a"],
+    "rose":      ["#f4b6c2", "#e889a3", "#c05a4a"],
+    "straw_hat": ["#f2cf5b", "#dcae78", "#c08a55"],
+    "iron":      ["#c7ccd4", "#6d7383", "#4a4f5c"],
+    "bronze":    ["#f2cf5b", "#e8a23a", "#b0744c"],
+    "gold":      ["#f2cf5b", "#e8a23a"],
+    # animals
+    "ox":        ["#b0744c", "#7d4b32", "#4f2f22"],
+    "horn":      ["#e6dcc3", "#b9a888", "#9c6b43"],
+    "horse":     ["#dcae78", "#c08a55", "#9c6b43"],
+    "sheep_face": ["#5c3b2e", "#47323a", "#2e2230"],
+    "mouth":     ["#8a3b3b", "#47323a"],
+    "comb":      ["#c05a4a", "#b0452c"],
 }
 
 # ---- Villagers -------------------------------------------------------------------
@@ -161,6 +217,7 @@ VILLAGER_DIRS = {"S": 0, "N": 180, "E": 90}   # direction -> turn (deg); model f
 #   stoop      forward lean of the spine in degrees (elders)
 #   hair_style short | long | bun | topknot | pigtails;  beard: None | short | long
 #   cloak / shawl / belt / necklace / headband: a RAMPS name or None
+#   (the later ages add more clothing fields: see AGES below)
 VARIANTS = [
     dict(name="man", height=1.75, head_r=0.21, shoulder=0.22, hips=0.10, depth=0.155,
          arm_r=0.064, leg_r=0.080, skin="skin_med", hair="hair_dark", hair_style="short",
@@ -216,6 +273,165 @@ POSES = {
     "work0": dict(lean=-8, legR=(6, 10, 10), legL=(-6, 12, 10), tool="up"),
     "work1": dict(lean=20, legR=(10, 16, 10), legL=(-8, 18, 10), tool="down"),
     "sit":   dict(lean=6, legR=(135, 125, 14), legL=(135, 125, 14), hands="knees", shift=0.19),
+}
+
+# ---- Ages: villager outfits ---------------------------------------------------------
+# Each later age gets its own sheet, villagers-<age>.png/json, laid out exactly like the
+# Hearth sheet: the same variants in the same order, the same columns and directions.
+# GUARD is added as a 9th variant on the sheets whose "variants" table lists it.
+# An age only lists what CHANGES from the Hearth look in VARIANTS (or from GUARD):
+#   tool      (shape, head ramp) everyone swings in the work frames; a variant may override it
+#             shapes: stone_axe (Hearth) | axe | hammer | shovel
+#   variants  variant name -> fields to override. None switches a feature off (cloak=None).
+# Clothing fields on top of the Hearth ones (all optional, all RAMPS names):
+#   arms      long sleeves (default: bare arms in the skin ramp); hands stay skin
+#   thighs    upper legs (default skin, mostly under the hem). thighs = legs gives trousers
+#             or hose; a different thighs ramp gives breeches over stockings
+#   skirt     False = nothing hangs below the belt: the tunic becomes a waistcoat or jacket
+#             and the trousers show
+#   trim      a coloured band round the hem
+#   apron     an apron hanging from the belt
+#   vest      a waistcoat front showing between the open sides of a coat (the tunic)
+#   collar    a neckcloth, cravat or neckerchief at the throat
+#   pin       a cloak pin, or a pair of shoulder brooches when there's no cloak
+#   buckle    shoe buckles
+#   hat       (style, ramp) or (style, ramp, band ramp). Styles:
+#             hood (comes with a shoulder cape) | coif | wimple (coif + neck cloth) | cap |
+#             flat_cap | top_hat | tricorne | broad | straw | mob_cap | bonnet |
+#             helmet (conical, nasal guard) | kettle (brimmed war hat) | morion | peaked_cap
+#   spear     (style, head ramp): spear | halberd | staff. Carried upright in the right hand;
+#             in the work frames work0 holds it ready and work1 stabs downward
+# Mind the 48 px frame: a top hat only fits on a shorter figure (it's on the old man, 8 cm
+# shorter in that age so the crown can stand tall), and
+# hair styles that stick up (bun, topknot) should be set to "short" under a hat.
+GUARD = dict(name="guard", height=1.74, head_r=0.21, shoulder=0.225, hips=0.10, depth=0.16,
+             arm_r=0.066, leg_r=0.082, skin="skin_dark", hair="hair_brown", hair_style="short",
+             beard="short", tunic="hide_dark", hem=0.56, flare=0.05, sleeves=True,
+             belt="leather", legs="wrap", feet="leather")
+
+AGES = {
+    "plough": dict(   # dyed wool tunics and hoods, aprons, simple caps; less fur
+        tool=("stone_axe", "stone"),
+        variants=dict(
+            man=dict(tunic="woad", arms="woad", hem=0.52, cloak=None, hat=("hood", "berry")),
+            woman=dict(tunic="ochre", arms="ochre", hem=0.22, apron="linen", belt="leather",
+                       hat=("coif", "linen")),
+            old_man=dict(tunic="hide", arms="hide", hem=0.40, cloak="moss", hat=("cap", "rust")),
+            old_woman=dict(tunic="berry", arms="berry", hem=0.14, shawl="linen",
+                           hat=("coif", "white"), hair_style="short"),
+            young_man=dict(tunic="linen", hat=("cap", "woad"), hair_style="short", necklace=None,
+                           apron="hide", legs="wrap"),
+            young_woman=dict(tunic="rust", arms="rust", hem=0.20, apron="linen"),
+            boy=dict(tunic="moss", arms="moss", hat=("hood", "hide_dark")),
+            girl=dict(tunic="woad", arms="woad", apron="linen"),
+        )),
+    "bronze": dict(   # belted tunics with coloured hems, pinned cloaks, long dresses
+        tool=("axe", "bronze"),
+        variants=dict(
+            man=dict(tunic="linen", trim="berry", cloak="woad", pin="gold"),
+            woman=dict(tunic="woad", arms="woad", hem=0.10, trim="ochre", necklace="gold"),
+            old_man=dict(tunic="hide_pale", arms="hide_pale", hem=0.20, trim="woad",
+                         cloak="berry", pin="gold"),
+            old_woman=dict(tunic="moss", arms="moss", hem=0.10, trim="linen", shawl="berry"),
+            young_man=dict(tunic="ochre", trim="berry", necklace="gold"),
+            young_woman=dict(tunic="linen", arms="linen", hem=0.10, trim="woad", belt="berry",
+                             headband="gold"),
+            boy=dict(tunic="woad", trim="linen"),
+            girl=dict(tunic="ochre", hem=0.16, trim="berry"),
+        )),
+    "iron": dict(     # tunics over trousers, leather caps, brooched cloaks
+        tool=("axe", "iron"),
+        variants=dict(
+            man=dict(tunic="moss", arms="moss", hem=0.62, thighs="hide_dark", legs="hide_dark",
+                     hat=("cap", "hide"), cloak="berry", pin="gold"),
+            woman=dict(tunic="woad", hem=0.10, arms="linen", pin="gold"),
+            old_man=dict(tunic="hide", arms="hide", hem=0.58, thighs="stone", legs="stone",
+                         cloak="woad", pin="gold"),
+            old_woman=dict(tunic="berry", arms="berry", hem=0.10, shawl="moss",
+                           hat=("coif", "linen"), hair_style="short"),
+            young_man=dict(tunic="rust", hem=0.64, thighs="woad", legs="woad", necklace="gold",
+                           hair_style="short"),
+            young_woman=dict(tunic="moss", arms="moss", hem=0.10, belt="ochre", cloak="rust",
+                             pin="gold"),
+            boy=dict(tunic="ochre", arms="ochre", thighs="hide_dark", legs="hide_dark",
+                     hat=("cap", "hide")),
+            girl=dict(tunic="woad", arms="woad", hem=0.16),
+            guard=dict(tunic="hide_dark", arms="hide_dark", hem=0.60, thighs="stone", legs="stone",
+                       hat=("helmet", "iron"), cloak="woad", pin="gold", spear=("spear", "iron")),
+        )),
+    "kingdoms": dict(  # medieval: coifs and hoods, hose, gowns, one wide straw hat
+        tool=("axe", "iron"),
+        variants=dict(
+            man=dict(tunic="woad", arms="woad", hem=0.52, thighs="hide_dark", legs="hide_dark",
+                     cloak=None, hat=("hood", "rust")),
+            woman=dict(tunic="berry", arms="berry", hem=0.06, hat=("wimple", "white"),
+                       hair_style="short"),
+            old_man=dict(tunic="hide_dark", arms="hide_dark", hem=0.08, cloak=None,
+                         hat=("hood", "stone")),
+            old_woman=dict(tunic="stone", arms="stone", hem=0.06, shawl="moss",
+                           hat=("wimple", "white"), hair_style="short"),
+            young_man=dict(tunic="linen", arms="linen", hem=0.56, thighs="berry", legs="berry",
+                           necklace=None, hair_style="short", hat=("straw", "straw_hat")),
+            young_woman=dict(tunic="moss", arms="moss", hem=0.06, apron="white", headband="berry"),
+            boy=dict(tunic="rust", arms="rust", hem=0.36, thighs="hide_dark", legs="hide_dark",
+                     hat=("hood", "moss")),
+            girl=dict(tunic="woad", arms="woad", hem=0.08, apron="white"),
+            guard=dict(tunic="rust", arms="iron", hem=0.52, thighs="hide_dark", legs="hide_dark",
+                       hat=("kettle", "iron"), cloak="woad", spear=("spear", "iron")),
+        )),
+    "sail": dict(     # waistcoats, tricornes and broad hats, bonnets, aprons, buckled shoes
+        tool=("axe", "iron"),
+        variants=dict(
+            man=dict(tunic="woad", arms="woad", hem=0.46, belt=None, cloak=None, vest="ochre",
+                     collar="white", thighs="hide_dark", legs="white", feet="black", buckle="gold",
+                     beard=None, hat=("tricorne", "black")),
+            woman=dict(tunic="berry", arms="berry", hem=0.05, belt=None, apron="white",
+                       collar="white", hat=("mob_cap", "white"), hair_style="short"),
+            old_man=dict(tunic="hide_dark", arms="hide_dark", hem=0.42, belt=None, cloak=None,
+                         vest="berry", collar="white", thighs="black", legs="stone", feet="black",
+                         buckle="gold", stoop=8, hat=("broad", "black")),
+            old_woman=dict(tunic="slate", arms="slate", hem=0.05, apron="white", shawl="berry",
+                           hat=("mob_cap", "white"), hair_style="short"),
+            young_man=dict(tunic="moss", skirt=False, arms="white", belt=None, necklace=None,
+                           thighs="hide", legs="white", feet="black", buckle="gold",
+                           hair_style="short", hat=("broad", "hide_dark")),
+            young_woman=dict(tunic="woad", arms="woad", hem=0.05, belt=None, apron="white",
+                             collar="white", headband=None, hat=("bonnet", "white", "berry")),
+            boy=dict(tunic="rust", skirt=False, arms="white", belt=None, thighs="hide_dark",
+                     legs="white", feet="black", hat=("cap", "woad")),
+            girl=dict(tunic="ochre", arms="ochre", hem=0.06, belt=None, apron="white",
+                      hat=("mob_cap", "white")),
+            guard=dict(tunic="red", arms="red", hem=0.46, belt="black", collar="white",
+                       thighs="slate", legs="black", feet="black", beard=None,
+                       hat=("morion", "iron"), spear=("halberd", "iron")),
+        )),
+    "steam": dict(    # Victorian: flat caps, one top hat, waistcoats, long skirts, shawls, boots
+        tool=("hammer", "iron"),
+        variants=dict(
+            man=dict(tunic="hide_dark", skirt=False, arms="white", belt=None, cloak=None,
+                     collar="berry", thighs="slate", legs="slate", feet="black",
+                     hat=("flat_cap", "slate")),
+            woman=dict(tunic="woad", arms="woad", hem=0.04, belt=None, apron="white",
+                       shawl="berry", hair_style="bun"),
+            old_man=dict(tunic="black", arms="black", hem=0.40, belt=None, cloak=None,
+                         vest="berry", collar="white", thighs="slate", legs="slate", feet="black",
+                         height=1.62, hat=("top_hat", "black")),
+            old_woman=dict(tunic="black", arms="black", hem=0.04, shawl="moss",
+                           hat=("mob_cap", "white"), hair_style="short"),
+            young_man=dict(tunic="slate", skirt=False, arms="white", belt=None, necklace=None,
+                           collar="woad", thighs="hide_dark", legs="hide_dark", feet="black",
+                           hair_style="short", hat=("flat_cap", "stone"),
+                           tool=("shovel", "iron")),
+            young_woman=dict(tunic="berry", arms="berry", hem=0.04, belt=None, apron="white",
+                             hair_style="bun"),
+            boy=dict(tunic="hide", skirt=False, arms="hide", belt=None, thighs="slate",
+                     legs="slate", feet="black", hat=("flat_cap", "slate"),
+                     tool=("shovel", "iron")),
+            girl=dict(tunic="sky", arms="sky", hem=0.12, belt=None, apron="white"),
+            guard=dict(tunic="navy", arms="navy", hem=0.44, belt="black", thighs="navy",
+                       legs="navy", feet="black", beard=None,
+                       hat=("peaked_cap", "navy", "black"), spear=("staff", "gold")),
+        )),
 }
 
 # ---- Trees ---------------------------------------------------------------------------
@@ -281,6 +497,122 @@ TREE_SHAPES = {
         twigs=5, blossom=5),
     "reeds_a": dict(kind="reeds", seed=53, blades=24, cattails=5, height=1.2, radius=0.20),
 }
+
+# ---- Animals ---------------------------------------------------------------------------
+ANIMAL_FRAME = (64, 64)     # w, h in px. Head-on (S) and from behind (N) a long animal's body
+                            # rises up the frame (at 30 deg, 1 m of depth = 12 px of height), so
+                            # the ox, horse and a rearing bear need 64 px of height, not 48
+ANIMAL_FOOT_PX = 12         # the ground point under the middle of the animal sits this many px
+                            # above the bottom (room for the nearer feet head-on)
+ANIMAL_COLUMNS = ["idle", "walk0", "walk1", "walk2", "walk3", "act"]
+ANIMAL_DIRS = {"S": 0, "N": 180, "E": 90}
+
+# Walk cycle, a diagonal walk (front-right moves with hind-left). Each leg - FR, FL, HR, HL:
+# front/hind, on screen-right/left when the animal faces the camera - gets (swing, bend) in
+# units of the kind's stride and lift: swing = forward swing of the whole leg, bend = how far
+# the lower leg folds back as it lifts.
+ANIMAL_WALK = {
+    "idle":  dict(FR=(0, 0), FL=(0, 0), HR=(0, 0), HL=(0, 0)),
+    "walk0": dict(FR=(1, 0), HL=(1, 0), FL=(-0.8, 0.25), HR=(-0.8, 0.25)),
+    "walk1": dict(FR=(0.05, 0), HL=(0.05, 0), FL=(0.3, 1), HR=(0.3, 1)),
+    "walk2": dict(FL=(1, 0), HR=(1, 0), FR=(-0.8, 0.25), HL=(-0.8, 0.25)),
+    "walk3": dict(FL=(0.05, 0), HR=(0.05, 0), FR=(0.3, 1), HL=(0.3, 1)),
+}
+FRONT_REST = (0, 0)         # (swing, bend) added to every front leg
+HIND_REST = (-14, -26)      # hind legs: thigh slopes back, shank forward -> the hock points back
+
+# The "act" frame. Legs here are in degrees (swing, bend[, splay out to the side]); missing
+# legs stand as in idle.
+#   pitch   body tilt about the hip joints, front up (deg); "sit" = solve it so the front feet
+#           reach the ground
+#   neck    added to the kind's neck angle (deg up); "ground" = lower it until the nose
+#           touches the grass
+#   head    added to the kind's head pitch (deg nose-down)
+#   mouth   open the jaw; tail = lift the tail (deg up); ears_back = flatten pointed ears
+ANIMAL_ACTS = {
+    "graze":  dict(legs=dict(FR=(8, 0), FL=(-4, 0)), neck="ground", head=40),
+    "sit":    dict(legs=dict(HR=(100, 195), HL=(100, 195)), pitch="sit", neck=8, head=-5,
+                   tail=-15),
+    "lunge":  dict(legs=dict(FR=(50, 30), FL=(32, 50), HR=(-40, -4), HL=(-28, 6)), pitch=-6,
+                   neck=-22, head=-12, mouth=True, tail=55, ears_back=True),
+    "rear":   dict(legs=dict(FR=(150, -30, 50), FL=(140, -20, 50), HR=(16, 28), HL=(8, 20)),
+                   pitch=62, neck=40, head=-25, mouth=True),
+    "charge": dict(legs=dict(FR=(55, 75), FL=(32, 40), HR=(-42, -6), HL=(-28, 10)), pitch=-8,
+                   neck=-20, head=28, tail=50),
+    "peck":   dict(pitch=-40),
+}
+
+# Kinds, in sheet order. Sizes in metres (a touch generous on heads, like the villagers).
+# The body faces -y (the camera) at turn 0; x = right, z = up. The ground point (the sprite's
+# anchor) is the middle of the body: halfway between the shoulder and hip joints.
+#   back / rump_top  height of the back at the shoulders / at the hips
+#   span             shoulder joint to hip joint, along the body
+#   chest / rump     (half width, half length, half height) of the two body masses
+#   belly            (half width, half height) of the barrel joining them
+#   stance           half the gap between the left and right legs
+#   leg_r / hoof_r   upper-leg radius / hoof or paw size; paws = True for padded feet
+#   neck             (length, radius, angle up from level)
+#   head             (half width, half length, half height) of the skull; head_pitch = nose down
+#   snout            (length, half width, half height)
+#   ears             (style, length, width): point | side | flop | round
+#   horns            None | ox | goat;  tail = (style, length, radius): tuft | long | bushy |
+#                    curl | stub | flag
+#   ramps            coat; face / snout / legs / hoof / mane / under / saddle / horn / wool
+#   extras           hump (radius), mane, wool (puffs), beard, tusks, ridge
+#   stride / lift    walk swing and knee lift (deg)
+ANIMALS = [
+    dict(name="ox", act="graze", coat="ox", snout_ramp="hide_pale", hoof="black", horn="horn",
+         tuft="black", back=1.24, rump_top=1.20, span=0.90, chest=(0.30, 0.36, 0.38),
+         rump=(0.28, 0.33, 0.34), belly=(0.31, 0.35), stance=0.16, leg_r=0.072, hoof_r=0.07,
+         neck=(0.30, 0.18, 6), head=(0.15, 0.19, 0.15), head_pitch=48, snout=(0.18, 0.12, 0.11),
+         ears=("side", 0.11, 0.05), horns="ox", hump=0.15, tail=("tuft", 0.74, 0.028),
+         stride=16, lift=55),
+    dict(name="goat", act="graze", coat="white", snout_ramp="white", hoof="black", horn="leather",
+         back=0.70, rump_top=0.72, span=0.48, chest=(0.14, 0.19, 0.17), rump=(0.13, 0.17, 0.15),
+         belly=(0.14, 0.15), stance=0.075, leg_r=0.036, hoof_r=0.035,
+         neck=(0.26, 0.08, 50), head=(0.09, 0.13, 0.10), head_pitch=38,
+         snout=(0.12, 0.055, 0.06), ears=("side", 0.10, 0.032), horns="goat", beard=True,
+         tail=("flag", 0.10, 0.03), stride=22, lift=60),
+    dict(name="sheep", act="graze", coat="linen", wool="linen", face="sheep_face",
+         snout_ramp="sheep_face", upper="sheep_face", legs="sheep_face", hoof="black", back=0.74,
+         rump_top=0.74, span=0.48, chest=(0.21, 0.24, 0.23), rump=(0.21, 0.24, 0.23),
+         belly=(0.22, 0.23), stance=0.085, leg_r=0.034, hoof_r=0.034, neck=(0.20, 0.10, 34),
+         head=(0.085, 0.11, 0.09), head_pitch=40, snout=(0.10, 0.06, 0.065),
+         ears=("side", 0.10, 0.032), tail=("stub", 0.0, 0.07), stride=20, lift=60),
+    dict(name="dog", act="sit", coat="ochre", under="linen", snout_ramp="linen", nose="black",
+         ears_ramp="fur_brown", paws=True, hoof="ochre", back=0.56, rump_top=0.54, span=0.44,
+         chest=(0.12, 0.16, 0.15), rump=(0.11, 0.14, 0.12), belly=(0.10, 0.10), stance=0.065,
+         leg_r=0.036, hoof_r=0.038, neck=(0.20, 0.075, 52), head=(0.10, 0.11, 0.095),
+         head_pitch=4, snout=(0.12, 0.055, 0.052), ears=("flop", 0.13, 0.05),
+         tail=("curl", 0.30, 0.035), stride=24, lift=65),
+    dict(name="wolf", act="lunge", coat="fur_grey", under="white", saddle="stone",
+         snout_ramp="white", nose="black", ears_ramp="slate", paws=True, hoof="fur_grey",
+         tuft="slate", back=0.80, rump_top=0.76, span=0.60, chest=(0.15, 0.22, 0.21),
+         rump=(0.12, 0.17, 0.15), belly=(0.12, 0.12), stance=0.075, leg_r=0.042, hoof_r=0.042,
+         neck=(0.24, 0.105, 32), head=(0.115, 0.13, 0.105), head_pitch=12,
+         snout=(0.17, 0.055, 0.052), ears=("point", 0.13, 0.055), tail=("bushy", 0.50, 0.07),
+         stride=24, lift=60),
+    dict(name="bear", act="rear", coat="leather", snout_ramp="hide", nose="black", paws=True,
+         hoof="black", back=1.06, rump_top=1.00, span=0.84, chest=(0.33, 0.40, 0.38),
+         rump=(0.32, 0.36, 0.35), belly=(0.33, 0.35), stance=0.19, leg_r=0.10, hoof_r=0.09,
+         neck=(0.22, 0.20, 12), head=(0.18, 0.18, 0.17), head_pitch=12,
+         snout=(0.15, 0.09, 0.085), ears=("round", 0.0, 0.065), hump=0.20,
+         tail=("stub", 0.0, 0.06), stride=17, lift=55),
+    dict(name="boar", act="charge", coat="slate", snout_ramp="slate", nose="skin_dark",
+         hoof="black", mane="black", horn="bone", back=0.86, rump_top=0.76, span=0.62,
+         chest=(0.21, 0.30, 0.32), rump=(0.17, 0.25, 0.24), belly=(0.18, 0.24), stance=0.10,
+         leg_r=0.048, hoof_r=0.045, neck=(0.14, 0.19, -8), head=(0.15, 0.19, 0.16),
+         head_pitch=26, snout=(0.22, 0.075, 0.075), ears=("point", 0.10, 0.05), tusks=True,
+         ridge=True, tail=("tuft", 0.22, 0.02), stride=20, lift=55),
+    dict(name="horse", act="graze", coat="horse", legs="black", hoof="black", mane="black",
+         tuft="black", snout_ramp="horse", back=1.36, rump_top=1.36, span=0.86,
+         chest=(0.25, 0.33, 0.32), rump=(0.26, 0.34, 0.31), belly=(0.26, 0.29), stance=0.14,
+         leg_r=0.060, hoof_r=0.06, neck=(0.56, 0.15, 50), head=(0.12, 0.18, 0.13),
+         head_pitch=58, snout=(0.25, 0.095, 0.11), ears=("point", 0.11, 0.04),
+         tail=("long", 0.80, 0.075), stride=18, lift=60),
+    dict(name="hen", act="peck", bird=True, coat="linen", tail_ramp="black", comb="comb",
+         beak="gold", scale=1.2),
+]
 
 # =============================================================================
 #  MACHINERY
@@ -377,6 +709,16 @@ def aim(d):
     d = Vector(d).normalized()
     up = 'Y' if abs(d.y) < 0.95 else 'X'
     return d.to_track_quat('Z', up).to_matrix().to_4x4()
+
+
+def basis(z, y):
+    """Rotation (4x4) whose local Z runs along z and local Y as close to y as it can."""
+    z = Vector(z).normalized()
+    y = Vector(y)
+    y = (y - z * y.dot(z))
+    y = y.normalized() if y.length > 1e-6 else z.orthogonal().normalized()
+    x = y.cross(z)
+    return Matrix((x, y, z)).transposed().to_4x4()
 
 
 class Kit:
@@ -484,6 +826,19 @@ class Kit:
         """Ellipsoid centred at c (in frame F) with radii r."""
         self.part("sphere", F @ T(c) @ scale4(*r), ramp, snow=snow)
 
+    def oell(self, F, c, z, y, r, ramp):
+        """Ellipsoid centred at c, its local z along z and local y toward y; radii r = (x, y, z)."""
+        self.part("sphere", F @ T(c) @ basis(z, y) @ scale4(*r), ramp)
+
+    def ocone(self, F, a, b, ra, rb, ramp, y, squash=1.0):
+        """Cone from a to b like cone(), but flattened (squash) along the direction y."""
+        a, b = Vector(a), Vector(b)
+        if rb > ra:
+            a, b, ra, rb = b, a, rb, ra
+        d = b - a
+        self.part("cone", F @ T((a + b) / 2) @ basis(d, y) @ scale4(ra, ra * squash, d.length / 2),
+                  ramp, r2=rb / ra)
+
     def seg(self, F, a, b, r, ramp, ext=0.45, squash=1.0, snow=False):
         """Ellipsoid stretched from a to b (a chunky limb), radius r."""
         a, b = Vector(a), Vector(b)
@@ -567,22 +922,40 @@ def add_villager(kit, W, d, pose):
     Hm = Sm @ T((0, 0, d["head_c"] - d["hip_z"])) @ r4('X', -0.6 * stoop)
 
     tun = d["tunic"]
+    skirt = d.get("skirt", True)
+    thighs = d.get("thighs", d["skin"])
+    hem_len = d["hip_z"] - d["hem"]
+    rp = lr + d["flare"] + 0.015
     for s, (hip, knee, ankle, R1, fp) in legs.items():
-        kit.seg(Pm, hip, knee, lr * 1.05, d["skin"])                     # thigh, mostly under the hem
+        kit.seg(Pm, hip, knee, lr * 1.05, thighs)                       # thigh, mostly under the hem
         kit.seg(Pm, knee, ankle, lr * 0.95, d["skin"] if d["legs"] == "skin" else d["legs"])  # shin / leg wrap
         foot_h = 0.05 * k
         Fm = Pm @ T(ankle) @ r4('X', fp)
         kit.ell(Fm, (0, -0.045 * k, -(d["ankle_z"] - foot_h)), (0.068 * k, 0.12 * k, foot_h), d["feet"])
-        # skirt panel hanging along the thigh
-        hem_len = d["hip_z"] - d["hem"]
-        rp = lr + d["flare"] + 0.015
-        kit.cone(Pm, hip + Vector((0, 0, 0.06 * k)), hip + (R1 @ down) * hem_len,
-                 lr + 0.05 * k, rp, tun)
+        if d.get("buckle"):
+            kit.ell(Fm, (0, -0.105 * k, -(d["ankle_z"] - 1.75 * foot_h)), (0.04 * k, 0.025 * k, 0.025 * k),
+                    d["buckle"])
+        if skirt:
+            # skirt panel hanging along the thigh
+            kit.cone(Pm, hip + Vector((0, 0, 0.06 * k)), hip + (R1 @ down) * hem_len,
+                     lr + 0.05 * k, rp, tun)
+            if d.get("trim"):
+                kit.cone(Pm, hip + (R1 @ down) * (hem_len - 0.065 * k), hip + (R1 @ down) * (hem_len + 0.004),
+                         rp + 0.004, rp + 0.009, d["trim"])
     # pelvis block + centre of the skirt
-    kit.ell(Pm, (0, 0, 0.03 * k), (hw + lr + 0.02 * k, dp * 0.95, 0.13 * k), tun)
+    kit.ell(Pm, (0, 0, 0.03 * k), (hw + lr + 0.02 * k, dp * 0.95, 0.13 * k), tun if skirt else thighs)
     hem_mid = max(-(d["hip_z"] - d["hem"]) * 0.55, 0.03 - pz)     # never below the ground (sitting)
     floor_rel = (0.03 - pz) / math.cos(math.radians(lean))       # ground level along the spine
-    kit.cone(Pm, (0, 0, 0.12 * k), (0, 0, hem_mid), sw * 0.85, hw + lr + d["flare"] * 0.6, tun, squash=0.8)
+    if skirt:
+        kit.cone(Pm, (0, 0, 0.12 * k), (0, 0, hem_mid), sw * 0.85, hw + lr + d["flare"] * 0.6, tun, squash=0.8)
+    if d.get("apron"):
+        # a flat panel from the belt down the lap: hangs in front standing, lies on the knees sitting
+        alen = max(hem_len * 0.88 if skirt else 0.0, d["thigh"] * 0.95)
+        bot = sum(((hip + (R1 @ down) * alen for hip, knee, ankle, R1, fp in legs.values())), Vector()) / 2
+        u = bot.normalized()
+        n = u.cross(Vector((1, 0, 0))).normalized()
+        top = Vector((0, -(dp * 0.80 + 0.03 * k), 0.12 * T_))
+        kit.ocone(Pm, top, bot + n * (rp + 0.035 * k), sw * 0.62, (hw + lr) * 0.95, d["apron"], n, squash=0.12)
 
     # ---- torso (spine frame)
     tc, tz = 0.5 * T_, 0.62 * T_
@@ -598,22 +971,45 @@ def add_villager(kit, W, d, pose):
             a = math.radians(-80 + i * 20)
             kit.ell(Sm, (math.sin(a) * 0.13 * k, -math.cos(a) * dp * 0.95, T_ - 0.06 * k - 0.04 * k * math.cos(a)),
                     (0.026 * k,) * 3, d["necklace"])
+    if d.get("vest"):
+        kit.ell(Sm, (0, -dp * 0.5, tc + 0.05 * T_), (sw * 0.6, dp * 0.6, tz * 0.8), d["vest"])
+    if d.get("collar"):
+        kit.ell(Sm, (0, -dp * 0.62, T_ - 0.01 * k), (0.095 * k, 0.065 * k, 0.055 * k), d["collar"])
     if d.get("cloak"):
         kit.ell(Sm, (0, 0.02 * k, T_ - 0.02 * k), (sw + 0.07 * k, dp + 0.075 * k, 0.11 * k), d["cloak"])
         hem_rel = max(d["hem"] - d["hip_z"] - 0.02, floor_rel)
         kit.cone(Sm, (0, dp * 0.9, T_ - 0.04 * k), (0, dp + 0.05 * k, hem_rel), sw * 0.95, sw + 0.09 * k,
                  d["cloak"], squash=0.35)
+        if d.get("pin"):     # the pin on the right shoulder, proud of the cloak
+            px = 0.55 * sw
+            py = 0.02 * k - (dp + 0.075 * k) * math.sqrt(max(0.0, 1 - (px / (sw + 0.07 * k)) ** 2))
+            kit.ell(Sm, (px, py - 0.01 * k, T_ - 0.04 * k), (0.04 * k, 0.03 * k, 0.04 * k), d["pin"])
+    elif d.get("pin"):       # no cloak: a pair of brooches holding the dress at the shoulders
+        for s in (1, -1):
+            kit.ell(Sm, (s * sw * 0.55, -dp * 0.80, T_ - 0.05 * k), (0.035 * k, 0.03 * k, 0.035 * k), d["pin"])
     if d.get("shawl"):
         kit.ell(Sm, (0, 0.0, T_ - 0.03 * k), (sw + 0.06 * k, dp + 0.07 * k, 0.12 * k), d["shawl"])
         kit.ell(Sm, (0, -dp - 0.03 * k, T_ - 0.17 * k), (0.10 * k, 0.05 * k, 0.12 * k), d["shawl"])
         kit.cone(Sm, (0, dp * 0.8, T_ - 0.05 * k), (0, dp + 0.03 * k, max(0.25 * T_, floor_rel)), sw * 0.9, sw + 0.04 * k,
                  d["shawl"], squash=0.4)
+    hat = d.get("hat")
+    if hat and hat[0] == "hood":       # the hood's shoulder cape
+        kit.ell(Sm, (0, 0.01 * k, T_ - 0.01 * k), (sw + 0.05 * k, dp + 0.06 * k, 0.12 * k), hat[1])
+    if hat and hat[0] == "wimple":     # the cloth wrapped round the neck and chin
+        kit.ell(Sm, (0, -0.01 * k, T_ + 0.06 * k), (0.115 * k, 0.105 * k, 0.10 * k), hat[1])
 
     # ---- arms (spine frame)
     sh = {s: Vector((s * sw, 0, T_ - ar * 0.8)) for s in (1, -1)}
     hands = {}
     tool = pose.get("tool")
-    if tool:
+    spear = d.get("spear")
+    carry = bool(spear) and not tool and not sit
+    if tool and spear:
+        Sl_inv = Sl.inverted()
+        G, D, G2, back, front = spear_grip(d, tool)
+        hands = {1: Sl_inv @ G, -1: Sl_inv @ G2}
+        add_spear(kit, W, G - D * back, G + D * front, spear, k)
+    elif tool:
         Sl_inv = Sl.inverted()
         H_, hc = d["height"], d["head_c"]
         if tool == "up":
@@ -624,19 +1020,28 @@ def add_villager(kit, W, d, pose):
             D = Vector((0.05, -0.45, -0.85)).normalized()
         G2 = G - D * 0.13 * k
         hands = {1: Sl_inv @ G, -1: Sl_inv @ G2}
-        # haft and stone head (root frame)
+        # haft and head (root frame)
         kit.seg(W, G - D * 0.2 * k, G + D * 0.44 * k, 0.026 * k, "wood", ext=0.3)
-        head = G + D * 0.40 * k
         A = D.cross(Vector((1, 0, 0)))
         A = (A if A.length > 1e-3 else D.cross(Vector((0, 1, 0)))).normalized()
         if A.dot(Vector((0, 0, 1)) if tool == "down" else -FWD) < 0:
             A = -A
-        kit.seg(W, head - A * 0.03 * k, head + A * 0.10 * k, 0.055 * k, "stone", ext=0.5)
+        shape, metal = d.get("tool", ("stone_axe", "stone"))
+        add_tool_head(kit, W, G, D, A, shape, metal, k)
     elif sit:
         Sl_inv = Sl.inverted()
         for s, (hip, knee, ankle, R1, fp) in legs.items():
             kn_root = Vector((knee.x, knee.y + shift, knee.z + pz))
             hands[s] = Sl_inv @ (kn_root + Vector((0, -0.07 * k, 0.07 * k)))
+        if spear:   # propped upright beside the sitter
+            x = sw + 0.16 * k
+            add_spear(kit, W, Vector((x, shift - 0.02 * k, 0.03)), Vector((x - 0.03 * k, shift + 0.08 * k, 1.60 * k)),
+                      spear, k)
+    elif carry:
+        # the spear hand holds still in front of the hip while the other arm swings
+        hands[1] = Vector((sw + 0.03 * k, -0.20 * k, 0.36 * T_))
+    arms = d.get("arms", d["skin"])
+    hand_c = {}
     for s in (1, -1):
         S0 = sh[s]
         if s in hands:
@@ -650,14 +1055,64 @@ def add_villager(kit, W, d, pose):
             R2 = r3('Y', -s * out) @ r3('X', -fwd - bend)
             fdir = R2 @ down
             wrist = elbow + fdir * d["forearm"]
-        kit.seg(Sm, S0, elbow, ar, d["skin"])
-        kit.seg(Sm, elbow, wrist, ar * 0.92, d["skin"])
-        kit.ell(Sm, wrist + fdir * ar * 0.6, (ar * 1.25,) * 3, d["skin"])
+        kit.seg(Sm, S0, elbow, ar, arms)
+        kit.seg(Sm, elbow, wrist, ar * 0.92, arms)
+        hand_c[s] = wrist + fdir * ar * 0.6
+        kit.ell(Sm, hand_c[s], (ar * 1.25,) * 3, d["skin"])
         if d.get("sleeves"):
             kit.ell(Sm, S0 + Vector((0, 0, 0.01)), (ar * 1.6,) * 3, tun)
+    if carry:
+        hr = Sl @ hand_c[1]
+        add_spear(kit, W, Vector((hr.x, hr.y, 0.06 * k)), Vector((hr.x, hr.y, 1.70 * k)), spear, k)
 
     # ---- head (head frame, origin at skull centre)
     add_head(kit, Hm, d)
+
+
+def spear_grip(d, tool):
+    """Spear work frames (root frame): right-hand grip G, shaft direction D (butt -> point),
+    left-hand grip G2, and how far the shaft runs behind and ahead of G."""
+    k, hz = d["k"], d["hip_z"]
+    if tool == "up":      # held ready, upright in front of the chest
+        G = Vector((0.10 * k, -0.24 * k, hz + 0.06 * k))
+        D = Vector((0.05, -0.12, 0.99)).normalized()
+        return G, D, G - D * 0.30 * k, 0.80 * k, 0.82 * k
+    G = Vector((0.10 * k, -0.18 * k, hz + 0.04 * k))   # a downward stab, point forward and low
+    D = Vector((0.05, -0.50, -0.86)).normalized()
+    return G, D, G - D * 0.34 * k, 0.98 * k, 0.62 * k
+
+
+def add_spear(kit, W, butt, point, spear, k):
+    """Shaft from butt to point (root frame) with a spearhead, halberd head or staff knob."""
+    style, metal = spear
+    D = (point - butt).normalized()
+    side = Vector((0.7, -0.7, 0.0))
+    side = (side - D * side.dot(D)).normalized()
+    if style == "staff":
+        kit.seg(W, butt, point, 0.028 * k, "wood", ext=0.2)
+        kit.ell(W, point, (0.045 * k,) * 3, metal)
+        return
+    kit.seg(W, butt, point - D * 0.10 * k, 0.024 * k, "wood", ext=0.2)
+    kit.oell(W, point - D * 0.09 * k, D, side.cross(D), (0.04 * k, 0.014 * k, 0.10 * k), metal)
+    if style == "halberd":
+        p = point - D * 0.28 * k
+        kit.oell(W, p + side * 0.07 * k, D, side.cross(D), (0.075 * k, 0.014 * k, 0.085 * k), metal)
+        kit.cone(W, p, p - side * 0.08 * k, 0.025 * k, 0.004, metal)
+
+
+def add_tool_head(kit, W, G, D, A, shape, ramp, k):
+    """The working end of the tool; haft along D from grip G, A = the blade's side."""
+    head = G + D * 0.40 * k
+    if shape == "stone_axe":
+        kit.seg(W, head - A * 0.03 * k, head + A * 0.10 * k, 0.055 * k, ramp, ext=0.5)
+    elif shape == "axe":
+        kit.oell(W, head + A * 0.06 * k, D, A.cross(D), (0.075 * k, 0.02 * k, 0.075 * k), ramp)
+    elif shape == "hammer":
+        kit.cone(W, head - A * 0.10 * k, head + A * 0.10 * k, 0.05 * k, 0.05 * k, ramp)
+    elif shape == "shovel":
+        kit.oell(W, G + D * 0.56 * k, D, A, (0.085 * k, 0.016 * k, 0.11 * k), ramp)
+    else:
+        raise ValueError(f"unknown tool shape {shape}")
 
 
 def add_head(kit, Hm, d):
@@ -687,6 +1142,349 @@ def add_head(kit, Hm, d):
         kit.ell(Hm, (0, -0.58 * rh, -0.62 * rh), (0.74 * rh, 0.48 * rh, 0.46 * rh), hair)
     elif d.get("beard") == "long":
         kit.ell(Hm, (0, -0.58 * rh, -0.80 * rh), (0.72 * rh, 0.48 * rh, 0.72 * rh), hair)
+    if d.get("hat"):
+        add_hat(kit, Hm, rh, d["hat"])
+
+
+def add_hat(kit, Hm, rh, hat):
+    """Headwear in the head frame (origin at the skull centre, face toward -y)."""
+    style, c = hat[0], hat[1]
+    band = hat[2] if len(hat) > 2 else None
+    R = rh
+    if style == "hood":
+        kit.ell(Hm, (0, 0.30 * R, 0.20 * R), (1.24 * R, 1.22 * R, 1.18 * R), c)
+    elif style in ("coif", "wimple"):
+        kit.ell(Hm, (0, 0.24 * R, 0.18 * R), (1.12 * R, 1.14 * R, 1.12 * R), c)
+    elif style == "cap":
+        kit.ell(Hm, (0, 0.20 * R, 0.44 * R), (1.10 * R, 1.13 * R, 0.92 * R), c)
+    elif style == "flat_cap":     # a flat pancake pulled forward over the brow, and a short peak
+        kit.ell(Hm @ T((0, -0.08 * R, 0.80 * R)) @ r4('X', 10), (0, 0, 0), (1.20 * R, 1.30 * R, 0.38 * R), c)
+        kit.ell(Hm @ T((0, -1.02 * R, 0.52 * R)) @ r4('X', 16), (0, 0, 0), (0.80 * R, 0.42 * R, 0.09 * R), c)
+    elif style == "top_hat":
+        kit.cone(Hm, (0, 0.12 * R, 0.54 * R), (0, 0.12 * R, 0.64 * R), 1.32 * R, 1.32 * R, c, squash=0.92)
+        kit.cone(Hm, (0, 0.10 * R, 0.56 * R), (0, 0.10 * R, 1.88 * R), 0.70 * R, 0.74 * R, c)
+        if band:
+            kit.cone(Hm, (0, 0.10 * R, 0.62 * R), (0, 0.10 * R, 0.88 * R), 0.73 * R, 0.73 * R, band)
+    elif style == "tricorne":
+        kit.ell(Hm, (0, 0.15 * R, 0.70 * R), (0.98 * R, 1.0 * R, 0.62 * R), c)
+        kit.cone(Hm, (0, 0.07 * R, 0.60 * R), (0, 0.07 * R, 0.74 * R), 1.18 * R, 1.18 * R, c)
+        pts = [Vector((0, -1.42 * R, 0.84 * R)), Vector((1.32 * R, 0.84 * R, 0.98 * R)),
+               Vector((-1.32 * R, 0.84 * R, 0.98 * R))]
+        for i in range(3):
+            kit.cone(Hm, pts[i], pts[(i + 1) % 3], 0.19 * R, 0.19 * R, c)
+            kit.ell(Hm, pts[i], (0.20 * R,) * 3, c)
+    elif style == "broad":
+        kit.cone(Hm, (0, 0.10 * R, 0.64 * R), (0, 0.10 * R, 0.74 * R), 1.38 * R, 1.38 * R, c)
+        kit.cone(Hm, (0, 0.10 * R, 0.70 * R), (0, 0.10 * R, 1.55 * R), 0.96 * R, 0.86 * R, c)
+        if band:
+            kit.cone(Hm, (0, 0.10 * R, 0.74 * R), (0, 0.10 * R, 0.96 * R), 0.97 * R, 0.95 * R, band)
+    elif style == "straw":
+        kit.ell(Hm, (0, 0.12 * R, 0.78 * R), (0.98 * R, 1.0 * R, 0.70 * R), c)
+        kit.cone(Hm, (0, 0.12 * R, 0.72 * R), (0, 0.12 * R, 0.54 * R), 1.0 * R, 1.92 * R, c)
+    elif style == "mob_cap":
+        kit.ell(Hm, (0, 0.30 * R, 0.42 * R), (1.18 * R, 1.20 * R, 1.02 * R), c)
+        if band:
+            kit.cone(Hm, (0, 0.24 * R, 0.22 * R), (0, 0.24 * R, 0.40 * R), 1.16 * R, 1.14 * R, band)
+    elif style == "bonnet":
+        kit.ell(Hm, (0, 0.38 * R, 0.28 * R), (1.20 * R, 1.18 * R, 1.16 * R), c)
+        for i in range(9):       # the brim standing proud round the face
+            a = math.radians(-105 + i * 26.25)
+            kit.ell(Hm, (1.16 * R * math.sin(a), -0.98 * R, 0.18 * R + 1.16 * R * math.cos(a)), (0.24 * R,) * 3, c)
+        if band:                 # a ribbon round the crown, tied in a bow under the chin
+            kit.cone(Hm, (0, 0.40 * R, 0.62 * R), (0, 0.42 * R, 0.86 * R), 1.17 * R, 1.11 * R, band)
+            kit.ell(Hm, (0, -0.70 * R, -0.95 * R), (0.30 * R, 0.16 * R, 0.16 * R), band)
+    elif style == "helmet":
+        kit.cone(Hm, (0, 0.12 * R, 0.30 * R), (0, 0.06 * R, 1.75 * R), 1.14 * R, 0.04 * R, c)
+        kit.cone(Hm, (0, 0.12 * R, 0.26 * R), (0, 0.12 * R, 0.46 * R), 1.17 * R, 1.15 * R, band or c)
+        kit.seg(Hm, (0, -1.10 * R, 0.50 * R), (0, -1.06 * R, -0.15 * R), 0.10 * R, c)
+    elif style == "kettle":
+        kit.ell(Hm, (0, 0.10 * R, 0.52 * R), (1.10 * R, 1.12 * R, 0.98 * R), c)
+        kit.cone(Hm, (0, 0.10 * R, 0.50 * R), (0, 0.10 * R, 0.30 * R), 1.08 * R, 1.75 * R, band or c)
+    elif style == "morion":
+        kit.ell(Hm, (0, 0.12 * R, 0.55 * R), (1.08 * R, 1.12 * R, 0.95 * R), c)
+        kit.ell(Hm, (0, 0.12 * R, 1.25 * R), (0.14 * R, 0.95 * R, 0.42 * R), c)
+        kit.ell(Hm, (0, 0.12 * R, 0.42 * R), (1.20 * R, 1.70 * R, 0.12 * R), c)
+        kit.seg(Hm, (0, -1.45 * R, 0.45 * R), (0, -1.80 * R, 0.85 * R), 0.16 * R, c)
+        kit.seg(Hm, (0, 1.65 * R, 0.45 * R), (0, 2.00 * R, 0.85 * R), 0.16 * R, c)
+    elif style == "peaked_cap":
+        kit.cone(Hm, (0, 0.08 * R, 0.42 * R), (0, 0.02 * R, 1.28 * R), 1.06 * R, 1.12 * R, c)
+        kit.cone(Hm, (0, 0.08 * R, 0.40 * R), (0, 0.08 * R, 0.62 * R), 1.09 * R, 1.09 * R, band or c)
+        kit.ell(Hm @ T((0, -0.98 * R, 0.40 * R)) @ r4('X', 18), (0, 0, 0), (0.78 * R, 0.45 * R, 0.08 * R), band or c)
+    else:
+        raise ValueError(f"unknown hat style {style}")
+
+
+# ---------------------------------------------------------------- animals ----
+DOWN = Vector((0, 0, -1))
+
+
+def leg_points(joint, swing, bend, lens, rest, out=0.0, side=1):
+    """Knee and foot of a two-part leg hanging from joint (angles in the world frame)."""
+    fwd = swing + rest[0]
+    S = r3('Y', -side * out)
+    knee = joint + (S @ r3('X', -fwd) @ DOWN) * lens[0]
+    end = knee + (S @ r3('X', -fwd + bend + rest[1]) @ DOWN) * lens[1]
+    return knee, end
+
+
+def quad_dims(a):
+    """Derived sizes of a four-legged kind (body frame: ground under the middle, facing -y)."""
+    d = dict(a)
+    d["chest_c"] = Vector((0, -a["span"] / 2, a["back"] - a["chest"][2]))
+    d["rump_c"] = Vector((0, a["span"] / 2, a["rump_top"] - a["rump"][2]))
+    d["sz"] = d["chest_c"].z - 0.25 * a["chest"][2]       # shoulder joint height
+    d["hz"] = d["rump_c"].z - 0.10 * a["rump"][2]         # hip joint height
+    lf = d["sz"] - a["hoof_r"]
+    d["front_seg"] = (lf * 0.52, lf * 0.48)
+    drop = -leg_points(Vector(), 0, 0, (1, 1), HIND_REST)[1].z
+    lh = (d["hz"] - a["hoof_r"]) / drop
+    d["hind_seg"] = (lh, lh)
+    return d
+
+
+def quad_pose(a, pname):
+    if pname in ANIMAL_WALK:
+        legs = {key: (sw_ * a["stride"], bd * a["lift"]) for key, (sw_, bd) in ANIMAL_WALK[pname].items()}
+        return dict(legs=legs)
+    return ANIMAL_ACTS[a["act"]]
+
+
+def add_quadruped(kit, W, a, pname):
+    pose = quad_pose(a, pname)
+    yS, yH, st = -a["span"] / 2, a["span"] / 2, a["stance"]
+    lp = {key: pose.get("legs", {}).get(key, (0, 0)) for key in ("FR", "FL", "HR", "HL")}
+    pivot = Vector((0, yH, a["hz"]))
+
+    def solve(pitch):
+        P = T(pivot) @ r4('X', -pitch) @ T(-pivot)
+        legs = {}
+        for key in ("FR", "FL", "HR", "HL"):
+            front = key[0] == "F"
+            x = st if key[1] == "R" else -st
+            j = P @ Vector((x, yS, a["sz"])) if front else Vector((x, yH, a["hz"]))
+            sw_, bd, *out = lp[key]
+            knee, end = leg_points(j, sw_, bd, a["front_seg"] if front else a["hind_seg"],
+                                   FRONT_REST if front else HIND_REST, out[0] if out else 0.0,
+                                   1 if x > 0 else -1)
+            legs[key] = (j, knee, end)
+        return P, legs
+
+    pitch = pose.get("pitch", 0)
+    if pitch == "sit":      # tip the body up until the straight front legs reach the ground
+        best = None
+        for p10 in range(0, 851, 5):
+            P, legs = solve(p10 / 10)
+            err = abs(min(legs[k_][2].z for k_ in ("FR", "FL")) - min(legs[k_][2].z for k_ in ("HR", "HL")))
+            if best is None or err < best[0]:
+                best = (err, p10 / 10)
+        pitch = best[1]
+    P, legs = solve(pitch)
+    lift = a["hoof_r"] - min(l[2].z for l in legs.values())
+    L = W @ T((0, 0, lift))          # level frame, feet on the ground (z = -lift is the ground)
+    B = L @ P                        # body frame, tilted by the pose
+    coat = a["coat"]
+    body = a.get("wool", coat)
+    cc, rc = a["chest_c"], a["rump_c"]
+
+    # ---- legs (level frame)
+    for key, (j, knee, end) in legs.items():
+        front = key[0] == "F"
+        kit.seg(L, j, knee, a["leg_r"] * (1.25 if front else 1.55), a.get("upper", coat), ext=0.35)
+        kit.seg(L, knee, end, a["leg_r"] * 0.82, a.get("legs", coat), ext=0.35)
+        h = a["hoof_r"]
+        if a.get("paws"):
+            kit.ell(L, end + Vector((0, -h * 0.55, -h * 0.25)), (h, h * 1.45, h * 0.75), a["hoof"])
+        else:
+            kit.ell(L, end + Vector((0, -h * 0.15, -h * 0.2)), (h * 0.95, h * 1.1, h * 0.8), a["hoof"])
+
+    # ---- body (tilted frame)
+    kit.ell(B, cc, a["chest"], body)
+    kit.ell(B, rc, a["rump"], body)
+    bx, bz = a["belly"]
+    kit.seg(B, cc, rc, bx, body, ext=0.05, squash=bz / bx)
+    ch = a["chest"]
+    if a.get("under"):
+        kit.ell(B, cc + Vector((0, -ch[1] * 0.42, -ch[2] * 0.30)), (ch[0] * 0.72, ch[1] * 0.62, ch[2] * 0.66),
+                a["under"])
+    if a.get("hump"):
+        hm = a["hump"]
+        kit.ell(B, (0, yS + 0.04, a["back"] - hm * 0.55), (ch[0] * 0.62, hm * 1.4, hm), coat)
+    if a.get("saddle"):
+        kit.seg(B, (0, yS + 0.02, a["back"] - 0.035), (0, yH - 0.04, a["rump_top"] - 0.035), ch[0] * 0.78,
+                a["saddle"], ext=0.25, squash=0.55)
+    if a.get("wool"):
+        rng = random.Random(7)
+        for i in range(28):
+            t = rng.uniform(-0.25, 1.25)
+            th = rng.uniform(-1.9, 1.9)
+            c0 = cc.lerp(rc, t)
+            kit.ell(B, c0 + Vector((math.sin(th) * bx * 0.9, 0, math.cos(th) * bz * 0.9)),
+                    (rng.uniform(0.075, 0.10),) * 3, a["wool"])
+    if a.get("ridge"):
+        for i in range(7):
+            t = i / 6
+            kit.ell(B, (0, yS - 0.14 + t * a["span"] * 0.75, a["back"] + 0.005 - t * 0.07),
+                    (0.035, 0.075, 0.06), a["mane"])
+
+    # ---- neck and head (level frame)
+    nl, nr, na0 = a["neck"]
+    nb = P @ (cc + Vector((0, -ch[1] * 0.55, ch[2] * 0.45)))
+    hp = a["head_pitch"] + pose.get("head", 0)
+    hx, hy, hzr = a["head"]
+    sl, sx, sz_ = a["snout"]
+
+    def head_c(na):
+        return nb + Vector((0, -math.cos(math.radians(na)), math.sin(math.radians(na)))) * nl
+
+    if pose.get("neck") == "ground":     # lower the neck until the nose reaches the grass
+        na = min(range(-89, 61), key=lambda n: abs(
+            (head_c(n) + r3('X', hp) @ Vector((0, -(hy + sl), -hzr * 0.3))).z - (0.05 - lift)))
+    else:
+        na = na0 + pose.get("neck", 0)
+    hc = head_c(na)
+    Hd = L @ T(hc) @ r4('X', hp)
+    kit.seg(L, nb, hc, nr, body if a.get("wool") else coat, ext=0.3)
+    face = a.get("face", coat)
+    sr = a.get("snout_ramp", face)
+    kit.ell(Hd, (0, 0, 0), (hx, hy, hzr), face)
+    if a.get("wool"):
+        kit.ell(Hd, (0, hy * 0.15, hzr * 0.72), (hx * 0.95, hy * 0.8, hzr * 0.6), a["wool"])
+    if pose.get("mouth"):
+        hinge = Vector((0, -hy * 0.55, -hzr * 0.30))
+        Up = Hd @ T(hinge) @ r4('X', -10) @ T(-hinge)
+        Lo = Hd @ T(hinge) @ r4('X', 26) @ T(-hinge)
+        kit.ell(Up, (0, -(hy + sl * 0.45), -hzr * 0.22), (sx, sl * 0.62, sz_ * 0.85), sr)
+        kit.ell(Lo, (0, -(hy + sl * 0.35), -hzr * 0.50), (sx * 0.85, sl * 0.55, sz_ * 0.5), sr)
+        kit.ell(Hd, (0, -(hy + sl * 0.3), -hzr * 0.45), (sx * 0.75, sl * 0.5, sz_ * 0.55), "mouth")
+        for s in (1, -1):
+            kit.ell(Up, (s * sx * 0.55, -(hy + sl * 0.85), -hzr * 0.22 - sz_ * 0.72), (0.016, 0.016, 0.03), "white")
+        NF, nz = Up, -hzr * 0.22
+    else:
+        kit.ell(Hd, (0, -(hy + sl * 0.45), -hzr * 0.28), (sx, sl * 0.62, sz_), sr)
+        NF, nz = Hd, -hzr * 0.28
+    if a.get("tusks"):          # boar: a flat snout disc and tusks curling up
+        kit.ell(NF, (0, -(hy + sl * 1.04), nz), (sx * 0.92, 0.03, sz_ * 0.92), a["nose"])
+        for s in (1, -1):
+            kit.cone(NF, (s * sx * 0.75, -(hy + sl * 0.70), nz - sz_ * 0.40),
+                     (s * sx * 1.45, -(hy + sl * 0.95), nz + sz_ * 0.95), 0.03, 0.005, a.get("horn", "bone"))
+    elif a.get("nose"):
+        kit.ell(NF, (0, -(hy + sl * 1.03), nz + sz_ * 0.45), (sx * 0.45, 0.025, sz_ * 0.35), a["nose"])
+    # eyes on the sides of the skull, a little forward
+    ey, ez = -hy * 0.35, hzr * 0.30
+    ex = hx * math.sqrt(max(0.0, 1 - (ey / hy) ** 2 - (ez / hzr) ** 2)) * 0.96
+    for s in (1, -1):
+        kit.ell(Hd, (s * ex, ey, ez), (0.024, 0.026, 0.03), "eye")
+    es, el, ew = a["ears"]
+    er = a.get("ears_ramp", face)
+    up_l = r3('X', -hp * 0.75)           # ears stand roughly upright whatever the head does
+    for s in (1, -1):
+        if es == "point":
+            b = Vector((s * hx * 0.52, hy * 0.20, hzr * 0.70))
+            v = Vector((s * hx * 0.18, el * 0.75, el * 0.45)) if pose.get("ears_back") else \
+                Vector((s * hx * 0.18, hy * 0.10, el))
+            kit.cone(Hd, b, b + up_l @ v, ew, 0.004, er, squash=0.45)
+        elif es == "side":
+            kit.seg(Hd, (s * hx * 0.80, hy * 0.05, hzr * 0.35), (s * (hx + el), hy * 0.15, hzr * 0.20), ew, er,
+                    squash=0.55)
+        elif es == "flop":
+            kit.seg(Hd, (s * hx * 0.80, hy * 0.05, hzr * 0.65), (s * hx * 1.10, -hy * 0.05, hzr * 0.65 - el), ew, er,
+                    squash=0.5)
+        elif es == "round":
+            kit.ell(Hd, (s * hx * 0.70, hy * 0.20, hzr * 0.88), (ew, ew * 0.6, ew), er)
+    hr_ = a.get("horn", "horn")
+    for s in (1, -1):        # horns grow from the top of the skull and curve the world's way up
+        if a.get("horns") == "ox":
+            p0 = Vector((s * hx * 0.55, hy * 0.25, hzr * 0.70))
+            p1 = p0 + up_l @ Vector((s * 0.13, 0.0, 0.03))
+            p2 = p1 + up_l @ Vector((s * 0.06, -0.03, 0.17))
+            kit.cone(Hd, p0, p1, 0.048, 0.040, hr_)
+            kit.cone(Hd, p1, p2, 0.040, 0.012, hr_)
+        elif a.get("horns") == "goat":
+            p0 = Vector((s * hx * 0.38, -hy * 0.05, hzr * 0.80))
+            p1 = p0 + up_l @ Vector((s * 0.02, 0.06, 0.13))
+            p2 = p1 + up_l @ Vector((s * 0.03, 0.13, -0.02))
+            kit.cone(Hd, p0, p1, 0.034, 0.026, hr_)
+            kit.cone(Hd, p1, p2, 0.026, 0.008, hr_)
+    if a.get("beard"):
+        kit.seg(Hd, (0, -(hy + sl * 0.55), -hzr * 0.28 - sz_ * 0.8), (0, -(hy + sl * 0.25), -hzr * 0.28 - sz_ - 0.13),
+                0.034, face, ext=0.3)
+    if a.get("mane") and not a.get("ridge"):
+        n = Vector((0, -math.cos(math.radians(na)), math.sin(math.radians(na))))
+        perp = Vector((0, math.sin(math.radians(na)), math.cos(math.radians(na))))
+        for i in range(7):
+            kit.ell(L, nb + n * nl * (0.05 + i * 0.15) + perp * nr * 0.85, (nr * 0.42, nr * 0.6, nr * 0.6), a["mane"])
+        kit.ell(Hd, (0, hy * 0.10, hzr * 0.85), (hx * 0.5, hy * 0.35, hzr * 0.4), a["mane"])
+
+    # ---- tail (tilted frame)
+    ts, tl, tr = a["tail"]
+    tuft = a.get("tuft", coat)
+    Tf = B @ T((0, yH + a["rump"][1] * 0.92, rc.z + a["rump"][2] * 0.30)) @ r4('X', pose.get("tail", 0))
+    if ts == "tuft":
+        p1, p2 = Vector((0, 0.06, -0.10)), Vector((0, 0.10, -tl))
+        kit.seg(Tf, (0, 0, 0), p1, tr, coat, ext=0.3)
+        kit.seg(Tf, p1, p2, tr * 0.85, coat, ext=0.3)
+        kit.ell(Tf, p2, (tr * 2.0, tr * 2.0, tr * 3.0), tuft)
+    elif ts == "long":
+        p1, p2 = Vector((0, 0.15, -0.06)), Vector((0, 0.24, -tl))
+        kit.seg(Tf, (0, 0, 0), p1, tr, tuft, ext=0.3)
+        kit.seg(Tf, p1, p2, tr * 1.25, tuft, ext=0.2)
+    elif ts == "bushy":
+        p1, p2 = Vector((0, 0.16, -0.16)), Vector((0, 0.24, -tl))
+        kit.seg(Tf, (0, 0, 0), p1, tr * 0.9, coat, ext=0.3)
+        kit.seg(Tf, p1, p2, tr * 1.1, coat, ext=0.25)
+        kit.ell(Tf, p2 + Vector((0, 0.01, 0.02)), (tr * 0.8,) * 3, tuft)
+    elif ts == "curl":
+        p1, p2 = Vector((0, 0.05, tl * 0.6)), Vector((0, -0.08, tl * 0.85))
+        kit.seg(Tf, (0, 0, 0), p1, tr, coat, ext=0.3)
+        kit.seg(Tf, p1, p2, tr * 0.9, coat, ext=0.3)
+    elif ts == "stub":
+        kit.ell(Tf, (0, 0.02, 0.01), (tr, tr, tr * 1.2), body)
+    elif ts == "flag":
+        kit.seg(Tf, (0, 0, 0), (0, 0.04, tl), tr, coat, ext=0.3, squash=0.6)
+
+
+# the hen's legs per pose: (swing deg, foot raised m) for the screen-right and screen-left leg
+HEN_LEGS = {"idle": ((0, 0), (0, 0)), "walk0": ((24, 0), (-18, 0)), "walk1": ((0, 0), (12, 0.05)),
+            "walk2": ((-18, 0), (24, 0)), "walk3": ((12, 0.05), (0, 0)), "act": ((6, 0), (-4, 0))}
+
+
+def add_hen(kit, W, a, pname):
+    F = W @ scale4(a["scale"], a["scale"], a["scale"])
+    hip_h = 0.17
+    feet = {}
+    for s, (sw_, up) in zip((1, -1), HEN_LEGS[pname]):
+        hip = Vector((s * 0.045, 0.01, hip_h))
+        feet[s] = (hip, hip + (r3('X', -sw_) @ DOWN) * (hip_h - up))
+    lift = 0.012 - min(f.z for h, f in feet.values())
+    L = F @ T((0, 0, lift))
+    act = pname == "act"
+    pivot = Vector((0, 0.01, hip_h))
+    P = T(pivot) @ r4('X', -ANIMAL_ACTS["peck"]["pitch"] if act else 0) @ T(-pivot)
+    B = L @ P
+    coat = a["coat"]
+    for s, (hip, foot) in feet.items():
+        kit.seg(L, hip, foot, 0.022, a["beak"], ext=0.2)
+        kit.ell(L, foot + Vector((0, -0.03, 0)), (0.026, 0.05, 0.012), a["beak"])
+    kit.ell(B, (0, 0.02, 0.25), (0.105, 0.155, 0.115), coat)
+    kit.ell(B, (0, -0.075, 0.26), (0.095, 0.09, 0.10), coat)
+    for s in (1, -1):
+        kit.ell(B, (s * 0.092, 0.035, 0.265), (0.03, 0.11, 0.065), coat)
+    kit.oell(B, (0, 0.15, 0.37), (0, 0.48, 0.88), (1, 0, 0), (0.075, 0.035, 0.11), a["tail_ramp"])
+    nb = P @ Vector((0, -0.08, 0.30))
+    if act:
+        hc, hp = Vector((0, -0.22, 0.075 - lift)), 70
+    else:
+        bob = -0.015 if pname in ("walk0", "walk2") else 0.0
+        hc, hp = Vector((0, -0.115 + bob, 0.40)), 0
+    kit.seg(L, nb, hc, 0.05, coat, ext=0.3)
+    Hd = L @ T(hc) @ r4('X', hp)
+    kit.ell(Hd, (0, 0, 0), (0.055, 0.06, 0.06), coat)
+    for i in range(3):
+        kit.ell(Hd, (0, -0.03 + 0.028 * i, 0.058 + (0.01 if i == 1 else 0)), (0.016, 0.02, 0.026), a["comb"])
+    kit.ell(Hd, (0, -0.045, -0.05), (0.016, 0.014, 0.024), a["comb"])
+    kit.cone(Hd, (0, -0.05, -0.005), (0, -0.10, -0.012), 0.02, 0.003, a["beak"])
+    for s in (1, -1):
+        kit.ell(Hd, (s * 0.045, -0.025, 0.012), (0.012, 0.012, 0.014), "eye")
 
 
 # ------------------------------------------------------------------ trees ----
@@ -973,14 +1771,31 @@ def write_json(path, obj):
 
 
 # ------------------------------------------------------------- the sheets ----
-def build_villagers(sc, cam, tmpdir, warnings):
+def age_variants(age):
+    """The villager variants of a later age: Hearth (or GUARD) plus the age's changes."""
+    spec = AGES[age]
+    names = [v["name"] for v in VARIANTS] + [GUARD["name"]]
+    for n in spec["variants"]:
+        assert n in names, f"AGES[{age!r}]: unknown variant {n!r}"
+    out = []
+    for v in VARIANTS + ([GUARD] if GUARD["name"] in spec["variants"] else []):
+        nv = dict(v)
+        nv["tool"] = spec.get("tool", ("stone_axe", "stone"))
+        nv.update(spec["variants"].get(v["name"], {}))
+        out.append(nv)
+    return out
+
+
+def build_villagers(sc, cam, tmpdir, warnings, age=None):
+    variants = VARIANTS if age is None else age_variants(age)
+    name = "villagers" if age is None else f"villagers-{age}"
     fw, fh = VILLAGER_FRAME
     cw, ch = fw + 2 * PAD_PX, fh + 2 * PAD_PX
-    cols, rows = len(VILLAGER_COLUMNS), len(VARIANTS) * len(VILLAGER_DIRS)
+    cols, rows = len(VILLAGER_COLUMNS), len(variants) * len(VILLAGER_DIRS)
     sw, sh = cols * cw, rows * ch
     kit = Kit()
     t = time.time()
-    for vi, v in enumerate(VARIANTS):
+    for vi, v in enumerate(variants):
         d = villager_dims(v)
         for di, (dname, yaw) in enumerate(VILLAGER_DIRS.items()):
             r = vi * len(VILLAGER_DIRS) + di
@@ -988,10 +1803,10 @@ def build_villagers(sc, cam, tmpdir, warnings):
                 # nominal ground point = (16, 44) of the frame; lined up exactly later
                 p = sheet_point(c * cw + PAD_PX + fw / 2, r * ch + PAD_PX + fh - FOOT_PX, sw, sh)
                 add_villager(kit, T(p) @ r4('Z', yaw), d, POSES[pname])
-    print(f"[sprites] villagers: {len(kit.objects)} parts built in {time.time() - t:.1f}s")
+    print(f"[sprites] {name}: {len(kit.objects)} parts built in {time.time() - t:.1f}s")
     t = time.time()
-    rgba4 = render_sheet(sc, cam, sw, sh, tmpdir, "villagers")
-    print(f"[sprites] villagers: rendered {sw * SUPERSAMPLE}x{sh * SUPERSAMPLE} in {time.time() - t:.1f}s")
+    rgba4 = render_sheet(sc, cam, sw, sh, tmpdir, name)
+    print(f"[sprites] {name}: rendered {sw * SUPERSAMPLE}x{sh * SUPERSAMPLE} in {time.time() - t:.1f}s")
     kit.clear()
     cells = split_cells(vote(quantise(rgba4)), rows, cols, ch, cw)
     for r in range(rows):
@@ -1000,25 +1815,74 @@ def build_villagers(sc, cam, tmpdir, warnings):
     # line up each variant so its idle feet end FOOT_PX above the bottom (same shift for all its frames)
     out = np.full((rows * fh, cols * fw), -1, dtype=np.int64)
     stats = []
-    for vi, v in enumerate(VARIANTS):
+    for vi, v in enumerate(variants):
         nd = len(VILLAGER_DIRS)
         low = max(lowest_row(cells[vi * nd + di, 0]) for di in range(nd))
         top = low - (fh - FOOT_PX - 1)
         for di, dname in enumerate(VILLAGER_DIRS):
             r = vi * nd + di
             for c, pname in enumerate(VILLAGER_COLUMNS):
-                win = crop(cells[r, c], top, fh, fw, f"villagers {v['name']} {dname} {pname}", warnings)
+                win = crop(cells[r, c], top, fh, fw, f"{name} {v['name']} {dname} {pname}", warnings)
                 out[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw] = win
         idle_s = out[vi * nd * fh:(vi * nd + 1) * fh, 0:fw]
         stats.append(f"{v['name']}: {lowest_row(idle_s) - highest_row(idle_s) + 1} px tall (idle S); "
                      f"body centre stands {top - PAD_PX} px above the foot line")
     for s in stats:
         print("[sprites]   " + s)
-    write_png(os.path.join(OUT_DIR, "villagers.png"), to_rgba(out))
-    write_json(os.path.join(OUT_DIR, "villagers.json"), {
+    write_png(os.path.join(OUT_DIR, name + ".png"), to_rgba(out))
+    meta = {
         "frameW": fw, "frameH": fh, "ppm": PPM, "pitchDeg": PITCH_DEG, "footPx": FOOT_PX,
-        "columns": VILLAGER_COLUMNS, "dirs": list(VILLAGER_DIRS), "variants": [v["name"] for v in VARIANTS],
+        "columns": VILLAGER_COLUMNS, "dirs": list(VILLAGER_DIRS), "variants": [v["name"] for v in variants],
         "rows": rows,
+    }
+    if age is not None:
+        meta["age"] = age
+    write_json(os.path.join(OUT_DIR, name + ".json"), meta)
+    return out
+
+
+def build_animals(sc, cam, tmpdir, warnings):
+    fw, fh = ANIMAL_FRAME
+    cw, ch = fw + 2 * PAD_PX, fh + 2 * PAD_PX
+    nd = len(ANIMAL_DIRS)
+    cols, rows = len(ANIMAL_COLUMNS), len(ANIMALS) * nd
+    sw, sh = cols * cw, rows * ch
+    kit = Kit()
+    t = time.time()
+    for ki, a in enumerate(ANIMALS):
+        dims = a if a.get("bird") else quad_dims(a)
+        for di, (dname, yaw) in enumerate(ANIMAL_DIRS.items()):
+            r = ki * nd + di
+            for c, pname in enumerate(ANIMAL_COLUMNS):
+                # the ground point lands exactly on (frameW / 2, frameH - ANIMAL_FOOT_PX)
+                p = sheet_point(c * cw + PAD_PX + fw / 2, r * ch + PAD_PX + fh - ANIMAL_FOOT_PX, sw, sh)
+                (add_hen if a.get("bird") else add_quadruped)(kit, T(p) @ r4('Z', yaw), dims, pname)
+    print(f"[sprites] animals: {len(kit.objects)} parts built in {time.time() - t:.1f}s")
+    t = time.time()
+    rgba4 = render_sheet(sc, cam, sw, sh, tmpdir, "animals")
+    print(f"[sprites] animals: rendered {sw * SUPERSAMPLE}x{sh * SUPERSAMPLE} in {time.time() - t:.1f}s")
+    kit.clear()
+    cells = split_cells(vote(quantise(rgba4)), rows, cols, ch, cw)
+    out = np.full((rows * fh, cols * fw), -1, dtype=np.int64)
+    gl = fh - ANIMAL_FOOT_PX                       # ground line row (first row below the ground point)
+    for ki, a in enumerate(ANIMALS):
+        up = down = half = 0
+        for di, dname in enumerate(ANIMAL_DIRS):
+            r = ki * nd + di
+            for c, pname in enumerate(ANIMAL_COLUMNS):
+                win = crop(add_outline(cells[r, c]), PAD_PX, fh, fw, f"animals {a['name']} {dname} {pname}", warnings)
+                out[r * fh:(r + 1) * fh, c * fw:(c + 1) * fw] = win
+                ys, xs = np.nonzero(win >= 0)
+                if len(ys):
+                    up, down = max(up, gl - ys.min()), max(down, ys.max() - gl + 1)
+                    half = max(half, fw / 2 - xs.min(), xs.max() + 1 - fw / 2)
+        print(f"[sprites]   {a['name']}: reaches {up} px above the ground point, {down} px below, "
+              f"{half:.0f} px either side")
+    write_png(os.path.join(OUT_DIR, "animals.png"), to_rgba(out))
+    write_json(os.path.join(OUT_DIR, "animals.json"), {
+        "frameW": fw, "frameH": fh, "ppm": PPM, "pitchDeg": PITCH_DEG, "footPx": ANIMAL_FOOT_PX,
+        "columns": ANIMAL_COLUMNS, "dirs": list(ANIMAL_DIRS), "kinds": [a["name"] for a in ANIMALS],
+        "acts": {a["name"]: a["act"] for a in ANIMALS}, "rows": rows,
     })
     return out
 
@@ -1060,16 +1924,24 @@ def build_trees(sc, cam, tmpdir, warnings):
 
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    only = argv[argv.index("--only") + 1] if "--only" in argv else None
+    only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
+    known = {"villagers", "ages", "animals", "trees"} | set(AGES)
+    if only and not only <= known:
+        sys.exit(f"[sprites] --only takes some of: {', '.join(sorted(known))}")
     t0 = time.time()
     os.makedirs(OUT_DIR, exist_ok=True)
     sc, cam = setup_render()
     warnings, used = [], set()
     with tempfile.TemporaryDirectory(prefix="sprites_") as tmpdir:
-        if only in (None, "villagers"):
+        if only is None or "villagers" in only:
             used |= set(np.unique(build_villagers(sc, cam, tmpdir, warnings)).tolist())
-        if only in (None, "trees"):
+        if only is None or "trees" in only:
             used |= set(np.unique(build_trees(sc, cam, tmpdir, warnings)).tolist())
+        for age in AGES:
+            if only is None or "ages" in only or age in only:
+                used |= set(np.unique(build_villagers(sc, cam, tmpdir, warnings, age)).tolist())
+        if only is None or "animals" in only:
+            used |= set(np.unique(build_animals(sc, cam, tmpdir, warnings)).tolist())
     used.discard(-1)
     if only is None:
         order = sorted(used)

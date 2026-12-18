@@ -3,7 +3,8 @@
 
 import { useEffect, useRef } from 'preact/hooks';
 import { game } from '../game';
-import { currentStep, settleSteps, type Step } from '../tutorial';
+import { currentStep, currentTip, settleSteps, type Step } from '../tutorial';
+import type { GameState } from '../sim/types';
 import { Portrait, isPhone, useGame } from './bits';
 
 type Box = { left: number; right: number; top: number; bottom: number };
@@ -59,7 +60,8 @@ function placeTip(tip: HTMLElement, r: Box | null, beside: Box | null) {
       const vert = (r.top + r.bottom) / 2 > vh / 2 ? [above, below] : [below, above];
       spots = [...vert, [r.left - gap - bw, cy], [r.right + gap, cy]];
     }
-    const fits = ([sx, sy]: [number, number]) => sx >= m && sy >= m && sx + bw <= vw - m && sy + bh <= vh - m;
+    // on a phone the bubble spans the screen and is slid sideways to fit, so only the height matters
+    const fits = ([sx, sy]: [number, number]) => (isPhone() || (sx >= m && sx + bw <= vw - m)) && sy >= m && sy + bh <= vh - m;
     [x, y] = spots.find(fits) ?? spots[0];
   }
   x = Math.max(m, Math.min(vw - bw - m, x));
@@ -70,7 +72,9 @@ function placeTip(tip: HTMLElement, r: Box | null, beside: Box | null) {
 export function Coach() {
   const g = useGame();
   const s = g.s;
-  const step = currentStep(s);
+  const guide = currentStep(s);
+  const step = guide ?? currentTip(s);
+  const isTip = !guide && !!step;
   const ring = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const stepRef = useRef(step);
@@ -118,25 +122,37 @@ export function Coach() {
   }, []);
 
   if (!s || !step) return null;
-  const maud = s.families.find((f) => f.id === 'reed')?.members.find((p) => p.name === 'Maud');
+  const speaker = isTip ? eldest(s) : (() => {
+    const maud = s.families.find((f) => f.id === 'reed')?.members.find((p) => p.name === 'Maud');
+    return { person: maud, name: 'Maud Reed', title: '' };
+  })();
   return (
     <>
       <div class="coach-ring" ref={ring} aria-hidden="true" style={{ display: 'none' }} />
       <div class="coach-tip panel" ref={tip} role="status" aria-live="polite">
         <div class="coach-who">
-          <Portrait person={maud} variant={maud ? undefined : 'old_woman'} scale={2} />
+          <Portrait person={speaker.person} variant={speaker.person ? undefined : 'old_woman'} scale={2} />
           <div>
-            <b>Maud Reed</b>
-            <button class="link" onClick={() => game.endTutorial()}>Skip the guide</button>
+            <b>{speaker.name}{speaker.title && <span class="coach-title"> · {speaker.title}</span>}</b>
+            {isTip
+              ? <button class="link" onClick={() => game.tipSeen('off')}>No more tips</button>
+              : <button class="link" onClick={() => game.endTutorial()}>Skip the guide</button>}
           </div>
         </div>
         <p>{step.text(s)}</p>
         {!step.done && (
           <div class="coach-actions">
-            <button class="primary small" onClick={() => game.seen(step.id)}>Next</button>
+            <button class="primary small" onClick={() => (isTip ? game.tipSeen(step.id) : game.seen(step.id))}>{isTip ? 'Got it' : 'Next'}</button>
           </div>
         )}
       </div>
     </>
   );
+}
+
+/** Who gives the tips after year one: the oldest grown-up in River Bend. */
+function eldest(s: GameState) {
+  let best: { person: GameState['families'][number]['members'][number]; family: string } | null = null;
+  for (const f of s.families) for (const p of f.members) if (p.age >= 16 && (!best || p.age > best.person.age)) best = { person: p, family: f.name };
+  return { person: best?.person, name: best ? `${best.person.name} ${best.family}` : 'The elders', title: 'the eldest' };
 }

@@ -5,64 +5,8 @@
 import * as THREE from 'three';
 import { heightAt, HUT_SITES, PIT_SITE, LONGHOUSE, WOODPILE, RACKS, CANOE, FIRE, STONE, BOULDERS, FIELD, FIELD_SITES } from './world';
 import { thatch, wattle, bark, stone, swatch, C, PPM } from './pixeltex';
-import { GLSL_NOISE } from './util';
-
-/** Shared by every snowy material: how much snow is on the roofs (0..1). */
-export const snowUniform = { value: 0 };
-const SNOW_A = new THREE.Color(C.snow), SNOW_B = new THREE.Color(C.ice);
-
-/** Make a Lambert material collect snow on its upward-facing parts. */
-function snowy(mat: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uSnow = snowUniform;
-    shader.uniforms.uSnowA = { value: SNOW_A };
-    shader.uniforms.uSnowB = { value: SNOW_B };
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWN;')
-      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
-        vec4 wpS = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          wpS = instanceMatrix * wpS;
-        #endif
-        vWPos = (modelMatrix * wpS).xyz;
-        vWN = normalize(mat3(modelMatrix) * objectNormal);`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vWPos;
-        varying vec3 vWN;
-        uniform float uSnow;
-        uniform vec3 uSnowA, uSnowB;
-        ${GLSL_NOISE}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
-        {
-          vec3 pix = floor(vWPos * 24.0);
-          float up = smoothstep(0.25, 0.7, normalize(vWN).y);
-          // snow lies in soft drifts with a few bare patches; edges are pixel-ragged, not speckled
-          float n = vNoise(pix.xz / 24.0 * 1.1 + pix.y * 0.05) * 0.8 + vHash(pix.xz + pix.y) * 0.06;
-          if (up * uSnow * 0.9 > n + 0.1) diffuseColor.rgb = vNoise(pix.xz / 24.0 * 3.0 + pix.y * 0.1) > 0.7 ? uSnowB : uSnowA;
-        }`);
-  };
-  return mat;
-}
-
-/** A pixel texture repeated so one texel is 1/24 m on a surface of the given size (metres). */
-function tiled(base: THREE.Texture, w: number, h: number): THREE.Texture {
-  const t = base.clone();
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set((w * PPM) / 48, (h * PPM) / 48);
-  t.needsUpdate = true;
-  return t;
-}
-
-const lambert = (map: THREE.Texture, snow = true) => {
-  const m = new THREE.MeshLambertMaterial({ map });
-  return snow ? snowy(m) : m;
-};
-
-function shadowed<T extends THREE.Object3D>(o: T): T {
-  o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-  return o;
-}
+import { lambert, tiled, shadowed, glowMat } from './matkit';
+export { snowUniform } from './matkit';
 
 /** How far along something is: not started, going up (0–1), or standing. */
 export type BuildState = { stage: 'none' } | { stage: 'frame'; progress: number } | { stage: 'done' };
@@ -102,7 +46,6 @@ export function buildCamp(): Camp {
   const T = { thatch: thatch(), wattle: wattle(), bark: bark(), stone: stone() };
   const staticObstacles: { x: number; z: number; r: number }[] = [];
   let longhouseDoor!: Camp['longhouseDoor'];
-  const glowMat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(C.flame1).multiplyScalar(0), toneMapped: true });
   const darkMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(C.ink) });
 
   // ── Round huts, one slot per site: empty ground, a frame of poles going up, or a finished hut ──

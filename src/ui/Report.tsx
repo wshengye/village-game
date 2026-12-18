@@ -6,13 +6,16 @@ import { game } from '../game';
 import * as S from '../sim/sim';
 import { WEATHER_WORD } from '../sim/content';
 import type { SeasonIndex } from '../sim/balance';
-import type { Request } from '../sim/types';
+import type { Good, Request } from '../sim/types';
+import { GOODS } from '../sim/ages';
 import { Icon, Portrait, SEASON_TITLE, useGame } from './bits';
 
 const LEDGER: Record<string, string> = {
   fish: 'fish caught', gathered: 'gathered', foraged: 'foraged', hunted: 'hunted', harvest: 'harvest', goats: 'goats’ milk',
   eaten: 'eaten', seed: 'sown as seed', rats: 'spoiled by rats', 'opened stores': 'hot meals', gifts: 'given away', trade: 'paid the trader',
   cut: 'cut', 'odd jobs': 'odd jobs', burned: 'burned', building: 'building', storm: 'storm repairs',
+  milk: 'milk from the herd', wool: 'sheared', spoiled: 'spoiled in store', bear: 'taken by a bear', worn: 'worn out',
+  'worn out': 'worn out',
 };
 
 export function Results() {
@@ -29,6 +32,9 @@ export function Results() {
           <Tile icon="food" label="Food" from={r.food[0]} to={r.food[1]} lines={r.ledger.food} />
           <Tile icon="wood" label="Wood" from={r.wood[0]} to={r.wood[1]} lines={r.ledger.wood} />
           <Tile icon="people" label="People" from={r.people[0]} to={r.people[1]} />
+          {Object.entries(r.goods ?? {}).map(([k, v]) => (
+            <Tile key={k} icon={GOODS[k as Good].icon} label={GOODS[k as Good].name} from={v![0]} to={v![1]} lines={r.ledger[k]} />
+          ))}
         </div>
         <h3>What happened</h3>
         <ol class="moments" data-coach="moments">

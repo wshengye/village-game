@@ -3,7 +3,8 @@
 // Steps follow the year-one story in docs/GDD.md §17. Edit the words freely.
 
 import type { GameState, Moment } from './sim/types';
-import { familyById, pendingCosts } from './sim/sim';
+import { familyById, pendingCosts, canSuggestMatch, matchCandidates } from './sim/sim';
+import { CRAFTS } from './sim/crafts';
 
 export interface Step {
   id: string;
@@ -195,4 +196,44 @@ export function settleSteps(s: GameState): string[] {
   const out: string[] = [];
   for (const st of STEPS) if (!s.tutorial.seen.includes(st.id) && st.done && st.when(s) && st.done(s)) out.push(st.id);
   return out;
+}
+
+// ── First-time tips, after year one ──────────────────────────────────────────
+// Each new system gets one short word from the village's eldest the first time it matters.
+// They wait for "Got it"; "No more tips" turns them all off. Edit the words freely.
+
+const planning = (s: GameState) => s.phase === 'plan' && s.year > 1;
+
+export const TIPS: Step[] = [
+  {
+    id: 'hamlet', when: (s) => planning(s) && s.stage >= 1, target: ['stat:food'],
+    text: () => 'We’re a hamlet now, and our stores are bigger than a camp’s. Bigger stores spoil: damp and rats take a little every day, more in summer. A store pit or a granary keeps food better, and smokers and potters help. The season’s report shows what was lost.',
+  },
+  {
+    id: 'animals', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'animals'), target: ['signs'],
+    text: () => 'Wild animals are about this season. Pens keep the herd safe from wolves; hunters, wardens or dogs out and about keep the harm down. When the animals come, you can send the hunters to drive them off. That’s one of the season’s emergency orders.',
+  },
+  {
+    id: 'newcraft', when: (s) => planning(s) && s.known.some((c) => !!CRAFTS[c]?.from), target: ['book'],
+    text: () => 'Something new in River Bend! Every craft we find goes in the craft book, with the elders’ hints of the pairings still to find. New crafts open new buildings, and the right one opens a new age.',
+  },
+  {
+    id: 'match', when: (s) => planning(s) && canSuggestMatch(s) && matchCandidates(s).length > 0, target: ['match'],
+    text: () => 'You can nudge young people together: one suggested match a season. If they take to each other they marry, and when two families with different crafts marry, their children may start a craft nobody has yet.',
+  },
+  {
+    id: 'goods', when: (s) => planning(s) && Object.values(s.goods).some((v) => v > 0), target: ['stat:goods'],
+    text: () => 'We have goods now as well as food and wood. The crafts make them, better buildings need them, and the trader takes them in trade. They’re in the row under the stores.',
+  },
+  {
+    id: 'age', when: (s) => planning(s) && s.age >= 1, target: ['council'],
+    text: () => 'A new age! Look at the build list: new homes and buildings have opened. The trader brings new things, and the elders read the signs more surely. Each age’s key craft opens the next.',
+  },
+];
+
+/** The first-time tip to show now, if any (never while a year-one step is up). */
+export function currentTip(s: GameState | null): Step | null {
+  if (!s || s.tips.includes('off')) return null;
+  for (const t of TIPS) if (!s.tips.includes(t.id) && t.when(s)) return t;
+  return null;
 }

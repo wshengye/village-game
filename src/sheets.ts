@@ -20,13 +20,42 @@ export interface TreeSheet {
 
 const base = import.meta.env.BASE_URL;
 
-export async function loadVillagers(): Promise<VillagerSheet> {
+/** The villagers' clothes for each age (Hearth wears the first sheet). */
+const AGE_SHEETS = ['villagers', 'villagers-plough', 'villagers-bronze', 'villagers-iron', 'villagers-kingdoms', 'villagers-sail', 'villagers-steam'];
+
+export async function loadVillagers(age = 0): Promise<VillagerSheet> {
+  const name = AGE_SHEETS[age] ?? AGE_SHEETS[0];
   try {
-    const meta = await (await fetch(`${base}sprites/villagers.json`)).json();
-    const tex = await loadSheet(`${base}sprites/villagers.png`);
+    const meta = await (await fetch(`${base}sprites/${name}.json`)).json();
+    const tex = await loadSheet(`${base}sprites/${name}.png`);
     return villagerSheet(tex, meta);
   } catch {
+    if (age > 0) return loadVillagers(0);
     return villagerSheet(...standInVillagers());
+  }
+}
+
+export interface AnimalSheet {
+  tex: THREE.Texture;
+  ppm: number;
+  kinds: string[];
+  frame(kind: string, dir: 'S' | 'N' | 'E', column: string): Frame;
+}
+
+export async function loadAnimals(): Promise<AnimalSheet | null> {
+  try {
+    const m = await (await fetch(`${base}sprites/animals.json`)).json() as { frameW: number; frameH: number; ppm: number; footPx: number; columns: string[]; dirs: string[]; kinds: string[] };
+    const tex = await loadSheet(`${base}sprites/animals.png`);
+    return {
+      tex, ppm: m.ppm, kinds: m.kinds,
+      frame(kind, dir, column) {
+        const row = Math.max(0, m.kinds.indexOf(kind)) * m.dirs.length + Math.max(0, m.dirs.indexOf(dir));
+        const col = Math.max(0, m.columns.indexOf(column));
+        return { x: col * m.frameW, y: row * m.frameH, w: m.frameW, h: m.frameH, ax: m.frameW / 2, ay: m.frameH - m.footPx };
+      },
+    };
+  } catch {
+    return null; // no animals drawn; the game is the same
   }
 }
 

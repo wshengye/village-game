@@ -1,0 +1,34 @@
+{
+ "frameW": 32,
+ "frameH": 48,
+ "ppm": 24,
+ "pitchDeg": 30,
+ "footPx": 4,
+ "columns": [
+  "idle",
+  "walk0",
+  "walk1",
+  "walk2",
+  "walk3",
+  "work0",
+  "work1",
+  "sit"
+ ],
+ "dirs": [
+  "S",
+  "N",
+  "E"
+ ],
+ "variants": [
+  "man",
+  "woman",
+  "old_man",
+  "old_woman",
+  "young_man",
+  "young_woman",
+  "boy",
+  "girl"
+ ],
+ "rows": 24,
+ "age": "bronze"
+}

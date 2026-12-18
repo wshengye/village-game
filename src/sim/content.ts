@@ -1,16 +1,9 @@
-// Words and people: the founding families, the crafts, the elders' signs, the trader's goods, the gifts,
-// and the first year's story. Edit names and lines freely; the numbers live in balance.ts.
+// Words and people: the founding families, settlers, the elders' signs, the trader's goods, the gifts,
+// and the first year's story. Edit names and lines freely; the numbers live in balance.ts,
+// the crafts in crafts.ts and the buildings in structures.ts.
 
-import type { Craft, Family, GiftId, GiftOffer, Person, SeasonEvent, Temperament, TradeId, TradeOffer, Weather } from './types';
+import type { Cost, Craft, Family, GiftId, GiftOffer, Herd, Perks, Person, SeasonEvent, Temperament, Weather } from './types';
 import type { SeasonIndex } from './balance';
-
-export const CRAFTS: Record<Craft, { name: string; one: string; work: string; place: string }> = {
-  wood: { name: 'woodcutters', one: 'woodcutting', work: 'Cut wood', place: 'the west wood' },
-  farm: { name: 'farmers', one: 'farming', work: 'Work the field', place: 'the river field' },
-  fish: { name: 'fishers', one: 'fishing', work: 'Fish', place: 'the river bend' },
-  gather: { name: 'gatherers', one: 'gathering', work: 'Gather', place: 'the meadows and the marsh' },
-  hunt: { name: 'hunters', one: 'hunting', work: 'Hunt', place: 'the west wood' },
-};
 
 /** What the farmers' order means in each season. */
 export const FIELD_WORK = ['Sow the field', 'Tend the field', 'Reap the field', 'Nothing to farm'] as const;
@@ -25,6 +18,7 @@ export const TEMPERAMENTS: Record<Temperament, string> = {
 };
 
 type Seed = Omit<Person, 'id' | 'ill'> & { head?: boolean; spouseOfHead?: boolean };
+export const TEMPERAMENT_IDS = Object.keys(TEMPERAMENTS) as Temperament[];
 export interface FamilySeed {
   id: string; name: string; craft: Craft; skill: number; temperament: Temperament; colour: string; people: Seed[];
 }
@@ -106,12 +100,43 @@ export const SETTLERS: FamilySeed[] = [
       { name: 'Lark', sex: 'f', age: 7 },
     ],
   },
+  {
+    id: 'wright', name: 'Wright', craft: 'build', skill: 3, temperament: 'Proud', colour: '#a3794f',
+    people: [
+      { name: 'Godwin', sex: 'm', age: 38, head: true },
+      { name: 'Aud', sex: 'f', age: 35, spouseOfHead: true },
+      { name: 'Hew', sex: 'm', age: 17 },
+      { name: 'Mae', sex: 'f', age: 15 },
+      { name: 'Tib', sex: 'm', age: 9 },
+    ],
+  },
+  {
+    id: 'delve', name: 'Delve', craft: 'miner', skill: 3, temperament: 'Steady', colour: '#6f7480',
+    people: [
+      { name: 'Orm', sex: 'm', age: 42, head: true },
+      { name: 'Gunna', sex: 'f', age: 40, spouseOfHead: true },
+      { name: 'Sten', sex: 'm', age: 19 },
+      { name: 'Hulda', sex: 'f', age: 16 },
+    ],
+  },
 ];
 
-/** Names for babies and new heads. */
+/** Surnames for new families: couples founding their own, and settlers off the road. */
+export const SURNAMES = [
+  'Croft', 'Weir', 'Holt', 'Sedge', 'Barrow', 'Coppice', 'Fold', 'Wold', 'Banks', 'Marsh', 'Hythe', 'Lea',
+  'Alder', 'Burnet', 'Cotter', 'Dene', 'Fallow', 'Gorse', 'Hazeldine', 'Ings', 'Kettle', 'Linden', 'Mire', 'Nettles',
+  'Osier', 'Pike', 'Quarrel', 'Rook', 'Sallow', 'Teasel', 'Underhill', 'Vetch', 'Withy', 'Yarrow', 'Ashdown', 'Bracken',
+  'Cress', 'Dunmore', 'Elder', 'Fern', 'Grange', 'Heath', 'Ivyleaf', 'Knoll', 'Larch', 'Moss', 'Nook', 'Oakes',
+];
+/** Colours for new families' cards and name tags. */
+export const FAMILY_COLOURS = ['#4b5a8a', '#6b4f7a', '#8a3b3b', '#2d5a36', '#c05a4a', '#3f7f7a', '#9a7b2f', '#7a4a6b', '#5a7a3a', '#b0603a', '#406a9a', '#8a6a5a'];
+
+/** Names for babies, settlers and new heads. */
 export const NAMES = {
-  m: ['Alder', 'Ben', 'Corin', 'Dunn', 'Eamon', 'Finch', 'Gareth', 'Hob', 'Jem', 'Leof', 'Milo', 'Ned', 'Osric', 'Piers', 'Rowan', 'Sim', 'Tobin', 'Wil'],
-  f: ['Agnes', 'Bryony', 'Cora', 'Dilly', 'Edith', 'Fern', 'Greta', 'Hazel', 'Isolde', 'Jenna', 'Kat', 'Mabel', 'Nan', 'Orla', 'Poppy', 'Sorrel', 'Tess', 'Wren'],
+  m: ['Alder', 'Ben', 'Corin', 'Dunn', 'Eamon', 'Finch', 'Gareth', 'Hob', 'Jem', 'Leof', 'Milo', 'Ned', 'Osric', 'Piers', 'Rowan', 'Sim', 'Tobin', 'Wil',
+    'Abel', 'Bertram', 'Cuthbert', 'Dag', 'Egbert', 'Fulk', 'Garth', 'Hamon', 'Ingram', 'Lambert', 'Merrick', 'Noll', 'Odo', 'Ranulf', 'Swain', 'Tybalt', 'Ulric', 'Walt'],
+  f: ['Agnes', 'Bryony', 'Cora', 'Dilly', 'Edith', 'Fern', 'Greta', 'Hazel', 'Isolde', 'Jenna', 'Kat', 'Mabel', 'Nan', 'Orla', 'Poppy', 'Sorrel', 'Tess', 'Wren',
+    'Alys', 'Beatrix', 'Cicely', 'Dulcie', 'Emmot', 'Frideswide', 'Gwen', 'Hawise', 'Ida', 'Joan', 'Lettice', 'Margery', 'Nesta', 'Oriel', 'Petronel', 'Rohese', 'Sibyl', 'Ysolde'],
 };
 
 // ── The elders' signs ─────────────────────────────────────────────────────────
@@ -150,13 +175,40 @@ export const WEATHER_WORD: Record<SeasonIndex, Record<Weather, string>> = {
 
 // ── The travelling trader ─────────────────────────────────────────────────────
 
-export const TRADE: Record<TradeId, Omit<TradeOffer, 'bought'>> = {
-  ox: { id: 'ox', name: 'An ox', detail: 'Pulls a sledge and a crude plough: the Furrows work their field half as fast again.', food: 80, wood: 0 },
-  axes: { id: 'axes', name: 'Bronze-edged axes', detail: 'Woodcutters cut a fifth more wood.', food: 45, wood: 0 },
-  nets: { id: 'nets', name: 'Good nets and hooks', detail: 'Fishers catch a sixth more.', food: 0, wood: 25 },
-  goats: { id: 'goats', name: 'Two milk goats', detail: 'A little milk every day of the year: +1 food a day.', food: 50, wood: 0 },
-  salt: { id: 'salt', name: 'A sack of salt', detail: 'Salted fish and meat through the winter: everyone eats better (+8 mood when winter begins).', food: 30, wood: 0 },
+export interface TradeDef {
+  name: string;
+  detail: string;
+  /** What River Bend pays. */
+  cost: Cost;
+  /** Goods River Bend gets. */
+  gives?: Cost;
+  /** A lasting improvement (bought once). */
+  perk?: keyof Omit<Perks, 'festival'>;
+  /** Animals for the herd. */
+  herd?: Partial<Herd>;
+  /** From which age and stage the trader brings it. */
+  age: number;
+  stage: number;
+}
+
+/** What the trader may bring. Ids are kept in saves: don't rename them. */
+export const TRADE: Record<string, TradeDef> = {
+  ox: { name: 'An ox', detail: 'Pulls a sledge and a crude plough: farmers work their fields half as fast again.', cost: { food: 80 }, perk: 'ox', age: 0, stage: 0 },
+  axes: { name: 'Bronze-edged axes', detail: 'Woodcutters cut a fifth more wood.', cost: { food: 45 }, perk: 'axes', age: 0, stage: 0 },
+  nets: { name: 'Good nets and hooks', detail: 'Fishers catch a sixth more.', cost: { wood: 25 }, perk: 'nets', age: 0, stage: 0 },
+  goats: { name: 'Three milk goats', detail: 'Milk every day of the year. With herders, the herd grows.', cost: { food: 50 }, herd: { goats: 3 }, age: 0, stage: 0 },
+  salt: { name: 'Salt, every year', detail: 'Salted fish and meat through the winter: everyone eats better (+8 mood when winter begins), and stores spoil a fifth less.', cost: { food: 30 }, perk: 'salt', age: 0, stage: 0 },
+  timber: { name: 'Seasoned timber', detail: '30 loads of wood, cut and dried.', cost: { food: 30 }, gives: { wood: 30 }, age: 0, stage: 0 },
+  dogs: { name: 'A pair of guard dogs', detail: 'They guard the stores and the herd: rats and wild animals do half the harm.', cost: { food: 40 }, perk: 'dogs', age: 0, stage: 1 },
+  sheep: { name: 'Four sheep', detail: 'Milk, and wool every spring. Weavers need sheep.', cost: { food: 60 }, herd: { sheep: 4 }, age: 0, stage: 1 },
+  cloth: { name: 'A bolt of cloth', detail: '6 cloth: warm clothes for winter (everyone dressed burns less wood and won’t freeze).', cost: { food: 40 }, gives: { cloth: 6 }, age: 0, stage: 1 },
+  sellWares: { name: 'Sell him wares', detail: 'Pots, furniture and boats: 10 wares for 35 food.', cost: { wares: 10 }, gives: { food: 35 }, age: 0, stage: 1 },
+  sellCloth: { name: 'Sell him cloth', detail: 'He pays well for good cloth: 5 cloth for 40 food.', cost: { cloth: 5 }, gives: { food: 40 }, age: 0, stage: 1 },
+  ore: { name: 'Green copper ore', detail: '15 ore for the smiths.', cost: { food: 40 }, gives: { ore: 15 }, age: 2, stage: 1 },
+  tools: { name: 'A crate of tools', detail: '6 bronze tools: every working hand with a tool works faster.', cost: { food: 60 }, gives: { tools: 6 }, age: 2, stage: 1 },
+  stone: { name: 'A barge of stone', detail: '30 dressed stone for building.', cost: { food: 50 }, gives: { stone: 30 }, age: 2, stage: 1 },
 };
+export type TradeId = keyof typeof TRADE;
 
 // ── Year-end gifts ────────────────────────────────────────────────────────────
 
@@ -168,6 +220,9 @@ export const GIFTS: Record<GiftId, Omit<GiftOffer, 'id' | 'family'>> = {
   dogs: { name: 'A litter of good dogs', detail: 'They guard the stores: rats and animals take half as much.' },
   almanac: { name: "The elders' almanac", detail: 'Years of signs written down: the signs are right 7 times in 10, not 6.' },
   settlers: { name: 'A settler family', detail: 'Hunters from the hills will join you next spring.' },
+  teacher: { name: 'A wandering craftsman', detail: 'Teaches one family a craft River Bend doesn’t have.' },
+  breed: { name: 'A hardy breed', detail: 'Tough mountain stock: the herd shrugs off hard winters, and wolves take half as many.' },
+  map: { name: 'A traveller’s map', detail: 'The valleys beyond the hills, drawn on a hide: the neighbours are known sooner.' },
 };
 
 // ── Year one: the story the tutorial follows ─────────────────────────────────
@@ -185,9 +240,13 @@ export const YEAR_ONE: { weather: Weather[]; events: { kind: SeasonEvent['kind']
   ],
 };
 
+/** A temperament from a name, for people written into the story (so the dice aren't touched). */
+const temperOf = (name: string) => TEMPERAMENT_IDS[[...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % TEMPERAMENT_IDS.length];
+
 export function seedFamily(seed: FamilySeed, nextId: () => number, year: number): Family {
-  const members: Person[] = seed.people.map((p) => ({ id: nextId(), name: p.name, sex: p.sex, age: p.age, ill: 0 }));
+  const members: Person[] = seed.people.map((p) => ({ id: nextId(), name: p.name, sex: p.sex, age: p.age, ill: 0, temper: p.temper ?? temperOf(p.name) }));
   const headIdx = Math.max(0, seed.people.findIndex((p) => p.head));
+  members[headIdx].temper = seed.temperament;
   const spouseIdx = seed.people.findIndex((p) => p.spouseOfHead);
   if (spouseIdx >= 0) {
     members[headIdx].spouse = members[spouseIdx].id;
@@ -196,6 +255,6 @@ export function seedFamily(seed: FamilySeed, nextId: () => number, year: number)
   return {
     id: seed.id, name: seed.name, craft: seed.craft, skill: seed.skill, temperament: seed.temperament,
     headId: members[headIdx].id, members, mood: 60, trust: 50, home: 0, order: null, colour: seed.colour,
-    joinedYear: year, refusals: 0,
+    joinedYear: year, refusals: 0, practice: 0,
   };
 }

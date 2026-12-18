@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'preact/hooks';
 import { game } from '../game';
 import * as S from '../sim/sim';
 import { WEATHER_WORD } from '../sim/content';
+import { AGES, STAGES, GOODS, GOOD_IDS } from '../sim/ages';
+import { isHome } from '../sim/structures';
 import { Icon, SEASON_TITLE, useGame, plural } from './bits';
 import type { SeasonIndex } from '../sim/balance';
 
@@ -15,7 +17,10 @@ export function Hud() {
   const eat = S.dailyFood(s);
   const burn = S.dailyWood(s);
   const people = S.peopleCount(s);
-  const huts = s.buildings.filter((b) => b.kind === 'hut' && b.done).length;
+  const huts = s.buildings.filter((b) => isHome(b.kind) && b.done && !b.ruined).length;
+  const goods = GOOD_IDS.filter((g) => s.goods[g] >= 0.5 || (fc?.goods[g] ?? 0) >= 0.5);
+  const herd = S.herdSize(s);
+  const stageName = STAGES[s.stage].name;
   const housed = s.families.filter((f) => f.home !== S.longhouse(s).id).length;
   const phaseWord = s.phase === 'plan' ? 'The council' : s.phase === 'watch' ? `Day ${Math.min(30, s.day + 1)} of 30` : s.phase === 'results' ? 'The season’s end' : 'The year’s end';
   const days = (n: number, per: number) => (per > 0 ? Math.floor(n / per) : 99);
@@ -31,7 +36,7 @@ export function Hud() {
         <div class="season-sub">
           {phaseWord}
           {s.phase === 'watch' && <span class="weather-chip">{WEATHER_WORD[s.season as SeasonIndex][s.weather[s.season]]}</span>}
-          {s.stage === 'hamlet' && <span class="weather-chip">Hamlet</span>}
+          {(s.stage > 0 || s.age > 0) && <span class="weather-chip" title={`${AGES[s.age].name} age`}>{stageName.charAt(0).toUpperCase() + stageName.slice(1)}{s.age > 0 ? ` · ${AGES[s.age].name}` : ''}</span>}
         </div>
         {s.phase === 'watch' && <DayBar />}
       </div>
@@ -39,7 +44,22 @@ export function Hud() {
         <Stat coach="stat:food" icon="food" label="Food" value={s.food} to={fc?.food} hint={`${foodDays} days at ${Math.round(eat)} a day`} low={foodDays < 8} />
         <Stat coach="stat:wood" icon="wood" label="Wood" value={s.wood} to={fc?.wood} hint={burn > 0 ? `${woodDays} days at ${burn.toFixed(1)} a day` : 'not burning'} low={woodDays < 6} />
         <Stat coach="stat:people" icon="people" label="People" value={people} hint={plural(s.families.length, 'family', 'families')} />
-        <Stat coach="stat:homes" icon="home" label="Huts" value={huts} hint={S.isCrowded(s) ? 'longhouse crowded' : `${housed} of ${s.families.length} housed`} low={S.isCrowded(s)} />
+        <Stat coach="stat:homes" icon="home" label={s.age > 0 ? 'Homes' : 'Huts'} value={huts} hint={S.isCrowded(s) ? 'longhouse crowded' : `${housed} of ${s.families.length} housed`} low={S.isCrowded(s)} />
+        {(goods.length > 0 || herd >= 1) && (
+          <div class="goods-row" data-coach="stat:goods">
+            {herd >= 1 && <span class="good" title={`Herd: ${Math.floor(s.herd.goats)} goats, ${Math.floor(s.herd.sheep)} sheep (room for ${S.herdRoom(s)})`}><Icon name="herd" size={16} />{Math.floor(herd)}</span>}
+            {goods.map((g) => {
+              const to = fc ? Math.round(fc.goods[g]) : null;
+              const v = Math.round(s.goods[g]);
+              return (
+                <span key={g} class="good" title={`${GOODS[g].name}: ${GOODS[g].note}`}>
+                  <Icon name={GOODS[g].icon} size={16} />{v}
+                  {to !== null && to !== v && <span class={`stat-to ${to < v ? 'down' : 'up'}`}>→ {to}</span>}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
     </header>
   );

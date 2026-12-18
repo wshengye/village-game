@@ -24,6 +24,8 @@ export interface Who {
   /** Which field (0, 1, 2) for field work; which hut site for building. */
   field?: number;
   site?: number;
+  /** Where to build, for anything that isn't a hut (a plot's centre and size). */
+  plot?: { x: number; z: number; r: number };
   /** Their home's doorstep (where the ill go in). */
   home?: THREE.Vector3;
   /** A fixed spot (a head's place at the council). */
@@ -56,6 +58,19 @@ export class Villagers {
 
   constructor(private set: BillboardSet, private sheet: VillagerSheet, private camp: Camp) {}
 
+  /** New clothes for a new age: same people, same places. */
+  setSheet(sheet: VillagerSheet): void {
+    this.sheet = sheet;
+    this.set.setTexture(sheet.tex);
+    for (const a of this.agents.values()) a.variant = this.variantIndex(a.who.variant);
+  }
+
+  private variantIndex(v: string): number {
+    const i = this.sheet.variants.indexOf(v);
+    if (i >= 0) return i;
+    return Math.max(0, this.sheet.variants.indexOf(v === 'guard' ? 'man' : v));
+  }
+
   /** Someone's current position, if they're out and about (for name tags and the coach). */
   positionOf(id: number): THREE.Vector3 | null {
     const a = this.agents.get(id);
@@ -71,7 +86,7 @@ export class Villagers {
       if (!a) {
         const start = this.camp.longhouseStep.clone().add(new THREE.Vector3((this.r() - 0.5) * 2, 0, (this.r() - 0.5) * 2));
         a = {
-          who, variant: Math.max(0, this.sheet.variants.indexOf(who.variant)), pos: start, target: start.clone(), faceTo: null, anim: 'idle',
+          who, variant: this.variantIndex(who.variant), pos: start, target: start.clone(), faceTo: null, anim: 'idle',
           walking: false, timer: 0, walked: 0, heading: new THREE.Vector2(0, 1), spotKey: '', hidden: false, goingIn: false,
         };
         this.agents.set(who.id, a);
@@ -79,9 +94,9 @@ export class Villagers {
         if (snap) this.arrive(a);
         continue;
       }
-      const changed = a.who.task !== who.task || a.who.site !== who.site || a.who.field !== who.field || (!!who.spot && !who.spot.equals(a.who.spot ?? new THREE.Vector3(1e9)));
+      const changed = a.who.task !== who.task || a.who.site !== who.site || a.who.field !== who.field || a.who.plot?.x !== who.plot?.x || a.who.plot?.z !== who.plot?.z || (!!who.spot && !who.spot.equals(a.who.spot ?? new THREE.Vector3(1e9)));
       a.who = who;
-      a.variant = Math.max(0, this.sheet.variants.indexOf(who.variant));
+      a.variant = this.variantIndex(who.variant);
       if (changed || snap) {
         this.pick(a);
         if (snap) this.arrive(a);
@@ -113,13 +128,13 @@ export class Villagers {
       case 'hunt': return { key: 'hunt', list: s.hunt, jitter: 3 };
       case 'pit': return { key: 'pit', list: s.pit, jitter: 0.3 };
       case 'build': {
-        const site = HUT_SITES[a.who.site ?? 0];
+        const site = a.who.plot ?? HUT_SITES[a.who.site ?? 0];
         const ring = [0, 1, 2, 3, 4, 5].map((k) => {
           const ang = (k / 6) * Math.PI * 2 + 0.4;
           const x = site.x + Math.cos(ang) * (site.r + 0.9), z = site.z + Math.sin(ang) * (site.r + 0.9);
           return new THREE.Vector3(x, heightAt(x, z), z);
         });
-        return { key: `build${a.who.site}`, list: ring, jitter: 0.2 };
+        return { key: `build${site.x.toFixed(1)},${site.z.toFixed(1)}`, list: ring, jitter: 0.2 };
       }
       case 'inside': return { key: '', list: [this.camp.longhouseStep], jitter: 0.6 };
       case 'home': return { key: '', list: [a.who.home ?? this.camp.longhouseStep], jitter: 0.3 };
@@ -150,7 +165,7 @@ export class Villagers {
     a.faceTo =
       t === 'council' || sitting ? new THREE.Vector3(FIRE[0], 0, FIRE[1]) :
       t === 'chop' || t === 'odd' ? (idx < 2 ? new THREE.Vector3(WOODPILE.x + 1.8, 0, WOODPILE.z + 1.2) : a.target.clone().add(new THREE.Vector3(-2, 0, 0.5))) :
-      t === 'build' ? new THREE.Vector3(HUT_SITES[a.who.site ?? 0].x, 0, HUT_SITES[a.who.site ?? 0].z) :
+      t === 'build' ? (() => { const p = a.who.plot ?? HUT_SITES[a.who.site ?? 0]; return new THREE.Vector3(p.x, 0, p.z); })() :
       t === 'fish' ? nearestRiver(a.target) :
       t === 'pit' ? new THREE.Vector3(PIT_SITE.x, 0, PIT_SITE.z) :
       t === 'field' || t === 'gather' ? a.target.clone().add(new THREE.Vector3(this.r() - 0.5, 0, 1)) : null;
@@ -188,7 +203,8 @@ export class Villagers {
           }
           step.normalize();
           a.heading.lerp(step, Math.min(1, dt * 8)).normalize();
-          const mv = Math.min(dist, speed * dt);
+          // far off (the outer plots, the hunting grounds): they jog there, easing to a walk as they arrive
+          const mv = Math.min(dist, speed * (1 + Math.min(2, Math.max(0, (dist - 10) / 12))) * dt);
           a.pos.x += a.heading.x * mv;
           a.pos.z += a.heading.y * mv;
           a.walked += mv;

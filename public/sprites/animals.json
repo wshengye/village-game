@@ -1,0 +1,43 @@
+{
+ "frameW": 64,
+ "frameH": 64,
+ "ppm": 24,
+ "pitchDeg": 30,
+ "footPx": 12,
+ "columns": [
+  "idle",
+  "walk0",
+  "walk1",
+  "walk2",
+  "walk3",
+  "act"
+ ],
+ "dirs": [
+  "S",
+  "N",
+  "E"
+ ],
+ "kinds": [
+  "ox",
+  "goat",
+  "sheep",
+  "dog",
+  "wolf",
+  "bear",
+  "boar",
+  "horse",
+  "hen"
+ ],
+ "acts": {
+  "ox": "graze",
+  "goat": "graze",
+  "sheep": "graze",
+  "dog": "sit",
+  "wolf": "lunge",
+  "bear": "rear",
+  "boar": "charge",
+  "horse": "graze",
+  "hen": "peck"
+ },
+ "rows": 27
+}

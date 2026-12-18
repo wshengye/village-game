@@ -3,9 +3,11 @@
 
 import { useEffect, useRef } from 'preact/hooks';
 import * as S from '../sim/sim';
-import { BALANCE as B } from '../sim/balance';
-import { CRAFTS, FIELD_WORK, SETTLERS, TEMPERAMENTS } from '../sim/content';
-import type { Family, Order, Request, GameState } from '../sim/types';
+import { FIELD_WORK, TEMPERAMENTS } from '../sim/content';
+import { CRAFTS, idleIn } from '../sim/crafts';
+import { STRUCTURES, structureName, isHome } from '../sim/structures';
+import { GOODS } from '../sim/ages';
+import type { Family, Order, Request, GameState, Good } from '../sim/types';
 import { Icon, Meter, Portrait, SEASON_TITLE, hands, useGame, plural } from './bits';
 
 export function Council() {
@@ -31,6 +33,12 @@ export function Council() {
       </div>
       <div class="council-body" ref={list}>
         <Signs s={s} />
+        {s.year > 1 && (
+          <div class="council-tools">
+            <button class="ghost small" data-coach="book" onClick={() => g.openModal('book')}><Icon name="book" size={18} /> Craft book</button>
+            <button class="ghost small" data-coach="match" disabled={!S.canSuggestMatch(s)} title={S.canSuggestMatch(s) ? 'Suggest who should marry whom' : 'One suggestion a season'} onClick={() => g.openModal('match')}><Icon name="rings" size={18} /> Suggest a match</button>
+          </div>
+        )}
         <section class="group-block">
           <h3>The families</h3>
           {s.families.map((f) => <FamilyCard key={f.id} f={f} />)}
@@ -64,8 +72,14 @@ function Signs({ s }: { s: GameState }) {
 
 /** What the family's craft order is called this season. */
 function craftVerb(s: GameState, f: Family): string {
-  return f.craft === 'farm' ? FIELD_WORK[s.season] : f.craft === 'gather' && s.season === 3 ? 'Gather (nothing in winter)' : CRAFTS[f.craft].work;
+  const c = CRAFTS[f.craft];
+  if (!c) return 'Work';
+  if (c.does === 'field') return FIELD_WORK[s.season];
+  if (idleIn(f.craft, s.season)) return `${c.work} (nothing in ${SEASON_TITLE[s.season].toLowerCase()})`;
+  return c.work;
 }
+
+const homeName = (s: GameState, f: Family) => structureName(s.buildings.find((b) => b.id === f.home)?.kind ?? 'hut').toLowerCase();
 
 function FamilyCard({ f }: { f: Family }) {
   const g = useGame();
@@ -79,18 +93,14 @@ function FamilyCard({ f }: { f: Family }) {
   const pick = (order: Order | null) => g.order(f.id, order);
   const others = s.families.filter((x) => x !== f && x.order?.kind !== 'rest' && x.order?.kind !== 'help');
   const projects = S.projects(s);
-  const usedSites = s.buildings.filter((b) => b.kind === 'hut').length;
-  const canHut = usedSites < 10 && !projects.some((p) => p.kind === 'hut');
-  const canPit = !s.buildings.some((b) => b.kind === 'pit');
-  const canField = s.buildings.filter((b) => b.kind === 'field').length < 2 && !projects.some((p) => p.kind === 'field');
+  // one of each kind at a time: finish what's started first
+  const options = S.buildOptions(s).filter((x) => x.ok && !projects.some((p) => p.kind === x.kind && !p.ruined));
   const startBuild = () => {
     const mine = o?.kind === 'build' ? o.building : undefined;
     if (mine !== undefined) return;
     const open = projects[0];
     if (open) g.build(f.id, open.kind, open.id);
-    else if (canHut) g.build(f.id, 'hut');
-    else if (canPit) g.build(f.id, 'pit');
-    else if (canField) g.build(f.id, 'field');
+    else if (options.length) g.build(f.id, (options.find((x) => isHome(x.kind)) ?? options[0]).kind);
   };
   const startHelp = () => {
     if (o?.kind === 'help') return;
@@ -102,7 +112,7 @@ function FamilyCard({ f }: { f: Family }) {
       <header class="family-top" onClick={() => { g.focus = g.focus === f.id ? null : f.id; g.changed(); }}>
         <Portrait person={head} scale={2} />
         <div class="family-names">
-          <h4>{S.TheFamily(f)} <span class="craft">{CRAFTS[f.craft].name} · skill {f.skill}</span></h4>
+          <h4>{S.TheFamily(f)} <span class="craft">{CRAFTS[f.craft]?.name ?? f.craft} · skill {f.skill}</span></h4>
           <p>{head.name}, {head.age} · <span title={TEMPERAMENTS[f.temperament]}>{f.temperament}</span> · {plural(f.members.length, 'person', 'people')}, {hands(S.familyHands(f))} hands</p>
         </div>
       </header>
@@ -111,16 +121,17 @@ function FamilyCard({ f }: { f: Family }) {
         <Meter label="Trust" value={f.trust} title={`Trust ${Math.round(f.trust)}: how they feel about you. Low mood and low trust together and they may leave.`} />
       </div>
       <p class="family-notes">
-        {crowded ? <span class="note warn">Sleeps in the longhouse{S.isCrowded(s) ? ', crowded' : ''}</span> : <span class="note">Has a hut</span>}
+        {crowded ? <span class="note warn">Sleeps in the longhouse{S.isCrowded(s) ? ', crowded' : ''}</span> : <span class="note">Has a {homeName(s, f)}</span>}
+        {!crowded && S.overcrowded(f) && <span class="note warn">{f.members.length} under one roof</span>}
         {ill.map((p) => <span key={p.id} class="note bad">{p.name} is ill</span>)}
-        {f.promisedHut && <span class="note">Promised the next hut</span>}
+        {f.promisedHut && <span class="note">Promised the next {s.year === 1 ? 'hut' : 'home'}</span>}
       </p>
       {g.focus === f.id && (
         <p class="members">{f.members.map((p) => `${p.name} ${p.age}${p.ill ? ' (ill)' : ''}`).join(' · ')}</p>
       )}
       <div class="orders" role="radiogroup" aria-label={`Order for ${S.theFamily(f)}`}>
         <button role="radio" aria-checked={kind === 'work'} data-coach={`order:${f.id}:work`} onClick={() => pick({ kind: 'work' })}>{craftVerb(s, f)}</button>
-        <button role="radio" aria-checked={kind === 'build'} data-coach={`order:${f.id}:build`} onClick={startBuild} disabled={!projects.length && !canHut && !canPit && !canField}>Build</button>
+        <button role="radio" aria-checked={kind === 'build'} data-coach={`order:${f.id}:build`} onClick={startBuild} disabled={!projects.length && !options.length}>Build</button>
         <button role="radio" aria-checked={kind === 'help'} data-coach={`order:${f.id}:help`} onClick={startHelp} disabled={!others.length}>Help</button>
         <button role="radio" aria-checked={kind === 'rest'} data-coach={`order:${f.id}:rest`} onClick={() => pick({ kind: 'rest' })}>Rest</button>
       </div>
@@ -128,12 +139,16 @@ function FamilyCard({ f }: { f: Family }) {
         <div class="sub-orders">
           {projects.map((b) => (
             <button key={b.id} aria-pressed={o.building === b.id} onClick={() => g.build(f.id, b.kind, b.id)}>
-              {b.kind === 'hut' ? 'Hut' : b.kind === 'pit' ? 'Store pit' : 'New field'}{b.work > 0 ? ` (${Math.round((b.work / B.build[b.kind as 'hut'].work) * 100)}% done)` : ''}
+              {b.ruined ? 'Rebuild the ' + structureName(b.kind).toLowerCase() : b.kind === 'field' ? 'New field' : structureName(b.kind)}{b.work > 0 ? ` (${Math.round(S.buildShare(b) * 100)}% done)` : ''}
+              {!S.materialsReady(s, b) && <small class="warn">needs {S.costText(Object.fromEntries(Object.entries(S.costLeft(b)).filter(([k]) => k !== 'wood')))}</small>}
             </button>
           ))}
-          {canHut && <button data-coach={`build:${f.id}:hut`} onClick={() => g.build(f.id, 'hut')}>New hut <small>{B.build.hut.wood} wood</small></button>}
-          {canPit && <button onClick={() => g.build(f.id, 'pit')}>Store pit <small>{B.build.pit.wood} wood</small></button>}
-          {canField && <button onClick={() => g.build(f.id, 'field')}>Clear a field <small>no wood</small></button>}
+          {options.map((x) => (
+            <button key={x.kind} data-coach={`build:${f.id}:${x.kind}`} title={STRUCTURES[x.kind].effect} onClick={() => g.build(f.id, x.kind)}>
+              {x.kind === 'field' ? 'Clear a field' : x.kind === 'pit' ? 'Store pit' : `New ${structureName(x.kind).toLowerCase()}`}
+              <small>{Object.keys(STRUCTURES[x.kind].cost).length ? S.costText(STRUCTURES[x.kind].cost) : 'no wood'}</small>
+            </button>
+          ))}
         </div>
       )}
       {o?.kind === 'help' && (
@@ -155,7 +170,9 @@ function outcome(s: GameState, f: Family, fc: S.Forecast | null): string {
   const o = f.order!;
   const made = fc?.made[f.id];
   const food = Math.round(made?.food ?? 0), wood = Math.round(made?.wood ?? 0);
-  const extra = [food > 0 ? `+${food} food` : '', wood > 0 ? `+${wood} wood` : ''].filter(Boolean).join(', ');
+  const goods = Object.entries(made?.goods ?? {}).filter(([, n]) => (n ?? 0) >= 0.5).map(([g, n]) => `+${Math.round(n ?? 0)} ${GOODS[g as Good].name.toLowerCase()}`);
+  const extra = [food > 0 ? `+${food} food` : '', wood > 0 ? `+${wood} wood` : '', ...goods].filter(Boolean).join(', ');
+  const def = CRAFTS[f.craft];
   if (o.kind === 'rest') return 'No work this season. Mood +10, and the ill mend faster.';
   if (o.kind === 'help') {
     const t = S.familyById(s, o.family);
@@ -164,7 +181,7 @@ function outcome(s: GameState, f: Family, fc: S.Forecast | null): string {
   if (o.kind === 'build') {
     const b = s.buildings.find((x) => x.id === o.building);
     if (!b) return 'Nothing to build.';
-    const name = b.kind === 'hut' ? 'The hut' : b.kind === 'pit' ? 'The store pit' : 'The new field';
+    const name = b.kind === 'field' ? 'The new field' : `The ${structureName(b.kind).toLowerCase()}`;
     const done = fc?.log.find((m) => m.building === b.id);
     const share = fc?.builds.find((x) => x.id === b.id);
     if (share?.done && done) return `${name} should be finished around day ${done.day + 1}${extra ? `, then back to their craft (${extra})` : ''}.`;
@@ -172,6 +189,17 @@ function outcome(s: GameState, f: Family, fc: S.Forecast | null): string {
     return `${name}.`;
   }
   // working their craft
+  if (def?.does === 'herd') {
+    const n = Math.floor(S.herdSize(s)), room = S.herdRoom(s);
+    return n < 1 ? 'Out on the hills catching wild goats to start a herd: slow going.' : `Tends the herd (${n} of ${room} room): half as much milk again${n < room ? ', and it grows' : '; build a pen for more room'}.`;
+  }
+  if (def?.does === 'guard') return 'Keeps watch: wild animals and raiders do far less harm.';
+  if (def?.does === 'build') {
+    const b = S.autoProject(s);
+    if (b) return `Gets on with the ${b.kind === 'field' ? 'new field' : structureName(b.kind).toLowerCase()}${def.builds ? ` (${def.builds}× as fast as anyone)` : ''}.`;
+    return extra ? `Nothing waiting to be built, so they make things: about ${extra}.` : 'Nothing waiting to be built: odd jobs only. Start a building and they’ll get on with it.';
+  }
+  if (def?.workplace && (def.bare ?? 0.5) <= 0 && !S.hasBuilt(s, def.workplace)) return `Can’t work without a ${structureName(def.workplace).toLowerCase()}: odd jobs only. Build one first.`;
   if (f.craft === 'farm') {
     if (s.season === 0) return `Sows ${Math.round((fc?.sown ?? 0) * 100)}% of the field${s.fieldArea > 1 ? 's' : ''}.`;
     if (s.season === 1) return `Tends ${Math.round((fc?.tended ?? 0) * 100)}% of the field, and forages with spare hands${food ? ` (+${food} food)` : ''}.`;
@@ -181,19 +209,19 @@ function outcome(s: GameState, f: Family, fc: S.Forecast | null): string {
     }
     return 'Nothing to farm in winter: odd jobs only (a little kindling). Help another family instead?';
   }
-  if (f.craft === 'gather' && s.season === 3) return 'Nothing to gather under the snow: odd jobs only. Help another family instead?';
-  return extra ? `About ${extra} this season.` : 'Little to show this season.';
+  if (idleIn(f.craft, s.season)) return `Nothing to do in ${SEASON_TITLE[s.season].toLowerCase()}: odd jobs only. Help another family instead?`;
+  const slow = def?.workplace && !S.hasBuilt(s, def.workplace) ? ` (slow without a ${structureName(def.workplace).toLowerCase()})` : '';
+  return extra ? `About ${extra} this season${slow}.` : `Little to show this season${slow}.`;
 }
 
 function RequestCard({ r }: { r: Request }) {
   const g = useGame();
   const s = g.s!;
   const fam = r.from ? S.familyById(s, r.from) : undefined;
-  const settler = r.kind === 'settlers' ? SETTLERS.find((x) => x.id === r.data?.seed) : undefined;
   return (
     <article class={`request ${r.answer ? 'answered' : ''}`} data-coach={`request:${r.kind}`}>
       <div class="request-top">
-        {fam ? <Portrait person={S.headOf(fam)} /> : <Portrait variant={settler ? 'man' : 'man'} />}
+        {fam ? <Portrait person={S.headOf(fam)} /> : <Portrait variant="man" />}
         <p class="say">{r.text}</p>
       </div>
       <div class="choices">
@@ -213,11 +241,11 @@ function Trader({ s }: { s: GameState }) {
   return (
     <section class="group-block trader" data-coach="trader">
       <h3>The travelling trader</h3>
-      <p class="hint">A boat has come up the river with goods to swap. Paid when the season begins.</p>
+      <p class="hint">{s.season === 2 ? 'A boat has come up the river with goods to swap.' : 'The river traders are back with goods to swap.'} Paid when the season begins.</p>
       {s.trader!.map((t) => (
         <button key={t.id} class="trade" aria-pressed={t.bought} onClick={() => g.trade(t.id)}>
           <span class="trade-name">{t.name}</span>
-          <span class="trade-cost">{t.food ? `${t.food} food` : ''}{t.food && t.wood ? ' + ' : ''}{t.wood ? `${t.wood} wood` : ''}</span>
+          <span class="trade-cost">{S.costText(t.cost)}{t.gives ? ` → ${S.costText(t.gives)}` : ''}</span>
           <small>{t.detail}</small>
         </button>
       ))}
@@ -254,11 +282,10 @@ function Forecast() {
         {runsOut && <p class="fc-warn"><Icon name="warn" size={16} /> Food runs out around day {runsOut.day + 1}.</p>}
         {fieldIdle && <p class="fc-warn"><Icon name="warn" size={16} /> Nobody is {s.season === 0 ? 'sowing' : 'reaping'} the field.</p>}
         {cold && <p class="fc-warn"><Icon name="warn" size={16} /> The woodpile runs out around day {cold.day + 1}.</p>}
-        {(cost.food > 0 || cost.wood > 0) && <p class="fc-note">Answers and trades cost {[cost.food ? `${cost.food} food` : '', cost.wood ? `${cost.wood} wood` : ''].filter(Boolean).join(' and ')}.</p>}
+        {Object.values(cost).some((n) => (n ?? 0) > 0) && <p class="fc-note">Answers and trades cost {S.costText(cost)}.</p>}
         {!can && (
           <p class="fc-warn">
-            <Icon name="warn" size={16} /> You can’t afford all of that:{' '}
-            {[cost.food > s.food ? `${cost.food} food, and you have ${Math.floor(s.food)}` : '', cost.wood > s.wood ? `${cost.wood} wood, and you have ${Math.floor(s.wood)}` : ''].filter(Boolean).join('; ')}. Take something back.
+            <Icon name="warn" size={16} /> You can’t afford all of that: you’re {S.shortfall(s)} short. Take something back.
           </p>
         )}
         {noOrder.length > 0 && <p class="fc-note">{noOrder.map((f) => S.TheFamily(f)).join(', ')} have no order: they’ll work their craft.</p>}

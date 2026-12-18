@@ -38,9 +38,45 @@ export const HUT_SITES: { x: number; z: number; r: number }[] = [
   { x: 1.5, z: 17.5, r: 2.0 },
   { x: -6.0, z: 15.5, r: 2.0 },
   { x: -12.0, z: 14.5, r: 2.0 },
+  // as River Bend grows, homes spread south and west
+  { x: 8.5, z: 24.5, r: 2.1 }, { x: 5, z: 29, r: 2.1 }, { x: -15, z: 25.5, r: 2.1 }, { x: 12, z: 29, r: 2.1 },
+  { x: 23.5, z: 21.5, r: 2.1 }, { x: -26.5, z: 18, r: 2.1 }, { x: 30.5, z: 32, r: 2.1 }, { x: -27.5, z: 37, r: 2.1 },
+  { x: 38, z: 26.5, r: 2.1 }, { x: -20.5, z: 42, r: 2.1 }, { x: 3, z: 47, r: 2.1 }, { x: -40, z: -25.5, r: 2.1 },
+  { x: 36.5, z: 32.5, r: 2.1 }, { x: 32.5, z: 38, r: 2.1 }, { x: 16, z: 47.5, r: 2.1 }, { x: -22.5, z: 47, r: 2.1 },
+  { x: 43, z: 30.5, r: 2.1 }, { x: 2.5, z: 53, r: 2.1 }, { x: -17.5, z: 51, r: 2.1 }, { x: -4, z: 54, r: 2.1 },
+  { x: -11.5, z: 54, r: 2.1 },
 ];
 /** The store pit: a lined pit under a low thatched cap, beside the longhouse. */
 export const PIT_SITE = { x: 3.6, z: -12.2, r: 1.3 };
+
+/** A place a building can stand. */
+export interface Plot { x: number; z: number; r: number }
+/**
+ * Where each kind of building can go (see `plot` in sim/structures.ts), in the order they're used.
+ * A building's `site` is its index in its kind's list. Homes use HUT_SITES; fields use FIELD_SITES.
+ */
+export const PLOTS: Record<'home' | 'big' | 'centre' | 'river' | 'hill', Plot[]> = {
+  home: HUT_SITES,
+  /** Stores, pens, wells, workshops: the first is the store pit's hollow beside the longhouse. */
+  big: [
+    PIT_SITE,
+    { x: -23.5, z: 26.5, r: 3 }, { x: -20.5, z: 35, r: 3 }, { x: -29.5, z: 30.5, r: 3 }, { x: 17, z: 40, r: 3 },
+    { x: 24.5, z: 39.5, r: 3 }, { x: -3.5, z: 47.5, r: 3 }, { x: -11.5, z: 47.5, r: 3 }, { x: 9.5, z: 48, r: 3 },
+    { x: -28, z: 43.5, r: 3 }, { x: 22.5, z: 46.5, r: 3 }, { x: 30.5, z: 45, r: 3 }, { x: 39, z: 38.5, r: 3 },
+    { x: 9.5, z: 55.5, r: 3 }, { x: 18, z: 54.5, r: 3 }, { x: -27.5, z: 51.5, r: 3 }, { x: 26, z: 53.5, r: 3 },
+    { x: 48, z: 35, r: 3 }, { x: 38, z: 46.5, r: 3 }, { x: -1, z: 60.5, r: 3 }, { x: -19.5, z: 57.5, r: 3 },
+    { x: -12, z: 60.5, r: 3 }, { x: 46, z: 42.5, r: 3 }, { x: 6.5, z: 63.5, r: 3 },
+  ],
+  /** The green west of the camp: shrine, market, great hall, college. */
+  centre: [{ x: -19, z: 7.5, r: 4.2 }, { x: -22, z: -2, r: 4.2 }, { x: -20, z: -12, r: 4.2 }, { x: -18.5, z: 18.5, r: 4.2 }],
+  /** On the bank: mills, the harbour, the waterworks. */
+  river: [{ x: 24, z: 14.5, r: 3.2 }, { x: 32, z: 23, r: 3.2 }, { x: -29.5, z: -15, r: 3.2 }, { x: -34, z: -22.5, r: 3.2 }],
+  /** Terraces cut into the west hills: mines, the quarry, collieries. */
+  hill: [{ x: -31, z: 3.5, r: 3.2 }, { x: -31, z: 13, r: 3.2 }, { x: -34, z: -6, r: 3.2 }, { x: -31.5, z: 23, r: 3.2 }, { x: -39.5, z: 8, r: 3.2 }],
+};
+/** The bridge over the river, north-east of the camp, and the flood bank along the first field's low corner. */
+export const BRIDGE = { x: 21, z: -12, angle: 0.75, length: 14 };
+export const FLOODBANK: [number, number][] = [[19, -5], [22, 1], [23, 8]];
 /** The shared longhouse where everyone gathers in a hard winter. */
 export const LONGHOUSE = { x: -4, z: -12.5, length: 10, width: 4.6, angle: 0.18 };
 /** Woodpile and chopping stump, on the forest side. */
@@ -51,7 +87,11 @@ export const CANOE = { x: 14.5, z: -14.6, angle: 0.55 };
 /** The first field: low ground inside the bend, east of the camp. Its north-east corner floods in spring. */
 export const FIELD = { x0: 9, z0: -4, x1: 20, z1: 9 };
 /** Where more fields can be cleared, in order. The first is the field above. */
-export const FIELD_SITES = [FIELD, { x0: 8, z0: 12.5, x1: 19, z1: 21 }, { x0: -10, z0: 20, x1: 1, z1: 28 }];
+export const FIELD_SITES = [
+  FIELD, { x0: 8, z0: 12.5, x1: 19, z1: 21 }, { x0: -10, z0: 20, x1: 1, z1: 28 },
+  // drained ground to the south, for the Plough age and after
+  { x0: -16, z0: 34, x1: -5, z1: 43 }, { x0: 0, z0: 34, x1: 11, z1: 43 }, { x0: 16, z0: 26, x1: 27, z1: 35 },
+];
 /** A standing stone marking the camp, and a few boulders. */
 export const STONE = { x: 2.8, z: -8.2 }; // off to the side, clear of the path to the longhouse door
 export const BOULDERS: [number, number, number][] = [[-18, -10, 1.3], [16, 15, 1.0], [-24, 12, 1.6], [26, -22, 1.2], [-9, 19, 0.9]];
@@ -113,8 +153,29 @@ export function lowShare(): number {
   return c.filter((k) => k.low).length / c.length;
 }
 
-/** Ground height at a point. */
+/** Ground height at a point, with a level pad under every building plot. */
 export function heightAt(x: number, z: number): number {
+  let h = baseHeight(x, z);
+  for (const p of padList()) {
+    const d = Math.abs(x - p.x) + Math.abs(z - p.z);
+    if (d > p.r * 1.42 + 3) continue;
+    const k = smoothstep(p.r + 0.4, p.r + 2.6, Math.hypot(x - p.x, z - p.z));
+    if (k < 1) h = lerp(p.h, h, k);
+  }
+  return h;
+}
+let pads: { x: number; z: number; r: number; h: number }[] | null = null;
+function padList() {
+  if (!pads) {
+    pads = [];
+    for (const kind of ['home', 'big', 'centre', 'hill'] as const) {
+      for (const p of PLOTS[kind]) if (p !== PIT_SITE && !HUT_SITES.slice(0, 10).includes(p)) pads.push({ ...p, h: baseHeight(p.x, p.z) });
+    }
+  }
+  return pads;
+}
+
+function baseHeight(x: number, z: number): number {
   let h = PLAIN + (fbm(x / 22, z / 22, 4, 3) - 0.5) * 1.2;
   // Forest hills to the west.
   h += smoothstep(-16, -62, x) * (8 + fbm(x / 14, z / 14, 3, 9) * 6);
@@ -148,6 +209,13 @@ export function heightAt(x: number, z: number): number {
 /** Ground cover types. The order matches the tiles in the ground texture. */
 export const enum Ground { Grass = 0, Meadow = 1, Path = 2, Bank = 3, Field = 4, Rock = 5, Marsh = 6, Snow = 7 }
 
+/** Firm ground round every building plot, with a ragged edge: the marsh and its reeds keep clear of it. */
+export function onDryPlot(x: number, z: number): boolean {
+  const edge = 2.5 + fbm(x / 4, z / 4, 2, 91) * 1.6;
+  for (const list of Object.values(PLOTS)) for (const h of list) if (Math.hypot(x - h.x, z - h.z) < h.r + edge) return true;
+  return false;
+}
+
 export function groundAt(x: number, z: number, slope: number): Ground {
   const d = riverDist(x, z);
   if (d < RIVER_HALF + 1.3) return Ground.Bank;
@@ -155,7 +223,7 @@ export function groundAt(x: number, z: number, slope: number): Ground {
   if (slope > 0.75) return Ground.Rock;
   if (Math.hypot(x - FIRE[0], z - FIRE[1]) < 4.2) return Ground.Path;
   if (pathDist(x, z) < 0.75 + fbm(x / 3, z / 3, 2, 5) * 0.5) return Ground.Path;
-  if (z > 26 && fbm(x / 9, z / 9, 3, 33) > 0.47) return Ground.Marsh;
+  if (z > 26 && fbm(x / 9, z / 9, 3, 33) > 0.47 && !onDryPlot(x, z)) return Ground.Marsh;
   if (z < -40 && fbm(x / 7, z / 7, 3, 41) > 0.62) return Ground.Rock;
   return fbm(x / 11, z / 11, 3, 55) > 0.56 ? Ground.Meadow : Ground.Grass;
 }
@@ -173,8 +241,7 @@ export function plants(): Plant[] {
     if (Math.hypot(x, z) < 15 + r) return true; // the clearing
     if (riverDist(x, z) < RIVER_HALF + 1.2) return true;
     for (const F of FIELD_SITES) if (x > F.x0 - 2 && x < F.x1 + 2 && z > F.z0 - 2 && z < F.z1 + 2) return true;
-    for (const h of HUT_SITES) if (Math.hypot(x - h.x, z - h.z) < h.r + 2.5) return true;
-    if (Math.hypot(x - PIT_SITE.x, z - PIT_SITE.z) < 3) return true;
+    for (const list of Object.values(PLOTS)) for (const h of list) if (Math.hypot(x - h.x, z - h.z) < h.r + 2.5) return true;
     if (pathDist(x, z) < 1.6) return true;
     return false;
   };
@@ -189,7 +256,7 @@ export function plants(): Plant[] {
         out.push({ kind: 'reeds', variant: 'a', x: jx, z: jz, scale: 0.8 + r * 0.5 });
         continue;
       }
-      if (jz > 26 && r < 0.35) { out.push({ kind: 'reeds', variant: 'a', x: jx, z: jz, scale: 0.8 + r * 0.6 }); continue; }
+      if (jz > 26 && r < 0.35 && !onDryPlot(jx, jz)) { out.push({ kind: 'reeds', variant: 'a', x: jx, z: jz, scale: 0.8 + r * 0.6 }); continue; }
       if (blocked(jx, jz, 0)) continue;
       const west = smoothstep(-12, -34, jx);
       const north = smoothstep(-34, -60, jz);

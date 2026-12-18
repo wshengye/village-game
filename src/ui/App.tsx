@@ -10,6 +10,7 @@ import { Council } from './Council';
 import { WatchBar, Toasts } from './Watch';
 import { Results, YearEnd, Title, Over } from './Report';
 import { Coach } from './Coach';
+import { CraftBook, Matchmaker, News } from './Families';
 
 export function App() {
   const g = useGame();
@@ -21,12 +22,15 @@ export function App() {
       {s && <Hud />}
       {s?.phase === 'plan' && <Tags />}
       {s?.phase === 'plan' && <Council />}
+      {s?.phase === 'plan' && g.modal === 'book' && <CraftBook />}
+      {s?.phase === 'plan' && g.modal === 'match' && <Matchmaker />}
       {s?.phase === 'watch' && <WatchBar />}
       <Toasts />
       {s?.phase === 'results' && <Results />}
       {s?.phase === 'yearEnd' && <YearEnd />}
       {s?.phase === 'over' && <Over />}
       {s && <Menu />}
+      {g.news.length > 0 && <News />}
       <Coach />
       <div class={`fade ${g.fading ? 'on' : ''}`} aria-hidden="true" />
     </>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>River Bend · building gallery</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #15111c; color: #e6dcc3; font: 12px/1.35 system-ui, sans-serif; }
+      canvas { display: block; touch-action: none; }
+      #bar { position: fixed; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: calc(100vw - 16px); z-index: 2; }
+      #bar button, #bar select { background: #2e2230cc; color: #e6dcc3; border: 1px solid #47323a; border-radius: 4px; padding: 3px 8px; font: inherit; cursor: pointer; }
+      #bar button.on { background: #d9702e; color: #1b1420; }
+      #bar input[type=range] { width: 120px; }
+      #info { position: fixed; left: 8px; bottom: 8px; background: #1b1420cc; padding: 4px 8px; border-radius: 4px; z-index: 2; }
+      .lbl { position: fixed; transform: translate(-50%, -100%); white-space: nowrap; pointer-events: none; color: #fff; font-weight: 600; font-size: 11px; text-shadow: 0 1px 2px #000, 0 0 3px #000; z-index: 1; }
+      body.clean .lbl, body.clean #bar, body.clean #info { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="info"></div>
+    <script type="module" src="/src/gallery.ts"></script>
+  </body>
+</html>

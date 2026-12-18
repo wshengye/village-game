@@ -1,11 +1,22 @@
 // The shape of a saved game. Everything is plain data so a game can be saved, loaded and replayed.
+// Crafts, buildings, goods and ages are ids into the tables in crafts.ts, structures.ts and ages.ts.
 
 import type { SeasonIndex } from './balance';
 
-export type Craft = 'wood' | 'farm' | 'fish' | 'gather' | 'hunt';
+/** A craft id from crafts.ts ('wood', 'farm', 'potter', 'engineer', …). */
+export type Craft = string;
+/** A building kind from structures.ts ('hut', 'granary', 'factory', …). */
+export type BuildingKind = string;
+/** Goods kept in the common store besides food and wood (see GOODS in ages.ts). */
+export type Good = 'stone' | 'ore' | 'tools' | 'cloth' | 'wares' | 'coin' | 'coal';
+/** Anything that can be paid: food, wood or a good. */
+export type Cost = Partial<Record<'food' | 'wood' | Good, number>>;
+
 export type Temperament = 'Steady' | 'Ambitious' | 'Cautious' | 'Proud' | 'Generous' | 'Restless';
 export type Weather = 'mild' | 'normal' | 'hard';
 export type Phase = 'plan' | 'watch' | 'results' | 'yearEnd' | 'over';
+/** Camp → hamlet → village → town → capital (index into STAGES). */
+export type Stage = 0 | 1 | 2 | 3 | 4;
 
 export interface Person {
   id: number;
@@ -16,6 +27,14 @@ export interface Person {
   ill: number;
   /** Their husband or wife, if married. */
   spouse?: number;
+  /** Mother and father, when born in the valley (for the family tree). */
+  parents?: [number, number];
+  /** The family they were born into, if not this one. */
+  bornTo?: string;
+  /** Away at a place of learning (no work), until this year. */
+  schoolUntil?: number;
+  /** Their own nature: when they head the family, it becomes the family's temperament. */
+  temper?: Temperament;
 }
 
 /** One order per head per season. Orders carry over. */
@@ -32,12 +51,14 @@ export interface Family {
   craft: Craft;
   /** 1–5 in their craft. */
   skill: number;
+  /** Seasons of steady work since the last skill gain (practice makes masters). */
+  practice: number;
   temperament: Temperament;
   headId: number;
   members: Person[];
   mood: number;
   trust: number;
-  /** Building they sleep in (the longhouse until they have a hut). */
+  /** Building they sleep in (the longhouse until they have a home). */
   home: number;
   order: Order | null;
   /** Colour on cards and name tags. */
@@ -45,22 +66,27 @@ export interface Family {
   joinedYear: number;
   /** Requests refused one after another (Proud heads remember). */
   refusals: number;
-  /** The next hut was promised to them. */
+  /** The next home was promised to them. */
   promisedHut?: boolean;
+  /** A grudge from a swayed heir choice or a refused match: lowers trust recovery. */
+  grudge?: number;
 }
 
-export type BuildingKind = 'longhouse' | 'hut' | 'pit' | 'field';
 export interface Building {
   id: number;
   kind: BuildingKind;
-  /** Which site in the valley it stands on (see world.ts). */
+  /** Which plot in the valley it stands on (see PLOTS in world.ts), or -1 for the longhouse. */
   site: number;
-  /** Hand-days of work done, and wood paid in so far. */
+  /** Hand-days of work done so far, and what's been paid in. */
   work: number;
-  woodPaid: number;
+  paid: Cost;
   done: boolean;
-  /** The family that lives there (huts). */
+  /** The family that lives there (homes); for homes holding several families, the first. */
   owner: string | null;
+  /** Burned or wrecked: needs rebuilding (work and half the cost again). */
+  ruined?: boolean;
+  /** Year it was finished. */
+  built?: number;
 }
 
 export interface Field {
@@ -69,6 +95,8 @@ export interface Field {
   sownLow: number;
   /** Share of the summer tending done (0–1). */
   tended: number;
+  /** Share of this year's land that is freshly broken ground, sown for the first time (0–1). */
+  fresh?: number;
   /** Food waiting in the field when the harvest starts. */
   ripe: number;
   /** Share brought in (0–1). */
@@ -77,6 +105,8 @@ export interface Field {
   frosted: boolean;
   /** Share lost to the frost (0–1). */
   lost: number;
+  /** Share of the ripe crop trampled or eaten (boars, birds), 0–1. */
+  trampled: number;
 }
 
 export type SeasonEvent =
@@ -87,7 +117,13 @@ export type SeasonEvent =
   | { kind: 'storm'; day: number }
   | { kind: 'blizzard'; day: number; days: number }
   | { kind: 'cold'; day: number; days: number }
-  | { kind: 'ill'; day: number; person: number };
+  | { kind: 'ill'; day: number; person: number }
+  | { kind: 'wolves'; day: number; days: number }
+  | { kind: 'bear'; day: number }
+  | { kind: 'boars'; day: number; days: number }
+  | { kind: 'fever'; day: number }
+  | { kind: 'fire'; day: number; building: number }
+  | { kind: 'raid'; day: number; size: number; from: string };
 
 /** Something worth telling: shown as it happens and summed up in the season's report. */
 export interface Moment {
@@ -101,13 +137,13 @@ export interface Moment {
   family?: string;
   /** Pause the watch for this one (big events). */
   stop?: boolean;
-  /** For the tutorial coach: which kind of event this was. */
-  /** The building it's about (when one is finished). */
+  /** The building it's about (when one is finished or burns). */
   building?: number;
+  /** Which kind of event this was (for the coach, reactions and drawing). */
   tag?: string;
 }
 
-/** A warning from the elders' signs for the coming season (and a vaguer one further off). */
+/** A warning for the coming season (and a vaguer one further off): the elders' signs, scouts' reports, tracks. */
 export interface Warning {
   season: SeasonIndex;
   predicts: Weather;
@@ -115,22 +151,27 @@ export interface Warning {
   /** How sure the elders are, 0–1. */
   sure: number;
   further: boolean;
+  /** Not weather: animals, raiders, fever. */
+  kind?: 'weather' | 'animals' | 'raiders' | 'fever';
 }
 
 export interface Choice {
   id: string;
   label: string;
   detail: string;
-  food?: number;
-  wood?: number;
+  cost?: Cost;
 }
+
+export type RequestKind =
+  | 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools'
+  | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp';
 
 export interface Request {
   id: number;
-  /** The family asking, or null for outsiders (settlers). */
+  /** The family asking, or null for outsiders (settlers, neighbours). */
   from: string | null;
   who: string;
-  kind: 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools';
+  kind: RequestKind;
   text: string;
   options: Choice[];
   answer: string | null;
@@ -138,23 +179,24 @@ export interface Request {
   data?: Record<string, unknown>;
 }
 
-export type TradeId = 'ox' | 'axes' | 'nets' | 'goats' | 'salt';
 export interface TradeOffer {
-  id: TradeId;
+  /** Id into TRADE in content.ts. */
+  id: string;
   name: string;
   detail: string;
-  food: number;
-  wood: number;
+  cost: Cost;
+  gives?: Cost;
   bought: boolean;
 }
 
-export type GiftId = 'master' | 'goats' | 'festival' | 'seed' | 'dogs' | 'almanac' | 'settlers';
+export type GiftId = 'master' | 'goats' | 'festival' | 'seed' | 'dogs' | 'almanac' | 'settlers' | 'teacher' | 'breed' | 'map';
 export interface GiftOffer {
   id: GiftId;
   name: string;
   detail: string;
-  /** For the travelling master: which family they teach. */
+  /** For the travelling master: which family they teach. For a teacher: the craft. */
   family?: string;
+  craft?: Craft;
 }
 
 export interface Perks {
@@ -168,6 +210,8 @@ export interface Perks {
   /** A yearly festival at the start of this season. */
   festival: SeasonIndex | null;
   salt: boolean;
+  /** Hardy breed: herds survive hard winters and wolves better. */
+  breed: boolean;
 }
 
 /** A promise made in answer to a request, checked later. */
@@ -179,10 +223,8 @@ export interface Promise {
   year: number;
 }
 
-export interface Ledger {
-  food: Record<string, number>;
-  wood: Record<string, number>;
-}
+/** Where each good came from and went to this season: good → source → amount. */
+export type Ledger = Record<string, Record<string, number>>;
 
 export interface Reaction {
   family: string;
@@ -199,6 +241,8 @@ export interface Report {
   food: [number, number];
   wood: [number, number];
   people: [number, number];
+  /** Other goods: [start, end]. */
+  goods: Partial<Record<Good, [number, number]>>;
   ledger: Ledger;
   moments: Moment[];
   reactions: Reaction[];
@@ -206,8 +250,27 @@ export interface Report {
   headline: string;
 }
 
+/** The village's herd: goats and sheep (herders), oxen (bought). */
+export interface Herd {
+  goats: number;
+  sheep: number;
+  oxen: number;
+}
+
+/** Someone who has died, kept for the family tree and the chronicle. */
+export interface PastPerson {
+  id: number;
+  name: string;
+  sex: 'm' | 'f';
+  family: string;
+  born: number;
+  died: number;
+  parents?: [number, number];
+  spouse?: number;
+}
+
 export interface GameState {
-  version: 1;
+  version: number;
   seed: number;
   /** Random number state, so a game replays the same way. */
   rng: number;
@@ -218,11 +281,20 @@ export interface GameState {
   day: number;
   food: number;
   wood: number;
+  goods: Record<Good, number>;
+  /** 0 Hearth … 6 Steam (see AGES). */
+  age: number;
+  stage: Stage;
   families: Family[];
   buildings: Building[];
   field: Field;
-  /** How many fields are farmed this year (new ones join at the start of spring). */
+  /** How much land is farmed this year, in "river fields" (bigger with ploughs). */
   fieldArea: number;
+  /** Soil in good heart, 0–1 (Village stage on): farming year after year wears it down. */
+  soil: number;
+  herd: Herd;
+  /** Crafts the village has had: the craft book. */
+  known: Craft[];
   /** This year's weather, drawn at the start of spring. Hidden: the player sees only the signs. */
   weather: Weather[];
   events: SeasonEvent[];
@@ -233,28 +305,45 @@ export interface GameState {
   perks: Perks;
   bell: boolean;
   uses: number;
+  /** Emergency orders active right now (banks raised, all hands to the fire, …). */
+  active: string[];
   /** This season's moments so far. */
   log: Moment[];
   ledger: Ledger;
-  /** What each family made this season (food, wood, hand-days of building or field work). */
-  made: Record<string, { food: number; wood: number; work: number }>;
+  /** What each family made this season (food, wood, goods, hand-days of building or field work). */
+  made: Record<string, { food: number; wood: number; work: number; goods?: Partial<Record<Good, number>> }>;
   /** Mood of each family when the season began, for the report. */
   moodAtStart: Record<string, number>;
   foodAtStart: number;
   woodAtStart: number;
+  goodsAtStart: Record<Good, number>;
   peopleAtStart: number;
   report: Report | null;
   gifts: GiftOffer[] | null;
   giftChosen: GiftId | null;
-  /** Couples waiting for a free hut to found their own family. */
+  /** Couples waiting for a free home to found their own family. */
   couples: { a: number; b: number; fromA: string; fromB: string }[];
-  stage: 'camp' | 'hamlet';
   chronicle: { year: number; season: SeasonIndex; text: string }[];
   nextId: number;
   tutorial: { on: boolean; seen: string[] };
   /** Families that have left or died out, for the chronicle. */
   gone: string[];
+  /** People who have died, for the family tree. */
+  past: PastPerson[];
   /** Days the food or wood ran out this season (for reactions). */
   hungryDays: number;
   coldDays: number;
+  /** Year × 4 + season when a match was last suggested (one a season). */
+  matchAsked: number;
+  /** First-time tips already shown for new systems (spoilage, animals, new ages…). */
+  tips: string[];
+  /** Trouble decided when the season is planned (so warnings can come first): animals now, raiders and fever later. */
+  coming: Threat[];
+}
+
+/** Trouble on its way this season. */
+export interface Threat {
+  kind: 'wolves' | 'bear' | 'boars' | 'raid' | 'fever';
+  /** Did anyone see the signs? */
+  warned: boolean;
 }

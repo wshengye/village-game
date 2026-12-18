@@ -16,13 +16,7 @@ export const BALANCE = {
   /** Working hands by age: adults count 1, youths and elders half, young children nothing. */
   hands: { youthFrom: 12, adultFrom: 16, elderFrom: 60, youth: 0.5, elder: 0.5 },
 
-  /** What one working hand makes in a day, by season. */
-  rate: {
-    wood: [1.0, 0.9, 0.9, 0.5], // loads of wood (winter: short days, deep snow)
-    fish: [2.2, 3.2, 2.2, 0.7], // food (winter: through the ice)
-    gather: [1.6, 2.0, 2.4, 0], // food (nothing to gather under snow)
-    hunt: [1.6, 1.6, 1.8, 1.2], // food
-  },
+  // What each craft makes in a day is in crafts.ts (makes × rate × skill × mood × tools).
   /** Working outside your own craft (helping another family, or fetching your own timber) gets this share. */
   helpShare: 0.75,
   /** Hands with nothing to do for their order pick up odd jobs: kindling, in loads of wood per hand. */
@@ -33,8 +27,10 @@ export const BALANCE = {
   moodWork: { below: 40, slow: 0.8, above: 75, fast: 1.1 },
 
   field: {
-    /** Food at harvest from the whole field in a normal year, sown and tended in full. */
-    yield: 800,
+    /** Food at harvest from the whole field in a normal year, sown and tended in full, once the soil is worked in. */
+    yield: 1000,
+    /** Freshly broken ground gives less its first year (the camp's first field included). */
+    newGround: 0.8,
     /** Seed grain taken from the stores to sow the whole field. */
     seed: 25,
     /** Hand-days to sow the whole field (spring). */
@@ -49,13 +45,7 @@ export const BALANCE = {
     summer: { mild: 1.1, normal: 1, hard: 0.8 },
   },
 
-  /** What each building costs: loads of wood, then hand-days of work. */
-  build: {
-    hut: { wood: 40, work: 60 },
-    pit: { wood: 12, work: 30 },
-    /** Clearing scrub and turning the sod for another field (sown the next spring). */
-    field: { wood: 0, work: 50 },
-  },
+  // What each building costs and how long it takes is in structures.ts.
 
   firewood: {
     /** Loads burned per lived-in home per day, by season. The longhouse burns double when two or more families share it. */
@@ -119,12 +109,76 @@ export const BALANCE = {
 
   /** Births: a couple of 18–40 with mood of 50 or more, per season. */
   birth: 0.12,
+  /** Children younger than this never die, whatever happens (hunger, cold, sickness, fire, raids). */
+  childSafe: 12,
+  /** Lean times: no babies in a season anyone went hungry, and fewer (× factor) while the stores hold under `days` days' eating. */
+  birthLean: { days: 30, factor: 0.35 },
   /** Settlers: chance a family asks to join at the start of spring or autumn (from year two). */
   settlers: 0.4,
   /** Marriage proposals: chance per season once two young adults of different families could wed. */
   marriage: 0.3,
 
-  /** People needed to grow from a camp into a hamlet (and a store pit must stand). */
+  // ── Families for real (from year two) ──────────────────────────────────────
+
+  /** A family this big is crowded even in its own home (mood falls), until grown children marry out. */
+  crowdedFamily: 10,
+  /** A head steps down from this age (half the time each year, always from +5). */
+  stepDown: 65,
+  /** Swaying a family's choice of heir: what it costs in food, how often it works, and the grudge it leaves. */
+  sway: { food: 20, works: 0.8, trust: -10 },
+  /** Practice makes masters: seasons of steady work in a craft for +1 skill. */
+  practice: 8,
+  /** A master (skill 5) may have a breakthrough each season: a craft their own could lead to. */
+  breakthrough: 0.05,
+  /** A match you suggest: chance they agree = base + trust × this (the two families' average). */
+  match: { base: 0.3, perTrust: 0.006 },
+  /** Settlers bring a craft the village lacks this often (otherwise a common craft). */
+  settlerNewCraft: 0.5,
+
+  // ── Stores, herds and goods (from the hamlet stage) ─────────────────────────
+
+  /**
+   * Food spoils in store: share lost per day, by season. Food inside store pits and granaries
+   * (up to what they keep) spoils only `kept` as fast. Smokers, potters and salt slow it further.
+   */
+  spoil: { rate: [0.002, 0.004, 0.003, 0.0008], kept: 0.25, smoker: 0.1, smokerMax: 0.5, potter: 0.08, potterMax: 0.4, salt: 0.8, dairy: 0.85 },
+  herd: {
+    /** Milk per animal per day, by season (goats and sheep alike). */
+    milk: [0.35, 0.4, 0.33, 0.25],
+    /** Herders tending the herd: milk ×this. */
+    tended: 1.5,
+    /** New animals per herder hand-day, while there's room. */
+    grow: 0.03,
+    /** Room for animals without a pen, and per pen. */
+    room: 6, perPen: 12,
+    /** Cloth sheared per sheep per day in spring. */
+    wool: 0.012,
+    /** Untended herds dwindle: share lost per season with no herders. */
+    dwindle: 0.08,
+  },
+  /** Warm clothes: cloth worn out per person per winter day; with everyone dressed, fires burn this much less. */
+  cloth: { winterUse: 0.012, warmth: 0.15 },
+  /** Tools wear out: share of a tool used up per hand-day. */
+  toolWear: 0.004,
+  /** Ploughs (Plough age on): fields count double; sowing and reaping a unit of land takes this much of the work. */
+  plough: { area: 2, work: 0.6 },
+
+  /** Wild animals (from the hamlet stage): chance per season, and how much hunters and dogs keep them off. */
+  animals: {
+    wolves: { mild: 0.25, normal: 0.45, hard: 0.7 }, // winter
+    bear: 0.35, // autumn
+    boars: 0.4, // summer
+    /** Share of the herd wolves take when they get in (unpenned animals). */
+    wolvesTake: 0.3,
+    /** Share of the stores a bear gets into (stores kept in pits and granaries are safe). */
+    bearTake: 0.06,
+    /** Share of the ripening crop boars trample. */
+    boarsTake: 0.12,
+    /** Each hunter's or warden's hand at work cuts the harm by this (up to `guardMax`). Dogs halve it. */
+    guard: 0.1, guardMax: 0.7,
+  },
+
+  /** Stages: see ages.ts for what each needs. */
   hamlet: 25,
 } as const;
 

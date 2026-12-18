@@ -2,6 +2,7 @@
 // Falls back to localStorage if IndexedDB isn't available (some private windows).
 
 import type { GameState } from './sim/types';
+import { migrate } from './sim/sim';
 
 const DB = 'river-bend', STORE = 'saves', KEY = 'auto';
 
@@ -37,12 +38,12 @@ export async function loadGame(): Promise<GameState | null> {
       req.onsuccess = () => ok(req.result as GameState | undefined);
       req.onerror = () => fail(req.error);
     });
-    if (got?.version === 1) return got;
+    if (got && (got.version ?? 0) >= 1) return migrate(got);
   } catch { /* fall through */ }
   try {
     const raw = localStorage.getItem(`${DB}:${KEY}`);
     const s = raw ? (JSON.parse(raw) as GameState) : null;
-    return s?.version === 1 ? s : null;
+    return s && (s.version ?? 0) >= 1 ? migrate(s) : null;
   } catch { return null; }
 }
 
@@ -59,6 +60,6 @@ export function exportGame(s: GameState): void {
 export function importGame(file: File): Promise<GameState | null> {
   return file.text().then((t) => {
     const s = JSON.parse(t) as GameState;
-    return s?.version === 1 && Array.isArray(s.families) ? s : null;
+    return s && (s.version ?? 0) >= 1 ? migrate(s) : null;
   }).catch(() => null);
 }

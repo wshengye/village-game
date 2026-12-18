@@ -570,9 +570,9 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 
 | # | Focus | Contents |
 |---|---|---|
-| **M0** | Look test (in progress, 18 Dec 2026) | The camp by the river in the browser: pixel villagers, huts, campfire, river, the four seasons, snowfall. Checks the HD-2D look and the Blender sprite pipeline. |
-| M1 | Camp and first year | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
-| M2 | Families for real | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
+| M0 | Look test (done, 18 Dec 2026) | The camp by the river in the browser: pixel villagers, huts, campfire, river, the four seasons, snowfall. Checks the HD-2D look and the Blender sprite pipeline. |
+| M1 | Camp and first year (live, 19 Dec 2026) | 3 founding families, orders, requests, the four seasons, food, firewood and shelter, warnings, 2 emergency orders, season results, year-end gift, local save |
+| **M2** | Families for real (built, 19 Dec 2026; see 24.1) | marriages, births, ageing, heirs, Hearth and Plough pairings, the hamlet stage, storage and spoilage, the travelling trader, wild animals |
 | M3 | Village life | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
 | M4 | Town and neighbours | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
@@ -580,6 +580,34 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
+
+### 24.1 M2 as built: the details I proposed
+
+These are first proposals, written into the commented data files so they're easy to change. The numbers live in `src/sim/balance.ts` unless another file is named.
+
+**Founding a family.** A married couple founds their own family straight away if there's a free home, or if the longhouse is empty; otherwise they wait. Their new family chooses a craft: either parent's, or the new craft their pairing opens (`crafts.ts`), which starts at skill 2.
+
+**Lifeline crafts.** If the last family of woodcutters dies out or leaves, the council asks one of the three biggest families to take up the axe (they start at skill 1). Woodcutting is the only lifeline craft for now; others can be added in `families.ts` (`LIFELINES`).
+
+**Fields.** A field yields 1,000 food in a normal year once its soil is worked in. On freshly broken ground (the camp's first field in year one, and any field in its first year) it gives 80%, so year one plays exactly as before. Weeding and the harvest take work only for what was sown, so a half-sown field is no longer a trap.
+
+**Births.** 12% a season for each married couple aged 18–40 in a family with mood 50 or more (×1.5 above mood 75), at most one baby a family a season. No babies in a season anyone went hungry; ×0.35 while the stores hold under 30 days' food.
+
+**Young children are safe.** Nobody under 12 ever dies, whatever the cause: every death in the game goes through one check. If a family loses its last grown-up, the children go to another family (the same craft first, then the smallest).
+
+**Spoilage (from the hamlet).** Food left in the open spoils at 0.2% a day in spring, 0.4% in summer, 0.3% in autumn and 0.08% in winter. Food in store pits and granaries (up to what they hold) spoils at a quarter of that. Each smoker hand at work saves 10% of the loss (up to 50%) and each potter hand 8% (up to 40%). Salt leaves 80% of the loss, and dairy 85%.
+
+**Herds.** Goats, sheep and oxen. Each goat or sheep gives 0.25–0.4 milk a day by season, half as much again with herders tending. Herders add 0.03 animals per hand-day while there's room (6 head without pens, 12 a pen). An untended herd dwindles 8% a season. Sheep give wool in spring.
+
+**Wild animals (from the hamlet).** Wolves come in winter (25% chance in a mild winter, 45% normal, 70% hard). They take up to 30% of unpenned animals over their 5-day visit. A bear comes in autumn (35%) and takes 6% of the food kept outside the stores. Boars come in summer (40%) and trample up to 12% of the crop. Each hunter's hand at work cuts the harm by 10% (a warden's by 15%), up to 70%, and dogs halve whatever is left. When the animals come, sending the hunters drives them off (an emergency order).
+
+**Matches.** One suggestion a season from year two, between young people of 16–35 at most 10 years apart. The chance they agree is 30% plus 0.6% per point of their families' average trust. An Ambitious family adds 10% when the match could start a new craft; a Proud family, or one bearing a grudge, takes 10% off.
+
+**Masters.** Steady work in a family's own craft raises its skill by one about every 8 seasons. A skill-5 family has a 5% chance each season of working out a new craft.
+
+**First-time tips.** After year one, the village's eldest gives one short tip the first time each new idea comes up: the hamlet's spoiling stores, wild animals, the first new craft, matches, goods and a new age (`src/tutorial.ts`, `TIPS`). "No more tips" turns them off.
+
+**Pacing check.** A simple test player (`src/sim/bot.ts`) keeps all six test valleys going for 16 years, growing to 30–100 people. Most reach the Plough age in 17–28 years. A player who matchmakes for carpenters and ploughwrights should get there in about 6–10.
 
 ## 25. Open questions for the next design rounds
 
