@@ -54,6 +54,39 @@ export function pixelTexture<T extends THREE.Texture>(t: T, repeat = false): T {
   return t;
 }
 
+// ── Textures made in Unreal ────────────────────────────────────────────────────
+// unreal/ (tiles.py → bake.py in Unreal → finish.py) builds some materials from real straw, stone and
+// brick, lights them in Unreal and shrinks the photos to this palette at 24 pixels per metre. Those
+// listed in public/textures/textures.json replace the painted versions below; add ?painted to the
+// address to see the painted ones instead.
+
+const baked = new Map<string, HTMLImageElement>();
+
+/** Load the Unreal-made textures (call once before building the scene; missing ones are simply painted). */
+export async function loadBakedTextures(): Promise<void> {
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('painted')) return;
+  try {
+    const base = import.meta.env.BASE_URL;
+    const list = (await (await fetch(`${base}textures/textures.json`)).json()) as { textures: string[] };
+    await Promise.all(list.textures.map((n) => new Promise<void>((done) => {
+      const img = new Image();
+      img.onload = () => { baked.set(n, img); done(); };
+      img.onerror = () => done();
+      img.src = `${base}textures/${n}.png`;
+    })));
+  } catch { /* no list: everything is painted */ }
+}
+
+/** An Unreal-made texture, if there is one by that name. */
+function bakedTexture(name: string): THREE.CanvasTexture | null {
+  const img = baked.get(name);
+  if (!img) return null;
+  const cv = document.createElement('canvas');
+  cv.width = img.width; cv.height = img.height;
+  cv.getContext('2d')!.drawImage(img, 0, 0);
+  return pixelTexture(new THREE.CanvasTexture(cv));
+}
+
 // ── Ground tiles ──────────────────────────────────────────────────────────────
 
 interface GrassLook { base: string; dark: string; light: string; flowers: string[]; flowerRate: number }
@@ -176,6 +209,8 @@ export function groundAtlas(season: Season): THREE.CanvasTexture {
 
 /** Thatch: straw bundles running down the roof. */
 export function thatch(): THREE.CanvasTexture {
+  const made = bakedTexture('thatch');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(7);
   p.fill(0, 0, TILE, TILE, C.tan);
   for (let i = 0; i < 260; i++) {
@@ -189,6 +224,8 @@ export function thatch(): THREE.CanvasTexture {
 
 /** Wattle and daub: woven sticks with clay smeared over. */
 export function wattle(): THREE.CanvasTexture {
+  const made = bakedTexture('wattle');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(11);
   p.fill(0, 0, TILE, TILE, C.oak);
   for (let y = 0; y < TILE; y += 4) for (let x = 0; x < TILE; x++) {
@@ -207,6 +244,8 @@ export function wattle(): THREE.CanvasTexture {
 
 /** Bark and log ends. */
 export function bark(): THREE.CanvasTexture {
+  const made = bakedTexture('bark');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(13);
   p.fill(0, 0, TILE, TILE, C.wood);
   for (let x = 0; x < TILE; x += 3) for (let y = 0; y < TILE; y++) if (r() < 0.75) p.px(x, y, C.bark);
@@ -217,6 +256,8 @@ export function bark(): THREE.CanvasTexture {
 
 /** Grey stone. */
 export function stone(): THREE.CanvasTexture {
+  const made = bakedTexture('stone');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(17);
   p.fill(0, 0, TILE, TILE, C.stone);
   for (let i = 0; i < 160; i++) p.px(r() * TILE, r() * TILE, r() < 0.5 ? C.slate : C.pebble);
@@ -272,6 +313,8 @@ export function flameSheet(): { tex: THREE.CanvasTexture; frames: { x: number; y
 
 /** Wattle and daub: cream clay panels between dark timber posts and a mid rail. */
 export function daub(): THREE.CanvasTexture {
+  const made = bakedTexture('daub');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(101);
   p.fill(0, 0, TILE, TILE, C.wool);
   for (let i = 0; i < 9; i++) {
@@ -295,6 +338,8 @@ export function daub(): THREE.CanvasTexture {
 
 /** Upright boards with dark seams, grain and the odd knot. */
 export function planks(): THREE.CanvasTexture {
+  const made = bakedTexture('planks');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(103);
   for (let b = 0; b < 8; b++) {
     const base = [C.wood, C.oak, C.wood, C.wood][Math.floor(r() * 4)];
@@ -309,6 +354,8 @@ export function planks(): THREE.CanvasTexture {
 
 /** Split wooden shingles in staggered rows, each row shading the one below. */
 export function shingles(): THREE.CanvasTexture {
+  const made = bakedTexture('shingles');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(107);
   p.fill(0, 0, TILE, TILE, C.wood);
   for (let row = 0; row < 12; row++) {
@@ -329,6 +376,8 @@ export function shingles(): THREE.CanvasTexture {
 
 /** Slate roof: neat rows of blue-grey slates. */
 export function slateRoof(): THREE.CanvasTexture {
+  const made = bakedTexture('slate');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(109);
   p.fill(0, 0, TILE, TILE, C.slate);
   for (let row = 0; row < 12; row++) {
@@ -346,6 +395,8 @@ export function slateRoof(): THREE.CanvasTexture {
 
 /** Clay pantiles: rounded red-brown tiles in columns. */
 export function clayTiles(): THREE.CanvasTexture {
+  const made = bakedTexture('clayTiles');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(113);
   const shade = [C.rust, C.brick, C.clay, C.clay, C.brick, C.rust];
   for (let row = 0; row < 8; row++) {
@@ -367,6 +418,8 @@ export function clayTiles(): THREE.CanvasTexture {
 
 /** Brick in running bond with pale lime mortar. */
 export function brick(): THREE.CanvasTexture {
+  const made = bakedTexture('brick');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(127);
   p.fill(0, 0, TILE, TILE, C.fleece);
   for (let row = 0; row < 16; row++) {
@@ -383,6 +436,8 @@ export function brick(): THREE.CanvasTexture {
 
 /** Dressed stone (ashlar): squared blocks in courses. `warm` = honey sandstone, otherwise grey. */
 export function ashlar(warm = false): THREE.CanvasTexture {
+  const made = bakedTexture(warm ? 'ashlarWarm' : 'ashlar');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(warm ? 131 : 137);
   const [joint, base, alt, light, dark] = warm ? [C.wood, C.straw, C.tan, C.wool, C.oak] : [C.slate, C.pebble, C.stone, C.frost, C.stone];
   p.fill(0, 0, TILE, TILE, joint);
@@ -403,6 +458,8 @@ export function ashlar(warm = false): THREE.CanvasTexture {
 
 /** Rubble stone walling: rounded field stones set in dark joints. */
 export function rubbleWall(): THREE.CanvasTexture {
+  const made = bakedTexture('rubble');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(139);
   p.fill(0, 0, TILE, TILE, C.slate);
   for (let row = 0; row < 10; row++) {
@@ -424,6 +481,8 @@ export function rubbleWall(): THREE.CanvasTexture {
 
 /** Cobbles: rounded setts with earth between. */
 export function cobbles(): THREE.CanvasTexture {
+  const made = bakedTexture('cobbles');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(149);
   p.fill(0, 0, TILE, TILE, C.dusk);
   for (let row = 0; row < 12; row++) {
@@ -440,6 +499,8 @@ export function cobbles(): THREE.CanvasTexture {
 
 /** Half-timbering: white plaster panels framed by near-black beams, with braces. */
 export function halfTimber(): THREE.CanvasTexture {
+  const made = bakedTexture('halfTimber');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(151);
   p.fill(0, 0, TILE, TILE, C.wool);
   for (let i = 0; i < 70; i++) p.px(r() * TILE, r() * TILE, r() < 0.6 ? C.white : C.fleece);
@@ -471,6 +532,8 @@ export function ironSheet(): THREE.CanvasTexture {
 
 /** Lime render: off-white plaster with faint patches. */
 export function plaster(): THREE.CanvasTexture {
+  const made = bakedTexture('plaster');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(163);
   p.fill(0, 0, TILE, TILE, C.wool);
   for (let i = 0; i < 6; i++) {
@@ -483,6 +546,8 @@ export function plaster(): THREE.CanvasTexture {
 
 /** Bare earth and spoil, with pebbles. */
 export function earth(): THREE.CanvasTexture {
+  const made = bakedTexture('earth');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(167);
   p.fill(0, 0, TILE, TILE, C.wood);
   for (let i = 0; i < 160; i++) p.px(r() * TILE, r() * TILE, C.bark);
@@ -493,6 +558,8 @@ export function earth(): THREE.CanvasTexture {
 
 /** Turf: short grass for banks and lawns. */
 export function turf(): THREE.CanvasTexture {
+  const made = bakedTexture('turf');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(173);
   p.fill(0, 0, TILE, TILE, C.grass);
   for (let i = 0; i < 6; i++) {
@@ -506,6 +573,8 @@ export function turf(): THREE.CanvasTexture {
 
 /** Gravel and track ballast. */
 export function gravel(): THREE.CanvasTexture {
+  const made = bakedTexture('gravel');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(179);
   p.fill(0, 0, TILE, TILE, C.stone);
   for (let i = 0; i < 700; i++) { const k = r(); p.px(r() * TILE, r() * TILE, k < 0.4 ? C.pebble : k < 0.7 ? C.slate : k < 0.85 ? C.bark : C.frost); }
@@ -525,6 +594,8 @@ export function awning(a: string, b: string, shadeA: string, shadeB: string): TH
 
 /** Fired clay for kilns and ovens. */
 export function clayWall(): THREE.CanvasTexture {
+  const made = bakedTexture('clayWall');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(191);
   p.fill(0, 0, TILE, TILE, C.tan);
   for (let i = 0; i < 10; i++) {
@@ -569,6 +640,8 @@ export function charred(): THREE.CanvasTexture {
 
 /** Freshly cut rock: pale faces with tool marks. */
 export function cutStone(): THREE.CanvasTexture {
+  const made = bakedTexture('cutStone');
+  if (made) return made;
   const p = new Painter(TILE, TILE), r = rng(211);
   p.fill(0, 0, TILE, TILE, C.pebble);
   for (let i = 0; i < 120; i++) p.px(r() * TILE, r() * TILE, r() < 0.5 ? C.frost : C.stone);

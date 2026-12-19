@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "sprites": "\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\" -b --factory-startup -P blender/build_sprites.py --",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tiles": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/tiles.py --",
+    "textures": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/finish.py --"
   },
   "dependencies": {
     "preact": "^11.3.0",

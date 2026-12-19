@@ -1,0 +1,27 @@
+{
+ "note": "Made by unreal/finish.py from Unreal photos; the game uses these in place of its painted textures.",
+ "size": 48,
+ "textures": [
+  "ashlar",
+  "ashlarWarm",
+  "bark",
+  "brick",
+  "clayTiles",
+  "clayWall",
+  "cobbles",
+  "cutStone",
+  "daub",
+  "earth",
+  "gravel",
+  "halfTimber",
+  "planks",
+  "plaster",
+  "rubble",
+  "shingles",
+  "slate",
+  "stone",
+  "thatch",
+  "turf",
+  "wattle"
+ ]
+}

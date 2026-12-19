@@ -6,8 +6,10 @@ import './ui/styles.css';
 import { View } from './view';
 import { game } from './game';
 import { App } from './ui/App';
+import { loadBakedTextures } from './pixeltex';
 
 const stage = document.getElementById('stage')!;
+await loadBakedTextures();
 const view = await View.create(stage);
 await game.init(view);
 render(<App />, document.getElementById('ui')!);
