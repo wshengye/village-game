@@ -31,6 +31,7 @@ export class Town {
         const at = siteFor(b);
         if (!at) continue;
         const model = makeBuilding(b.kind as BuildingKind, at);
+        model.group.userData.pick = { id: b.id }; // a click on it shows the building (view.pickBuilding)
         this.group.add(model.group);
         p = { model, key: '', building: b, site: b.site };
         this.placed.set(b.id, p);

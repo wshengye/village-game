@@ -23,6 +23,36 @@ class Game {
   saved: GameState | null = null;
   /** The family card that's open or highlighted. */
   focus: string | null = null;
+  /** Bumped when a family is picked from the valley (a name tag or a building), so the council scrolls to its card. */
+  focusAsked = 0;
+
+  /** The building picked in the valley, shown in a card (null: none). */
+  inspect: number | null = null;
+
+  /** Show a building's card (null closes it). On a phone the council tucks away so the card can be seen. */
+  inspectBuilding(id: number | null): void {
+    this.inspect = id;
+    this.view?.setInspect(this.s, id);
+    if (id !== null && innerWidth <= 760) this.sheetOpen = false;
+    this.changed();
+  }
+
+  /** A tap on the valley: a building shows its card; a tap on open ground closes it. */
+  tapValley(x: number, y: number): void {
+    const s = this.s;
+    if (!s || this.placing !== null || this.modal !== null) return;
+    const id = this.view.pickBuilding(s, x, y);
+    if (id === this.inspect || (id === null && this.inspect === null)) return;
+    this.inspectBuilding(id);
+  }
+
+  /** Pick a family from the valley: open the council at its card. */
+  focusFamily(id: string): void {
+    this.focus = id;
+    this.focusAsked++;
+    this.sheetOpen = true;
+    this.changed();
+  }
   /** The phone's council sheet: open or tucked away. */
   sheetOpen = true;
   /** A quick fade to black between seasons. */
@@ -58,6 +88,7 @@ class Game {
 
   async init(view: View): Promise<void> {
     this.view = view;
+    view.onTap = (x, y) => this.tapValley(x, y);
     const saved = await loadGame();
     this.saved = saved && saved.phase !== 'over' ? saved : null;
     // what's new since this browser last played (nothing on a first visit)
@@ -97,7 +128,7 @@ class Game {
   newGame(tutorial: boolean): void {
     this.s = S.newGame(Math.floor(Math.random() * 1e9), tutorial);
     this.view.home();
-    this.toasts = []; this.thrown = null;
+    this.toasts = []; this.thrown = null; this.inspect = null; this.view.setInspect(null, null);
     this.paused = false;
     this.speed = 1;
     this.sheetOpen = true;
@@ -109,7 +140,7 @@ class Game {
     if (!this.saved) return;
     this.s = this.saved;
     this.saved = null;
-    this.toasts = []; this.thrown = null;
+    this.toasts = []; this.thrown = null; this.inspect = null; this.view.setInspect(null, null);
     this.paused = this.s.phase === 'watch';
     this.view.home();
     this.changed(true);
@@ -119,7 +150,7 @@ class Game {
     const s = await importGame(file);
     if (!s) return false;
     this.s = s;
-    this.toasts = []; this.thrown = null;
+    this.toasts = []; this.thrown = null; this.inspect = null; this.view.setInspect(null, null);
     this.paused = s.phase === 'watch';
     this.changed(true);
     void saveGame(s);
@@ -131,7 +162,7 @@ class Game {
     if (this.s && this.s.phase !== 'over') { void saveGame(this.s); this.saved = this.s; }
     else if (this.s) this.saved = null;
     this.s = null;
-    this.toasts = []; this.thrown = null;
+    this.toasts = []; this.thrown = null; this.inspect = null; this.view.setInspect(null, null);
     this.changed(true);
   }
 
@@ -379,7 +410,7 @@ class Game {
     if (c && s.phase === 'watch') this.view?.showCheck(c, s);
     if (s.phase !== 'watch') {
       this.paused = false;
-      this.toasts = []; this.thrown = null;
+      this.toasts = []; this.thrown = null; this.inspect = null; this.view.setInspect(null, null);
       void saveGame(s);
     } else if (s.day % 10 === 0) void saveGame(s);
     this.changed();

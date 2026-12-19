@@ -15,6 +15,7 @@ import { CraftTree, Reveal } from './CraftTree';
 import { RegionMap } from './Region';
 import { Placing } from './Layout';
 import { DiceTray } from './Dice';
+import { Inspect } from './Inspect';
 import { Chronicle } from './Chronicle';
 
 export function App() {
@@ -32,6 +33,7 @@ export function App() {
       {s?.phase === 'plan' && g.modal === 'match' && <Matchmaker />}
       {s?.phase === 'plan' && g.modal === 'region' && s.region && <RegionMap />}
       {s?.phase === 'watch' && <WatchBar />}
+      {s && g.inspect !== null && g.placing === null && (s.phase === 'plan' || s.phase === 'watch') && <Inspect />}
       <Toasts />
       {s?.phase === 'watch' && g.rolling() && <DiceTray />}
       {s?.phase === 'results' && <Results />}
@@ -60,6 +62,8 @@ function useKeys() {
         if (e.key === 'Escape') { game.openModal(null); e.preventDefault(); }
         return;
       }
+      // a building's card: Escape closes it
+      if (e.key === 'Escape' && game.inspect !== null) { game.inspectBuilding(null); e.preventDefault(); return; }
       const step = currentStep(s);
       if (e.key === 'Enter') {
         if ((e.target as HTMLElement)?.tagName === 'BUTTON') return; // let the focused button do its job
@@ -121,7 +125,7 @@ function Tags() {
             key={f.id} class={`tag ${g.focus === f.id ? 'focus' : ''} ${f.order ? '' : 'needs'}`} tabIndex={-1}
             ref={(el) => { if (el) refs.current.set(f.id, el); else refs.current.delete(f.id); }}
             style={{ '--fam': f.colour } as Record<string, string>}
-            onClick={() => { game.focus = f.id; game.sheetOpen = true; game.changed(); }}
+            onClick={() => game.focusFamily(f.id)}
           >
             {S.headOf(f).name} {f.name}{asks && <span class="ask">!</span>}
           </button>

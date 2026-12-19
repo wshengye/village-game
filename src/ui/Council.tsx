@@ -19,11 +19,12 @@ export function Council() {
   const g = useGame();
   const s = g.s!;
   const list = useRef<HTMLDivElement>(null);
-  // a name tag in the valley was clicked: bring that family's card into view
+  // a family was picked in the valley (a name tag or a building): bring its card into view. Only then: other
+  // clicks in the council (a crop, a rule, an order) leave the scroll where it is.
   useEffect(() => {
-    if (!g.focus || !list.current) return;
+    if (!g.focus || !list.current || !g.focusAsked) return;
     list.current.querySelector(`[data-family="${g.focus}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [g.focus, g.version]);
+  }, [g.focusAsked]);
   const open = g.sheetOpen;
   return (
     <aside class={`council panel side ${open ? '' : 'tucked'}`} aria-label="The council">

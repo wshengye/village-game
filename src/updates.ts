@@ -5,6 +5,17 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 14,
+    date: '19 Dec',
+    title: 'Tap a building to see who lives there',
+    lines: [
+      'Tap or click any building in the valley (a hut, a cottage, the longhouse, a kiln, a granary) and a card shows what it is and who lives or works there: the family, who heads it, how many they are and how they feel, with links to their council card and their family tree. A gold ring marks it in the valley. Tap open ground or press Escape to close it.',
+      'Buildings going up show how far along they are and who is building them; ruins and fires show too. Homes show what their neighbours do for the family’s mood, and workshops show which family works there, or which craft they’re waiting for.',
+      'The card stays up while the season plays, so you can keep an eye on a home or a building site.',
+      'Fixed: choosing a crop (or anything else) at the council no longer jumps the list back up to the family you last picked.',
+    ],
+  },
+  {
     id: 13,
     date: '19 Dec',
     title: 'A fairer balance',

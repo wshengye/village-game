@@ -103,6 +103,7 @@ export function buildCamp(): Camp {
     shadowed(frame);
 
     const slot = new THREE.Group();
+    slot.userData.pick = { hut: i }; // a click on it shows the hut (view.pickBuilding)
     slot.add(full, frame);
     slot.position.set(site.x, y, site.z);
     slot.rotation.y = face;
@@ -147,6 +148,7 @@ export function buildCamp(): Camp {
     spoil.scale.set(1.2, 0.45, 0.9); spoil.position.set(P.r + 0.9, 0.1, 0.2);
     dig.add(hole, spoil);
     const grp = new THREE.Group();
+    grp.userData.pick = { pit: true };
     grp.add(shadowed(done), shadowed(dig));
     grp.position.set(P.x, py, P.z);
     g.add(grp);
@@ -185,6 +187,7 @@ export function buildCamp(): Camp {
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 1.1), glowMat());
     glow.position.set(0, 0.6, L.width / 2 + 0.04);
     h.add(walls, roof, door, glow);
+    h.userData.pick = { longhouse: true };
     h.position.set(L.x, heightAt(L.x, L.z) - 0.05, L.z);
     h.rotation.y = L.angle;
     g.add(shadowed(h));

@@ -23,7 +23,7 @@ import { Particles, type Weather as Fx } from './particles';
 import { buildPost } from './post';
 import { CameraRig } from './camera';
 import { SEASONS, timeAt, namedTime } from './look';
-import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE, lanesFor } from './world';
+import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE, PIT_SITE, lanesFor } from './world';
 import { STRUCTURES } from './sim/structures';
 import { flameSheet, C, type Season } from './pixeltex';
 import { Crops, type FieldView } from './crops';
@@ -83,6 +83,13 @@ export class View {
   private cropView: FieldView = { sownHigh: 0, sownLow: 0, harvested: 0, frosted: false, cutAtFrost: 0, season: 0, t: 0, crops: {}, water: 0 };
   private lastLook = '';
 
+  /** A tap on the valley (a click or touch that didn't drag the view), in screen pixels. */
+  onTap: ((x: number, y: number) => void) | null = null;
+  private raycaster = new THREE.Raycaster();
+  /** The building picked to look at, and the gold ring round it. */
+  private inspectId: number | null = null;
+  private inspectRing!: THREE.Mesh;
+
   private constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     const r = this.renderer;
@@ -109,6 +116,25 @@ export class View {
     this.camp = buildCamp();
     this.scene.add(this.camp.group);
     this.scene.add(this.town.group);
+    // the ring round a building you've picked
+    this.inspectRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 56), new THREE.MeshBasicMaterial({ color: 0xf3cf7a, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    this.inspectRing.rotation.x = -Math.PI / 2;
+    this.inspectRing.renderOrder = 5;
+    this.inspectRing.visible = false;
+    this.scene.add(this.inspectRing);
+    // a tap is a press and release that barely moved (a drag pans the view instead)
+    {
+      const el = r.domElement;
+      let down: { x: number; y: number; t: number } | null = null, pointers = 0;
+      el.addEventListener('pointerdown', (e) => { pointers++; down = pointers === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; });
+      const up = (e: PointerEvent) => {
+        pointers = Math.max(0, pointers - 1);
+        if (down && e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 7 && performance.now() - down.t < 600) this.onTap?.(e.clientX, e.clientY);
+        down = null;
+      };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    }
     this.fireLight.position.copy(this.camp.fire).add(new THREE.Vector3(0, 0.6, 0));
     this.scene.add(this.fireLight);
     this.scene.add(this.blazeLight);
@@ -164,6 +190,55 @@ export class View {
   /** Where a spot on the ground lands on screen. */
   groundOf(x: number, z: number, up = 0): Screen {
     return this.screenOf(new THREE.Vector3(x, heightAt(x, z) + up, z));
+  }
+
+  /** The building under a point on the screen, by id: a hut, the longhouse, the store pit or anything built later. */
+  pickBuilding(s: GameState, x: number, y: number): number | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.rig.camera);
+    for (const hit of this.raycaster.intersectObjects([this.camp.group, this.town.group], true)) {
+      let o: THREE.Object3D | null = hit.object, tag: { id?: number; hut?: number; pit?: boolean; longhouse?: boolean } | null = null, shown = true;
+      for (; o; o = o.parent) {
+        if (!o.visible) { shown = false; break; }
+        if (!tag && o.userData.pick) tag = o.userData.pick;
+      }
+      if (!shown || !tag) continue;
+      const b = tag.id !== undefined ? s.buildings.find((x) => x.id === tag!.id)
+        : tag.hut !== undefined ? s.buildings.find((x) => x.kind === 'hut' && x.site === tag!.hut && !x.ruined)
+        : tag.pit ? s.buildings.find((x) => x.kind === 'pit' && x.site === 0 && !x.ruined)
+        : tag.longhouse ? longhouse(s) : undefined;
+      if (b) return b.id;
+    }
+    return null;
+  }
+
+  /** Ring a building you've picked (null: none). */
+  setInspect(s: GameState | null, id: number | null): void {
+    this.inspectId = id;
+    this.placeRing(s);
+  }
+
+  private placeRing(s: GameState | null): void {
+    const b = s && this.inspectId !== null ? s.buildings.find((x) => x.id === this.inspectId) : undefined;
+    const at = b ? this.spotOfBuilding(b) : null;
+    this.inspectRing.visible = !!at;
+    if (!at) return;
+    this.inspectRing.position.set(at.x, heightAt(at.x, at.z) + 0.12, at.z);
+    this.inspectRing.scale.setScalar(at.r);
+  }
+
+  /** Where a building stands, and how wide a ring it needs. */
+  private spotOfBuilding(b: Building): { x: number; z: number; r: number } | null {
+    if (b.kind === 'longhouse') return { x: LONGHOUSE.x, z: LONGHOUSE.z, r: LONGHOUSE.length / 2 + 1 };
+    if (b.kind === 'pit' && b.site === 0 && !b.ruined) return { x: PIT_SITE.x, z: PIT_SITE.z, r: PIT_SITE.r + 1 };
+    const fp = this.town.modelOf(b.id)?.footprint ?? [];
+    if (fp.length) {
+      const x = fp.reduce((a, p) => a + p.x, 0) / fp.length, z = fp.reduce((a, p) => a + p.z, 0) / fp.length;
+      return { x, z, r: Math.max(...fp.map((p) => Math.hypot(p.x - x, p.z - z) + p.r)) + 0.5 };
+    }
+    const p = plotOf(b);
+    return p ? { x: p.x, z: p.z, r: (p.r ?? 2) + 0.6 } : null;
   }
 
   /** Where a person's head is on screen, if they're out and about. */
@@ -261,6 +336,7 @@ export class View {
     if (laneKey !== this.laneKey) { this.laneKey = laneKey; this.terrain.setLanes(lanesFor(laneSpots)); }
     // everything past the camp, from the building kit: lit and smoking when lived in or at work
     this.town.sync(s);
+    this.placeRing(s);
     let extra = 0;
     for (const { building: b, model: m } of this.town.all()) {
       const st = STRUCTURES[b.kind];
@@ -471,6 +547,7 @@ export class View {
     this.animals?.update(dt, this.time, rig.yaw);
     this.raiders?.update(dt, this.time, rig.yaw);
     this.town.update(this.time, dt);
+    if (this.inspectRing.visible) (this.inspectRing.material as THREE.MeshBasicMaterial).opacity = 0.6 + 0.3 * Math.sin(this.time * 3.2);
     this.particles.update(this.time, rig.target, rig.px, spriteLight.uAmbient.value.clone().add(spriteLight.uSun.value), t.fire * flick);
     this.post.composer.render(dt);
   }

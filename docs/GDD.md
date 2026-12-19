@@ -1310,6 +1310,18 @@ The long-game tests now each run eight valleys, not three. Pacing across 26 vall
 - **Wood** piles up (about 11,000 by year 40) because woodcutters cut more than homes burn. It does no harm, but it's a number nobody watches.
 - **Coin** after a fleet: not measured here (the test player doesn't reach Sail and print in 40 years). Steam's costs (the colliery, terraces, relief trains, matching mill wages) give it somewhere to go.
 
+### 24.13 Tap a building (19 Dec 2026)
+
+Asked for: "I should be able to click a hut and see who owns it." Also fixed: picking a crop at the council jumped the list back to the focused family.
+
+- **Picking.** A tap or click that barely moves (under 7 px, under 0.6 s) picks the building under it; a drag still pans the view. Huts, the longhouse and the first store pit are drawn by the camp, everything later by the town; each is tagged with what it is, so the raycast finds the right building. Not while placing a building or with a panel open.
+- **The card** (bottom left on a computer; along the bottom on a phone, above the council or the speed bar): the name ("The Reeds' hut" when one family lives there), built year / going up with a progress bar / a ruin / on fire, the building's own line, then:
+  - homes and the longhouse: each family living there (head, people, illness, crowding, mood) with links to their council card and family tree (planning only); empty homes say who moves in next; neighbours' effect on mood; a cottage's comfort;
+  - workshops: which family works there, or which craft it's waiting for;
+  - building sites: who is building it this season.
+- A pulsing gold ring marks the building in the valley. Open ground, Escape or the × closes it. It stays up through the season and closes at its end.
+- **The scroll fix:** the council only scrolls to a family when you pick one in the valley (a name tag, or "In the council" on the card), not after every change.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
