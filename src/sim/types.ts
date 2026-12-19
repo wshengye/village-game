@@ -134,6 +134,12 @@ export interface Rules {
   hungry: 'starve' | 'herd';
   /** With a harbour: call in a ship when the food runs low, or don't. */
   ship: 'no' | 'call';
+  /** Steam: what the hearths burn while there's coal: coal first (saves wood, makes smoke), or wood only. */
+  hearths: 'coal' | 'wood';
+  /** Steam: when the smoke hangs in a still spell, keep the works running or stop them till it clears. */
+  smoke: 'run' | 'stop';
+  /** With the railway: send for a relief train when the food runs low, or don't. */
+  train: 'no' | 'call';
 }
 
 export interface Family {
@@ -255,7 +261,7 @@ export interface Boon {
   fx: Partial<Record<BoonHook, number>>;
 }
 /** Where a boon applies: each is a multiplier, 1 + the sum of the boons' values. */
-export type BoonHook = 'yield' | 'work' | 'wood' | 'spoil' | 'fire' | 'fever' | 'animals' | 'milk' | 'herd';
+export type BoonHook = 'yield' | 'work' | 'wood' | 'spoil' | 'fire' | 'fever' | 'animals' | 'milk' | 'herd' | 'smoke' | 'works';
 
 export type SeasonEvent =
   | { kind: 'flood'; day: number; days: number }
@@ -272,7 +278,8 @@ export type SeasonEvent =
   | { kind: 'fever'; day: number }
   | { kind: 'fire'; day: number; building: number }
   | { kind: 'raid'; day: number; size: number; from: RaidPath }
-  | { kind: 'battle'; day: number };
+  | { kind: 'battle'; day: number }
+  | { kind: 'smog'; day: number; days: number };
 
 /** Something worth telling: shown as it happens and summed up in the season's report. */
 export interface Moment {
@@ -304,7 +311,7 @@ export interface Warning {
   sure: number;
   further: boolean;
   /** Not weather: animals, raiders, fever, fire. */
-  kind?: 'weather' | 'animals' | 'raiders' | 'fever' | 'fire' | 'claim';
+  kind?: 'weather' | 'animals' | 'raiders' | 'fever' | 'fire' | 'claim' | 'smoke';
 }
 
 export interface Choice {
@@ -554,6 +561,10 @@ export interface GameState {
   choicesSeen: Record<string, number>;
   /** What earlier choices set going. */
   boons: Boon[];
+
+  // ── Steam ──
+  /** The smoke over the town, 0–100 (steam.ts): from the works and the coal fires; it sours moods, spreads sickness and tires the soil. */
+  smoke: number;
 }
 
 /** What a joined town can work at. */

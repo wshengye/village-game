@@ -376,6 +376,45 @@ export const BALANCE = {
   /** Printers: the signs are right `signs` more often, settlers come `pull` × as often (they've read of River Bend), and a youth back from learning has `idea` more chance of an idea. */
   print: { signs: 0.05, pull: 1.15, idea: 0.1 },
 
+  // ── Steam (steam.ts) ───────────────────────────────────────────────────────
+  /**
+   * Coal, smoke and the railway (the Steam age).
+   *
+   * Coal in the hearths: with the rule "coal first", every home burns coal before wood, and one coal does
+   * the work of `coalWood` wood.
+   *
+   * Smoke (0–100) is worked out at the end of each season from what made it: every factory standing
+   * (`factory`), colliery (`colliery`), family of engineers (`engineer`), the railway (`railway`), and every
+   * `perCoal` coal burned in the hearths that season. The smoke over the town moves `settle` of the way
+   * towards that each season (the wind takes the rest), and a green belt takes off its share.
+   *
+   * What smoke does every season, for each 10 smoke above `from`: every family's mood falls `mood`, fever is
+   * `fever` more likely, and every field's soil tires by `soil` (beans and fallow bring it back).
+   *
+   * A still spell (summer, autumn or winter) comes with a chance of smoke ÷ 100 × `chance` once the smoke
+   * is `from` or more, for `days` days. While it hangs, with the works running, `people` people a day roll
+   * grit against `dc` + smoke × `perSmoke`: a miss is a smoke cough (`ill` days off work; `badIll` if missed
+   * by 5 or more). Nobody dies of it. With the rule "stop the works", the factory, colliery and engine shop
+   * do no work those days, nobody coughs, and the smoke falls by `stopDrop` at the season's end.
+   *
+   * The relief train (a rule, with the railway): with under `train.days` days of food, `train.food` food
+   * for `train.coin` coin, in any season (the line never freezes), once a season.
+   * The railway also keeps the market open through snow and floods, and joined towns send `railTowns`
+   * more.
+   *
+   * Cindermoor, the factory power: its mill wages add `wages` to its pull on settlers and unhappy
+   * families. Its agents' offer (a season-end choice) costs `matchCoin` to match.
+   */
+  steam: {
+    coalWood: 4,
+    smoke: { factory: 14, colliery: 8, engineer: 3, railway: 5, perCoal: 25, settle: 0.5, max: 100 },
+    harm: { from: 10, mood: 0.8, fever: 0.1, soil: 0.004 },
+    smog: { from: 30, chance: 1, days: 3, people: 2, dc: 6, perSmoke: 0.1, ill: 4, badIll: 8, stopDrop: 10 },
+    train: { days: 5, food: 300, coin: 40 },
+    railTowns: 0.5,
+    wages: 12, matchCoin: 60,
+  },
+
   // ── Plan ahead (the season is planned up front; nothing to press while it plays) ──
   /**
    * Guards: anyone 12 or over can be put on watch for the season at one post. Each guard's hand cuts the

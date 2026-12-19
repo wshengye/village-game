@@ -55,6 +55,8 @@ export const LOTS: Partial<Record<Stock, { size: number; price: number }>> = {
   tools: { size: 5, price: 15 },
   cloth: { size: 10, price: 10 },
   wares: { size: 10, price: 8 },
+  /** Coal (from the Steam age). */
+  coal: { size: 20, price: 12 },
 };
 
 // ── Rival nations ────────────────────────────────────────────────────────────
@@ -83,6 +85,8 @@ export interface RivalDef {
   buys: Stock;
   /** The envoy they think most of: it counts double with them. */
   likes?: EnvoyAction;
+  /** Their mills pay wages: settlers and unhappy families are drawn to them (balance `steam.wages`). */
+  mills?: boolean;
 }
 
 export const RIVALS: Record<string, RivalDef> = {
@@ -110,6 +114,11 @@ export const RIVALS: Record<string, RivalDef> = {
     name: 'Farholm', people: 'the Farholm islanders', arrives: { stage: 3, age: 5 }, size: 400, greed: 0.06, charm: 7, colour: '#2f9a96',
     personality: 'A sea nation from the islands beyond the coast: fast, outward-looking, all ships and harbours. They want the sea trade for themselves; as friends they make it safer, as enemies their privateers prey on your ships.',
     at: [926, 58], might: 1.1, sells: 'tools', buys: 'food', likes: 'trade',
+  },
+  cindermoor: {
+    name: 'Cindermoor', people: 'the Cindermoor works', arrives: { stage: 3, age: 6 }, size: 700, greed: 0.1, charm: 5, colour: '#5d5a66',
+    personality: 'The factory power beyond the coal hills to the west: mills, pits and furnaces, huge output, crowded and smoky. It wants your coal and your workers. Its mills pay wages, so unhappy families and settlers are drawn there, and its agents come calling.',
+    at: [105, 455], might: 1.3, sells: 'tools', buys: 'coal', likes: 'trade', mills: true,
   },
 };
 

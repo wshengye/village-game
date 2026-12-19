@@ -273,6 +273,8 @@ export function botChoice(s: GameState): void {
     ice: () => 'stay',
     dance: () => (days > 90 ? 'dance' : 'quiet'),
     marketrow: () => 'farmers',
+    agents: () => ((s.goods.coin ?? 0) >= 200 ? 'match' : 'away'),
+    soot: () => 'belt',
   };
   const first = want[ch.id]?.();
   const ok = ch.options.filter((o) => S.choiceOk(s, o.id));

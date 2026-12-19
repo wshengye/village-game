@@ -88,7 +88,9 @@ export function pullOf(s: GameState, who: string): number {
   }
   const r = rivalById(s, who);
   if (!r) return 0;
-  return r.food * P.food + r.mood * P.mood + Math.min(P.homes, r.people / 40) * P.home + s.age * P.age + friends * P.village - 0.05 * P.tax;
+  // a factory power's mills pay wages
+  const wages = RIVALS[r.id]?.mills ? B.steam.wages : 0;
+  return r.food * P.food + r.mood * P.mood + Math.min(P.homes, r.people / 40) * P.home + s.age * P.age + friends * P.village - 0.05 * P.tax + wages;
 }
 const isHome = (k: string) => ['hut', 'cottage', 'timberhouse', 'stonehouse', 'townhouse', 'terrace'].includes(k);
 

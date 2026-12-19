@@ -13,6 +13,7 @@ import {
 import { troubleOn } from './town';
 import { walled, canMeetRaiders, raidRule } from './village';
 import { harbourOpen, reliefCoin } from './sea';
+import { burnsCoal, hasRailway, isSteam, reliefTrain, WORKS_CRAFTS } from './steam';
 
 export type RuleId = keyof Rules;
 
@@ -89,10 +90,31 @@ export const RULES: Record<RuleId, RuleDef> = {
       { id: 'call', label: 'Call in a ship', detail: 'With under five days of food left, a ship brings 300 food from the coast for 60 coin (90 in winter). Once a season.' },
     ],
   },
+  hearths: {
+    name: 'What the hearths burn',
+    choices: [
+      { id: 'wood', label: 'Wood only', detail: 'Keep the coal for the mills and the engine shops. The woodpile goes down as it always has.' },
+      { id: 'coal', label: 'Coal first', detail: 'Every home burns coal while there is any: one coal does the work of four wood, but the coal fires add to the smoke.' },
+    ],
+  },
+  smoke: {
+    name: 'When the smoke hangs still',
+    choices: [
+      { id: 'run', label: 'Keep the works running', detail: 'The factory, the pits and the engine shops work on through a still spell. A few people a day may catch the smoke cough (days off work; nobody dies of it).' },
+      { id: 'stop', label: 'Stop the works', detail: 'Bank the fires down until the air moves again (about three days): no cloth, coal or engine work those days, nobody coughs, and the smoke thins faster.' },
+    ],
+  },
+  train: {
+    name: 'Relief trains',
+    choices: [
+      { id: 'no', label: 'Make do', detail: 'No train is sent for.' },
+      { id: 'call', label: 'Send for a relief train', detail: 'With under five days of food left, a train brings 300 food down the line for 40 coin, in any season. Once a season.' },
+    ],
+  },
 };
 
 /** A new game's rules: the careful choices. */
-export const DEFAULT_RULES: Rules = { flood: 'inside', blizzard: 'inside', woodLow: 'longhouse', animals: 'guards', raid: 'stand', fire: 'all', hungry: 'herd', ship: 'call' };
+export const DEFAULT_RULES: Rules = { flood: 'inside', blizzard: 'inside', woodLow: 'longhouse', animals: 'guards', raid: 'stand', fire: 'all', hungry: 'herd', ship: 'call', hearths: 'coal', smoke: 'stop', train: 'call' };
 
 /** Can this choice be made now? (Raising the banks needs ploughs and spades; meeting raiders needs hunters; gates need a wall.) */
 export function ruleChoiceOk(s: GameState, id: RuleId, choice: string): boolean {
@@ -113,6 +135,9 @@ export function rulesFor(s: GameState): RuleId[] {
   if (s.stage >= 2 && (s.season === 1 || s.season === 2)) out.push('fire');
   if (herdSize(s) + s.herd.oxen >= 1) out.push('hungry');
   if (harbourOpen(s)) out.push('ship');
+  if (isSteam(s) && ((s.goods.coal ?? 0) > 0 || s.families.some((f) => f.craft === 'collier'))) out.push('hearths');
+  if (isSteam(s) && s.season > 0 && s.families.some((f) => WORKS_CRAFTS.includes(f.craft))) out.push('smoke');
+  if (hasRailway(s)) out.push('train');
   return out;
 }
 
@@ -153,7 +178,9 @@ export function rulesDay(s: GameState, forecast: boolean): void {
     }
   }
   // the woodpile: once it's nearly gone in winter, everyone sleeps round the longhouse fire till spring (they still work by day)
-  if (s.season === 3 && R.woodLow === 'longhouse' && !s.active.includes('huddle') && s.wood < dailyWood(s) * B.woodLow.days) {
+  // (coal in the hearths counts as fuel)
+  const fuel = s.wood + (burnsCoal(s) ? s.goods.coal * B.steam.coalWood : 0);
+  if (s.season === 3 && R.woodLow === 'longhouse' && !s.active.includes('huddle') && fuel < dailyWood(s) * B.woodLow.days) {
     s.active.push('huddle');
     note(s, { day: d, title: INSIDE.woodLow.title, why: INSIDE.woodLow.why, tone: 'info', weight: 4, tag: 'huddle' });
   }
@@ -191,6 +218,8 @@ function chaseAnimals(s: GameState): void {
 
 /** Before everyone eats: short of food, slaughter animals (the rule) or call in a ship. */
 export function beforeEating(s: GameState, need: number): void {
+  // a relief train first (cheaper than a ship, and it runs in any season)
+  reliefTrain(s);
   if (s.rules.ship === 'call' && harbourOpen(s) && !s.log.some((m) => m.tag === 'shipIn')
     && s.food < dailyFood(s) * B.shipCall.days && s.goods.coin >= reliefCoin(s)) {
     const coin = reliefCoin(s);

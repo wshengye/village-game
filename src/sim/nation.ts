@@ -11,6 +11,7 @@ import { isTown, groupsOf, pleaseGroup } from './town';
 import { NATION_US, bringHome, hasRoad, joinedTowns, marriageable, marryInto, pactWith, rivalById, villageById } from './region';
 import { defence } from './village';
 import { hasCanal, linkMore } from './sea';
+import { railMore } from './steam';
 import { d20, frontLine, rollSaves, rolled, savesText, signed, sumParts } from './dice';
 
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
@@ -100,7 +101,7 @@ export const nationDefence = (s: GameState) => (chiefWay(s) === 'Cautious' ? B.c
 /** What a joined town sends home in a season. */
 export function townSends(s: GameState, v: FreeVillage): Cost {
   const T = B.towns, focus = v.focus ?? VILLAGES[v.id].focus[0];
-  const k = (0.5 + (v.loyalty ?? T.loyalty) / 200) * linkMore(s, v.id, T.roadMore, B.canals.townMore) * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1);
+  const k = (0.5 + (v.loyalty ?? T.loyalty) / 200) * linkMore(s, v.id, T.roadMore, B.canals.townMore) * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1) * railMore(s);
   const out: Cost = { [focus]: Math.round(v.people * FOCUS[focus].per * k) };
   const coin = Math.round(v.people * s.tax * T.coin * (hasDecree(s, 'charters') ? B.decrees.charterSends : 1));
   if (coin > 0) out.coin = coin;

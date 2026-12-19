@@ -30,7 +30,7 @@ import { Crops, type FieldView } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
 import type { GameState, Person, Family, Building, Check, Moment, Post } from './sim/types';
-import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse, raidersAbout } from './sim/sim';
+import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse, raidersAbout, smogOn } from './sim/sim';
 
 export interface Screen { x: number; y: number; on: boolean }
 
@@ -75,6 +75,8 @@ export class View {
   private waterGoal: number = WATER_LEVEL.spring;
   private weather: Fx = 'none';
   private hazeDensity = 0.003;
+  /** Smoke over the town, 0–1 (the Steam age): a sooty haze, thicker in a still spell. */
+  private smog = 0;
   private time = 0;
   /** Which doors are lit (lived-in homes), in light-slot order. */
   private litDoors: { pos: THREE.Vector3; glow: THREE.Mesh }[] = [];
@@ -218,6 +220,8 @@ export class View {
     if (!s) { this.titleScene(snap); return; }
     const season = SEASON_NAMES[s.season] as Season;
     if (season !== this.season) { this.season = season; this.lastLook = ''; }
+    const smog = Math.min(1, Math.max(0, ((s.smoke ?? 0) - 10) / 90) + (s.phase === 'watch' && smogOn(s) ? 0.35 : 0));
+    if (Math.abs(smog - this.smog) > 0.01) { this.smog = smog; this.lastLook = ''; }
     this.todGoal = s.phase === 'watch' ? 0 : s.phase === 'yearEnd' || s.phase === 'over' ? 1.75 : s.phase === 'results' ? 1.25 : 1;
     if (snap) this.tod = this.todGoal;
 
@@ -484,13 +488,15 @@ export class View {
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.sun.userData.dir = dir;
     this.sun.color.copy(sunCol);
-    this.sun.intensity = t.sunPower;
+    this.sun.intensity = t.sunPower * (1 - this.smog * 0.18);
     this.hemi.color.copy(col(t.skyColour));
     this.hemi.groundColor.copy(col(t.groundColour)).multiplyScalar(t.groundPower / Math.max(0.01, t.skyPower));
     this.hemi.intensity = t.skyPower;
     const haze = col(t.hazeColour).multiply(col(s.hazeTint));
+    // the works' smoke: a brown-grey pall, thicker with the smoke over the town
+    if (this.smog > 0) haze.lerp(col('#6b625a').multiplyScalar(0.55 + t.exposure * 0.2), this.smog * 0.45);
     (this.scene.fog as THREE.FogExp2).color.copy(haze);
-    this.hazeDensity = t.haze * s.hazeMore;
+    this.hazeDensity = t.haze * s.hazeMore * (1 + this.smog * 1.4);
     this.renderer.setClearColor(haze);
     this.renderer.toneMappingExposure = t.exposure;
     const sky = col(t.skyColour).multiplyScalar(t.skyPower * 0.62).add(col(t.groundColour).multiplyScalar(t.groundPower * 0.25));
@@ -513,6 +519,14 @@ export class View {
     (this.post.grade.uniforms.uLift.value as THREE.Color).copy(col(t.lift)).multiplyScalar(0.25);
     this.post.grade.uniforms.uSat.value = t.saturation * s.saturation;
     this.post.grade.uniforms.uVignette.value = t.vignette;
+    // the works' smoke greys and browns the whole picture, and lifts the shadows like a pall
+    if (this.smog > 0) {
+      const k = this.smog;
+      (this.post.grade.uniforms.uTint.value as THREE.Color).lerp(col('#b9ab98'), k * 0.4);
+      (this.post.grade.uniforms.uLift.value as THREE.Color).add(col('#5c5249').multiplyScalar(0.14 * k));
+      this.post.grade.uniforms.uSat.value *= 1 - 0.4 * k;
+      this.post.grade.uniforms.uVignette.value = t.vignette + 0.12 * k;
+    }
   }
 
   private placeTrees(): void {

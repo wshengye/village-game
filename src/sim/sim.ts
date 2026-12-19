@@ -31,6 +31,7 @@ import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, ch
 import { woundsDay, rollSaves, rollLine, savesText } from './dice';
 import { throwAll } from './checks';
 import { seaPlan, seaBegin, seaSeasonEnd, seaCosts, printing } from './sea';
+import { burnCoal, steamDay, steamEvents, steamSeasonEnd, steamWarnings } from './steam';
 import { GROUP_IDS } from './neighbours';
 import { rollThreats, threatWarnings, scheduleEvents, eventsToday, fallIll, spoilDay } from './threats';
 import { DEFAULT_RULES, rulesDay, beforeEating, rulesBegin, rationsDay, rationEat, tidyPlan } from './rules';
@@ -53,6 +54,7 @@ export * from './layout';
 export * from './tree';
 export * from './dice';
 export * from './checks';
+export * from './steam';
 export {
   defence, defenceParts, raidParts, raidDc, fireParts, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -73,7 +75,7 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
@@ -95,6 +97,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     rules: tutorial ? { ...DEFAULT_RULES, flood: 'work', blizzard: 'work', woodLow: 'hearths' } : { ...DEFAULT_RULES },
     rations: 'full', slaughter: { goats: 0, sheep: 0, oxen: 0 },
     choice: null, choicesSeen: {}, boons: [],
+    smoke: 0,
   };
   const id = () => s.nextId++;
   s.buildings.push({ id: id(), kind: 'longhouse', site: -1, work: 0, paid: {}, done: true, owner: null });
@@ -147,6 +150,7 @@ export function planSeason(s: GameState): void {
   planRaid(s);
   s.warnings = [...makeWarnings(s), ...threatWarnings(s)];
   s.warnings.push(...villageWarnings(s));
+  s.warnings.push(...steamWarnings(s));
   for (const text of regionWarnings(s)) s.warnings.push({ season: s.season, predicts: 'hard', text, sure: 0.9, further: false, kind: 'claim' });
   if (yearOne(s)) yearOneRequests(s);
   else randomRequests(s);
@@ -438,6 +442,7 @@ export function beginSeason(s: GameState, forecast = false): void {
   s.events = scheduleEvents(s, w, forecast);
   s.events.push(...villageEvents(s, forecast));
   s.events.push(...nationEvents(s, forecast));
+  s.events.push(...steamEvents(s, forecast));
   s.checks = [];
   s.bell = false;
   s.active = [];
@@ -485,6 +490,7 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
   rulesDay(s, forecast);
   eventsToday(s, forecast);
   villageDay(s, forecast);
+  steamDay(s, forecast);
   const flood = floodOn(s, d), blizzard = blizzardOn(s, d), dry = dryOn(s, d);
 
   // ── Work ──
@@ -506,7 +512,8 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
   }
 
   // ── Burn ──
-  const burn = dailyWood(s, d);
+  // coal first, in the Steam age (a rule): one coal for several wood
+  const burn = burnCoal(s, dailyWood(s, d));
   if (s.wood >= burn) addStock(s, 'wood', -burn, 'burned');
   else {
     const short = burn > 0 ? 1 - s.wood / burn : 0;
@@ -604,6 +611,7 @@ function endSeason(s: GameState): void {
   townSeasonEnd(s);
   nationSeasonEnd(s);
   seaSeasonEnd(s);
+  steamSeasonEnd(s);
   regionSeasonEnd(s);
   // leaving (to a rival that pulls harder, once there are rivals)
   for (const f of [...s.families]) {
@@ -963,6 +971,12 @@ export function migrate(raw: any): GameState | null {
     // dice and wounds: nothing waiting to be thrown yet
     s.checks = [];
     s.nextCheck = 1;
+  }
+  if (s.version < 11) {
+    s.version = 11;
+    // steam: no smoke yet, and the careful rules for coal, still spells and relief trains
+    s.smoke = 0;
+    s.rules = { ...DEFAULT_RULES, ...s.rules };
   }
   return s as GameState;
 }

@@ -13,6 +13,7 @@ import { TownPanel } from './Town';
 import { People, Rules, Larder, ownJobs } from './Plan';
 import { Fields, Specs, Boons } from './Roots';
 import { Readiness } from './Dice';
+import { SmokeSign } from './Steam';
 
 export function Council() {
   const g = useGame();
@@ -76,6 +77,7 @@ function Signs({ s }: { s: GameState }) {
         </p>
       ))}
       <Readiness s={s} />
+      <SmokeSign s={s} />
       <Boons s={s} />
     </section>
   );

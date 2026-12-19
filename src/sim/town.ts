@@ -174,6 +174,7 @@ export function openMarket(s: GameState): Market | null {
   const prices: Market['prices'] = {};
   for (const [g, lot] of Object.entries(LOTS) as [Stock, { size: number; price: number }][]) {
     if (g === 'tools' && s.age < 2) continue;
+    if (g === 'coal' && s.age < 6) continue;
     let p = lot.price * (1 + (rand(s) - 0.5) * 2 * B.market.jitter);
     if (g === 'food') p *= B.market.foodBySeason[s.season];
     const land = landFor(s, g);
@@ -182,7 +183,10 @@ export function openMarket(s: GameState): Market | null {
     prices[g] = Math.max(1, Math.round(p));
   }
   const says = (season: number) => s.warnings.find((w) => w.season === season && !w.further)?.predicts;
+  // the railway runs through snow and flood
+  const rail = hasBuilt(s, 'railway');
   const closed = troubleOn(s, 'merchants') ? 'The merchants have shut their stalls.'
+    : rail ? null
     : s.season === 3 && says(3) === 'hard' ? 'The signs say deep snow: the roads are shut till spring.'
     : s.season === 0 && says(0) === 'hard' ? 'The signs say the river will flood: no boats till summer.'
     : null;

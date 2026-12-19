@@ -5,6 +5,19 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 11,
+    date: '19 Dec',
+    title: 'Steam',
+    lines: [
+      'In the Steam age the hearths can burn coal before wood: one coal does the work of four wood. A new rule at the council sets it, and the wood line on the top bar says how long the coal will last. Spare coal sells at the market.',
+      'Smoke now hangs over the town. Factories, collieries, engine shops, the railway and coal fires all add to it, and the wind takes half of each season’s change. Above 10 it sours every family’s mood, makes fever likelier and tires the fields. The council’s signs show what makes it and where it’s heading.',
+      'When the smoke is thick and the air goes still, it lies in the streets for three days and the valley turns grey. The elders warn you first. Set the rule “Stop the works” and the mills, pits and engine shops down tools until it clears; keep them running and people catch the smoke cough. Nobody dies of it.',
+      'The railway keeps the market open through snow and floods, your towns send half as much again down the line, and with the “relief train” rule a train brings food when stores run low.',
+      'Cindermoor, the factory power, arrives beyond the coal hills to the west. It buys coal and sells tools, and its mill wages pull at your young people. Two new choices: the mill agents at the inn, and the farmers’ quarrel over soot on the crops (a green belt helps).',
+      'Fixed: the market list could come out jumbled, the top bar slid under the council on laptop screens, and some green messages wrapped oddly.',
+    ],
+  },
+  {
     id: 10,
     date: '19 Dec',
     title: 'Dice and wounds',

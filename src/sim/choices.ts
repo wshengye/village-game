@@ -20,7 +20,7 @@ import { holdFestival, isVillage, seasonNo } from './village';
 import { joinFamily, settlerSeed } from './families';
 import { fallIll } from './threats';
 import { VILLAGES } from './neighbours';
-import { NATION_US } from './region';
+import { NATION_US, rivalById } from './region';
 import { averageSoil } from './fields';
 
 export interface ChoiceOption {
@@ -53,6 +53,23 @@ const lowest = (s: GameState): Family | undefined => [...s.families].sort((a, b)
 const ofGroup = (s: GameState, g: string) => s.families.filter((f) => CRAFTS[f.craft]?.group === g);
 const happened = (s: GameState, kind: string) => s.events.some((e) => e.kind === kind);
 const n = (x: number) => Math.round(x);
+/** Families at the works (the factory, the pits, the engine shops). */
+const atWorks = (s: GameState) => s.families.filter((f) => ['millhand', 'collier', 'engineer'].includes(f.craft));
+const farming = (s: GameState) => ofGroup(s, 'farmers');
+
+/** Young people who aren't heads and aren't married leave for the mill town. Returns their names. */
+function toTheMills(s: GameState, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const free = s.families.flatMap((f) => f.members.filter((p) => p.age >= 16 && p.age < 30 && !p.spouse && p.id !== f.headId).map((p) => ({ f, p })));
+    if (!free.length) break;
+    const { f, p } = pickOf(s, free);
+    f.members.splice(f.members.indexOf(p), 1);
+    out.push(`${p.name} ${f.name}`);
+  }
+  return out;
+}
+const andList = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /** Set a boon going: it lasts `seasons` seasons from the next one. */
 export function addBoon(s: GameState, b: Omit<Boon, 'until'>, seasons: number): void {
@@ -350,6 +367,58 @@ export const CHOICES: Record<string, ChoiceDef> = {
         apply: (s) => { addStock(s, 'coin', 15, 'trade'); for (const f of ofGroup(s, 'farmers')) moodChange(f, -5); return 'The market moved to the riverside.'; } },
       { id: 'farmers', label: 'Side with the farmers', detail: () => 'Farming families +4 mood. Merchant families −5 mood.',
         apply: (s) => { for (const f of ofGroup(s, 'farmers')) moodChange(f, 4); for (const f of ofGroup(s, 'merchants')) moodChange(f, -5); return 'The market stayed where it was.'; } },
+    ],
+  },
+
+  // ── Steam ──
+  agents: {
+    seasons: [0, 1, 2, 3],
+    when: (s) => !!rivalById(s, 'cindermoor') && s.families.some((f) => f.members.some((p) => p.age >= 16 && p.age < 30 && !p.spouse && p.id !== f.headId)),
+    title: 'Agents from Cindermoor',
+    text: () => 'Two agents from the Cindermoor mills have taken a room at the inn. They’re offering River Bend’s young people steady wages and a bed in the mill town, and some of them are listening.',
+    options: [
+      { id: 'match', label: 'Match their wages', detail: () => `${B.steam.matchCoin} coin from the common store: the young stay, and every family is glad of it (+2 mood).`,
+        ok: (s) => (s.goods.coin ?? 0) >= B.steam.matchCoin,
+        apply: (s) => { addStock(s, 'coin', -B.steam.matchCoin, 'wages'); everyone(s, 2); return 'River Bend matched the Cindermoor mills’ wages, and its young people stayed.'; } },
+      { id: 'go', label: 'Let them go', detail: () => 'Two young people leave for the mill town. They’ll send some of their wages home (+30 coin), and Cindermoor warms to you (+10).',
+        apply: (s) => {
+          const gone = toTheMills(s, 2);
+          addStock(s, 'coin', 30, 'wages');
+          const r = rivalById(s, 'cindermoor');
+          if (r) { r.relations = clamp(r.relations + 10, -100, 100); r.people += gone.length; }
+          return gone.length ? `${andList(gone)} went to work in the Cindermoor mills.` : 'Nobody went to the mills after all.';
+        } },
+      { id: 'away', label: 'Send the agents packing', detail: () => 'Nobody leaves, but Cindermoor takes it badly (−12), and the young grumble (families with young people −2 mood).',
+        apply: (s) => {
+          const r = rivalById(s, 'cindermoor');
+          if (r) r.relations = clamp(r.relations - 12, -100, 100);
+          for (const f of s.families) if (f.members.some((p) => p.age >= 16 && p.age < 30)) moodChange(f, -2);
+          return 'The Cindermoor agents were sent packing.';
+        } },
+    ],
+  },
+  soot: {
+    seasons: [1, 2], when: (s) => (s.smoke ?? 0) >= 25 && atWorks(s).length > 0 && farming(s).length > 0,
+    title: 'Soot on the crops',
+    text: (s) => `The farmers came to the council with blackened ears of grain in their fists. The smoke from the works (${s.smoke}) is settling on the fields, and they want the fires banked. The mill families say the town lives on their wages.`,
+    options: [
+      { id: 'farmers', label: 'Side with the farmers', detail: () => 'The works run at half pace for the next two seasons: a third less smoke, but less cloth, coal and engine work. Farming families +6 mood; families at the works −5.',
+        apply: (s) => {
+          addBoon(s, { id: 'banked', name: 'The fires banked', text: 'the works at half pace, a third less smoke', good: false, fx: { works: -0.5, smoke: -0.33 } }, 2);
+          for (const f of farming(s)) moodChange(f, 6);
+          for (const f of atWorks(s)) moodChange(f, -5);
+          return 'The council sided with the farmers, and the works’ fires were banked.';
+        } },
+      { id: 'mills', label: 'Side with the mills', detail: () => 'The works run as they are. Families at the works +4 mood; farming families −6.',
+        apply: (s) => { for (const f of atWorks(s)) moodChange(f, 4); for (const f of farming(s)) moodChange(f, -6); return 'The council sided with the mills, and the soot kept falling.'; } },
+      { id: 'belt', label: 'Plant a green belt', detail: () => '60 wood and 40 coin: a belt of trees between the works and the fields takes a quarter off the smoke for three years. Everyone +1 mood.',
+        ok: (s) => wood(s) >= 60 && (s.goods.coin ?? 0) >= 40,
+        apply: (s) => {
+          addStock(s, 'wood', -60, 'the green belt'); addStock(s, 'coin', -40, 'the green belt');
+          addBoon(s, { id: 'belt', name: 'The green belt', text: 'a quarter less smoke', good: true, fx: { smoke: -0.25 } }, 12);
+          everyone(s, 1);
+          return 'A green belt of young trees was planted between the works and the fields.';
+        } },
     ],
   },
 };

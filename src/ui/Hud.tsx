@@ -8,7 +8,7 @@ import { WEATHER_WORD } from '../sim/content';
 import { AGES, STAGES, GOODS, GOOD_IDS } from '../sim/ages';
 import { isHome } from '../sim/structures';
 import { Icon, SEASON_TITLE, useGame, plural } from './bits';
-import type { SeasonIndex } from '../sim/balance';
+import { BALANCE as B, type SeasonIndex } from '../sim/balance';
 
 export function Hud() {
   const g = useGame();
@@ -25,8 +25,10 @@ export function Hud() {
   const phaseWord = s.phase === 'plan' ? 'The council' : s.phase === 'watch' ? `Day ${Math.min(30, s.day + 1)} of 30` : s.phase === 'results' ? 'The season’s end' : 'The year’s end';
   const days = (n: number, per: number) => (per > 0 ? Math.floor(n / per) : 99);
   const foodDays = days(s.food, eat), woodDays = days(s.wood, burn);
+  // the hearths burn coal first in the Steam age (a rule)
+  const coalFires = S.burnsCoal(s), coalDays = days(s.goods.coal ?? 0, burn / B.steam.coalWood);
   return (
-    <header class="hud">
+    <header class={`hud ${s.phase === 'plan' ? 'beside-council' : ''}`}>
       <div class="season-plate panel">
         <div class="season-name">
           <Icon name={['leaf', 'sun', 'leaf', 'snow'][s.season]} size={24} />
@@ -42,12 +44,13 @@ export function Hud() {
       </div>
       <div class="stores panel" role="group" aria-label="Stores">
         <Stat coach="stat:food" icon="food" label="Food" value={s.food} to={fc?.food} hint={`${foodDays} days at ${Math.round(eat)} a day`} low={foodDays < 8} />
-        <Stat coach="stat:wood" icon="wood" label="Wood" value={s.wood} to={fc?.wood} hint={burn > 0 ? `${woodDays} days at ${burn.toFixed(1)} a day` : 'not burning'} low={woodDays < 6} />
+        <Stat coach="stat:wood" icon="wood" label="Wood" value={s.wood} to={fc?.wood} hint={coalFires ? (coalDays > 120 ? 'coal in the hearths' : `coal first: ${coalDays} days of coal`) : burn > 0 ? `${woodDays} days at ${burn.toFixed(1)} a day` : 'not burning'} low={!coalFires && woodDays < 6} />
         <Stat coach="stat:people" icon="people" label="People" value={people} hint={plural(s.families.length, 'family', 'families')} />
         <Stat coach="stat:homes" icon="home" label={s.age > 0 ? 'Homes' : 'Huts'} value={huts} hint={S.isCrowded(s) ? 'longhouse crowded' : `${housed} of ${s.families.length} housed`} low={S.isCrowded(s)} />
         {(goods.length > 0 || herd >= 1 || S.isVillage(s)) && (
           <div class="goods-row" data-coach="stat:goods">
             {S.isVillage(s) && <span class={`good ${s.soil < 0.75 ? 'low' : ''}`} data-coach="stat:soil" title={`Soil: the fields average ${Math.round(s.soil * 100)}% of their old heart. Grain and flax tire a field; beans, a fallow year and the herd’s manure bring it back. Each field’s own soil is at the council in spring.`}><Icon name="field" size={16} />{Math.round(s.soil * 100)}%</span>}
+            {(S.isSteam(s) || s.smoke > 0) && <span class={`good ${s.smoke >= B.steam.smog.from ? 'low' : ''}`} data-coach="stat:smoke" title={`Smoke over the town: ${s.smoke}. Above ${B.steam.harm.from} it sours moods, spreads fever and tires the soil; above ${B.steam.smog.from} it lies in the streets when the air goes still. What makes it is at the council.`}><Icon name="smoke" size={16} />{s.smoke}</span>}
             {herd >= 1 && <span class="good" title={`Herd: ${Math.floor(s.herd.goats)} goats, ${Math.floor(s.herd.sheep)} sheep (room for ${S.herdRoom(s)})`}><Icon name="herd" size={16} />{Math.floor(herd)}</span>}
             {goods.map((g) => {
               const to = fc ? Math.round(fc.goods[g]) : null;

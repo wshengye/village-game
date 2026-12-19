@@ -15,6 +15,7 @@ import {
 import { fieldYield, workArea, seedShare, sownShare, turnipsWaiting, hasFodder } from './fields';
 import { specOf, specMax, craftMul } from './specialities';
 import { boonMul } from './choices';
+import { WORKS_CRAFTS as WORKS } from './steam';
 import { foundWaitingCouples } from './families';
 
 // ── Who works on what ────────────────────────────────────────────────────────
@@ -133,6 +134,8 @@ export function dayWork(s: GameState, c: DayConditions): void {
       if ((f.craft === 'hunt' || f.craft === 'warden') && (s.active.includes('chase') || s.active.includes('hunters'))) h = 0;
       // the gates are shut: nobody goes out to the fields
       if (s.active.includes('gates') && CRAFTS[f.craft]?.does === 'field') h = 0;
+      // the works are stopped for a still, smoky spell (a rule)
+      if (s.active.includes('works') && WORKS.includes(f.craft)) h = 0;
       if (h <= 0 || crew.order?.kind === 'guard') continue;
       const t = workTarget(s, f, crew.order);
       if (c.blizzard && !(t && CRAFTS[t.craft]?.indoor && effectiveOrder(s, t, t === f ? crew.order : t.order)?.kind === 'work')) h *= 0.3;
@@ -190,6 +193,7 @@ function makeWork(s: GameState, f: Family, u: number, c: DayConditions): void {
   let k = u * (def.rate?.[s.season] ?? 1);
   if (s.season === 3) k *= 1 + specOf(f, 'winter');
   if (def.workplace && !hasBuilt(s, def.workplace)) k *= def.bare ?? 0.5;
+  if (WORKS.includes(f.craft)) k *= boonMul(s, 'works');
   if (k <= 0 || !def.makes) { oddJobs(s, u); return; }
   if (f.craft === 'wood' && s.perks.axes) k *= 1.2;
   if (f.craft === 'fish') {

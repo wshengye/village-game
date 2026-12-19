@@ -39,19 +39,19 @@ export function Placing() {
   const home = isHome(b.kind);
   return (
     <>
-      <div class="lots">
+      <div class="site-marks">
         {looks.map((l) => {
           const tone = l.mood > 0 || (!home && l.good.length && !l.bad.length) ? 'good' : l.mood < 0 || (!home && l.bad.length) ? 'bad' : '';
           return (
             <button
-              key={l.site} class={`lot ${tone} ${l.site === b.site ? 'here' : ''}`} tabIndex={-1}
+              key={l.site} class={`site-mark ${tone} ${l.site === b.site ? 'here' : ''}`} tabIndex={-1}
               ref={(el) => { if (el) refs.current.set(l.site, el); else refs.current.delete(l.site); }}
               onClick={() => g.placeAt(l.site)}
               aria-label={`Spot ${l.site + 1}`}
             >
-              <span class="lot-dot" />
-              {(home && l.mood !== 0) && <span class="lot-tag">{l.mood > 0 ? '+' : '−'}{Math.abs(l.mood)}</span>}
-              {l.roofs >= PACKED && <span class="lot-tag fire" title="Wooden roofs close by: a fire could jump"><Icon name="fire" size={12} />{l.roofs}</span>}
+              <span class="site-dot" />
+              {(home && l.mood !== 0) && <span class="site-tag">{l.mood > 0 ? '+' : '−'}{Math.abs(l.mood)}</span>}
+              {l.roofs >= PACKED && <span class="site-tag fire" title="Wooden roofs close by: a fire could jump"><Icon name="fire" size={12} />{l.roofs}</span>}
             </button>
           );
         })}

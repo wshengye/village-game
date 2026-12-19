@@ -337,7 +337,13 @@ At the council you decide what everyone does **when** trouble comes. The rules c
 | When the food runs out | tighten our belts · eat the herd | with a herd |
 | When the food runs low | make do · call in a ship | with a harbour |
 
-The Steam age's "stop the works" and "relief train" become plans in the same way (M7).
+The Steam age adds three more (built in M7a, see 24.10):
+
+| Rule | Choices | When it appears |
+|---|---|---|
+| What the hearths burn | wood only · coal first | Steam, with coal or a collier family |
+| When the smoke hangs still | keep the works running · stop the works | Steam, from summer, with a works family |
+| Relief trains | make do · send for a relief train | with the railway |
 
 ## 12. Rivals and free villages
 
@@ -394,7 +400,7 @@ New rivals appear as the world opens up. Each has a clear personality.
 | Iron | **The hill clans** beyond the north pass | proud land-grabbers; raid when hungry; respect strength and keep their word |
 | Kingdoms | **The old crown** to the south | a slow, powerful, old-fashioned kingdom; values tradition and marriages |
 | Sail and print | **The sea nation** | fast, outward-looking; ships, harbours and trade routes |
-| Steam | **The factory power** | huge output, crowded and smoky; wants your coal and your workers |
+| Steam | **The factory power** (built as Cindermoor, 24.10) | huge output, crowded and smoky; wants your coal and your workers |
 
 ## 13. Discoveries
 
@@ -587,8 +593,9 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | D1 | Plan ahead (live, 19 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
 | D2 | Roots (live, 19 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
 | D3 | Lay out the town (live, 19 Dec 2026; see 24.8) | choose each building's spot, with neighbour effects; lanes; the craft tree with hidden names and a reveal |
-| **D4** | Dice and wounds (live, 19 Dec 2026; see 24.9) | d20 throws for raids, battles, fire, floods and animals; one fight bonus each; grazes, wounds, grave wounds, death saves and scars |
-| M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
+| D4 | Dice and wounds (live, 19 Dec 2026; see 24.9) | d20 throws for raids, battles, fire, floods and animals; one fight bonus each; grazes, wounds, grave wounds, death saves and scars |
+| **M7a** | Steam (live, 19 Dec 2026; see 24.10) | coal in the hearths, smoke and still smoky spells, stop the works, relief trains, the railway, Cindermoor the factory power |
+| M7b | Chronicle and family tree | a readable chronicle with records, and a family tree you can walk from the three founding families, for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
 
@@ -1149,6 +1156,63 @@ A valley throws about 1.9 big rolls a year.
 
 **Tests:** 160 pass (21 new in dice.test.ts).
 
+### 24.10 M7a Steam as built: the details I proposed
+
+The user asked to "build all the way to steam era first". M7 is split in two: **M7a Steam** (this section) and **M7b the chronicle and family tree**. All numbers are in the commented `steam` block in balance.ts; the code is steam.ts.
+
+**Coal in the hearths.** From the Steam age, a rule says what the hearths burn: **coal first** (the default) or **wood only**. One coal does the work of 4 wood. The HUD's wood line says "coal in the hearths" or how many days of coal are left. The longhouse huddle counts coal as fuel too. Coal can be sold at the market (lots of 20 at 12 coin) and to Cindermoor.
+
+**Smoke** is a number from 0 to 100 over the town, shown in the HUD and in the council's signs as "The smoke over the town", with what makes it:
+
+| Source | Smoke |
+|---|---|
+| each factory | +14 |
+| each colliery | +8 |
+| each engineer family (an engine shop) | +3 |
+| the railway | +5 |
+| coal in the hearths | +1 for every 25 coal burned in a season |
+| the green belt (a choice) | −25% of the total |
+| the works' fires banked (a choice) | −33% of the total, for 2 seasons |
+
+Each season the smoke moves halfway towards that total (the wind takes the rest). Above 10 it does harm every season, for each 10 over:
+
+- every family loses 0.8 mood
+- fever is 10% likelier
+- every field's soil drops 0.004
+
+So one factory and a railway sit around 20–28: a grumble. Three factories climb past 40.
+
+**Still smoky spells** (summer, autumn and winter, when the smoke is 30 or more). The elders warn of them in the signs. The chance in a season is the smoke as a percentage (smoke 45 = 45%). A spell lasts 3 days, starting between days 4 and 23, and the valley view turns grey-brown and hazy.
+
+- **With the rule "stop the works"** (the default): mill hands, colliers and engineers down tools for the spell, no cough, and the smoke drops a further 10 by the season's end.
+- **With "keep the works running"**: each day 2 healthy people throw grit (d20 + their grit) against 6 + a tenth of the smoke. A miss means 4 days ill, or 8 if missed by 5 or more. The news names them: "Liss Furrow and Oswin Reed have the smoke cough". **Nobody dies of the smoke.**
+
+**The railway.** It keeps the market open through snow and floods. Joined towns send 1.5× as much down the line. With the rule **send for a relief train**, a train comes once a season when food drops below 5 days: 300 food for 40 coin.
+
+**Cindermoor, the factory power.** Arrives with the Steam age (once River Bend is a town), beyond the coal hills to the west. Size 700, might 1.3, not greedy (0.1). Sells tools, buys coal, likes trade. The mills add 12 to Cindermoor's pull for settlers on the region map, so its wages can draw people away from River Bend.
+
+**Two new season-end choices:**
+
+| Choice | When | Options |
+|---|---|---|
+| **The mill agents** | after meeting Cindermoor, with unmarried 16–29s | match the wages (−60 coin, everyone +2) · let two go (+30 coin sent home, Cindermoor +10) · send the agents packing (Cindermoor −12, families with young people −2) |
+| **Soot on the crops** | summer or autumn, smoke 25+, works and farming families | side with the farmers (bank the works' fires: works at half for 2 seasons, smoke −33%, farmers +6, works −5) · side with the mills (works +4, farmers −6) · plant a green belt (−60 wood, −40 coin, smoke −25% for 3 years, everyone +1) |
+
+**Fixes that came with it:**
+
+- Market rows were jumbled since D3: the layout overlay's CSS shared a class name with the market lots. Renamed.
+- The HUD no longer slides under the council panel on laptop screens.
+- The dice result and green toasts no longer pick up the trade-good style.
+
+**For the balance pass:**
+
+- Coal piles up (to about 2,000) because colliers dig more than the hearths burn. Selling it is the outlet for now.
+- One factory alone never reaches the still-spell line. Check that smoke is a real choice for players who build steadily.
+
+**Saves** go to version 11 (smoke 0, and the new rules at their defaults).
+
+**Tests:** 181 pass (21 new in steam.test.ts).
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
@@ -1169,7 +1233,7 @@ A valley throws about 1.9 big rolls a year.
 6. **Rivals' names and personalities.** Proposed in 24.3:
    - rivals Thornford, Saltmouth and the Crag clans
    - free villages Ashby, Fenwick, Highcroft and Millbrook
-   The Kingdoms rival is proposed in 24.4 as "the Old Crown", and the sea nation in 24.5 as "Farholm". Still open: final names, and the rival for Steam.
+   The Kingdoms rival is proposed in 24.4 as "the Old Crown", and the sea nation in 24.5 as "Farholm". The factory power is proposed in 24.10 as "Cindermoor". Still open: final names.
 7. **Tone around death.**
    - Elders die and disasters can kill.
    - Should young children be protected from random deaths? (Proposed: yes.)

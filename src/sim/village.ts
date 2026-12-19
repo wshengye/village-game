@@ -24,6 +24,7 @@ import { fallIll } from './threats';
 import { fieldFoods } from './fields';
 import { specMax } from './specialities';
 import { boonMul } from './choices';
+import { smokeFever } from './steam';
 import { checkDie, d20, frontLine, gritBonus, hurtPerson, partsOf, queueCheck, rollLine, rollSaves, rolled, savesText, stepOf, sumParts } from './dice';
 
 /** Village life starts at the village stage. */
@@ -102,7 +103,7 @@ export function villageThreats(s: GameState): Threat[] {
   if (!isVillage(s) || s.year === 1) return out;
   const F = B.fever;
   const water = (hasBuilt(s, 'well') ? 1 : F.noWell) * (hasBuilt(s, 'waterworks') ? 0.5 : 1);
-  if (rand(s) < F.chance[s.season] * crowding(s) * water) {
+  if (rand(s) < F.chance[s.season] * crowding(s) * water * smokeFever(s)) {
     out.push({ kind: 'fever', warned: rand(s) < 0.5 + (hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 0.3 : 0) });
   }
   const fire = s.season === 1 ? (s.weather[1] === 'hard' ? B.fire.dry : B.fire.summer) : s.season === 2 ? B.fire.autumn : 0;

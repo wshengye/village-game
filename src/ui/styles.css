@@ -468,6 +468,17 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
   .stat-label span { display: none; }
 }
 
+/* Beside the council (wide screens): the top bar keeps clear of it. It drops the stores' hints first,
+   and if the goods still don't fit, they wrap onto a second line rather than slide under the council. */
+@media (min-width: 761px) {
+  .hud.beside-council { max-width: calc(100vw - min(430px, 44vw) - 36px); }
+  .hud.beside-council .stores { flex-wrap: wrap; row-gap: 4px; }
+}
+@media (min-width: 761px) and (max-width: 1800px) {
+  .hud.beside-council .stat { min-width: 0; }
+  .hud.beside-council .stat-label span { display: none; }
+}
+
 /* ── Phones: the council becomes a sheet from the bottom ── */
 @media (max-width: 760px) {
   body { font-size: 13.5px; }
@@ -564,33 +575,33 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 .sign.boon.bad b { color: var(--warn); }
 
 /* ── Laying out the town: lit spots in the valley, and the placing card ── */
-.lots { position: fixed; inset: 0; pointer-events: none; }
-.lot {
+.site-marks { position: fixed; inset: 0; pointer-events: none; }
+.site-mark {
   position: fixed; left: 0; top: 0; pointer-events: auto; min-height: 0; padding: 0; border: 0; background: none;
   width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer;
 }
-.lot-dot {
+.site-dot {
   width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(243, 234, 215, 0.85);
   background: rgba(243, 234, 215, 0.18); box-shadow: 0 0 0 3px rgba(21, 16, 28, 0.45), 0 0 14px rgba(243, 234, 215, 0.35);
   transition: transform 0.15s, background 0.15s;
 }
-.lot.good .lot-dot { border-color: var(--good); background: rgba(165, 214, 127, 0.25); }
-.lot.bad .lot-dot { border-color: var(--bad); background: rgba(255, 147, 110, 0.22); }
-.lot:hover .lot-dot { transform: scale(1.2); }
-.lot.here .lot-dot {
+.site-mark.good .site-dot { border-color: var(--good); background: rgba(165, 214, 127, 0.25); }
+.site-mark.bad .site-dot { border-color: var(--bad); background: rgba(255, 147, 110, 0.22); }
+.site-mark:hover .site-dot { transform: scale(1.2); }
+.site-mark.here .site-dot {
   width: 24px; height: 24px; background: var(--gold); border-color: #fff3d1;
   box-shadow: 0 0 0 3px rgba(21, 16, 28, 0.55), 0 0 22px rgba(232, 182, 76, 0.8);
   animation: lot-pulse 1.6s ease-in-out infinite;
 }
 @keyframes lot-pulse { 50% { box-shadow: 0 0 0 6px rgba(232, 182, 76, 0.25), 0 0 26px rgba(232, 182, 76, 0.9); } }
-.lot-tag {
+.site-tag {
   position: absolute; top: 28px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   font: 700 11px/1 var(--sans); padding: 3px 6px; border-radius: 999px; background: rgba(21, 16, 28, 0.85); color: var(--text);
   display: inline-flex; gap: 3px; align-items: center;
 }
-.lot.good .lot-tag { color: var(--good); }
-.lot.bad .lot-tag { color: var(--bad); }
-.lot-tag.fire { top: auto; bottom: 28px; color: var(--warn) !important; }
+.site-mark.good .site-tag { color: var(--good); }
+.site-mark.bad .site-tag { color: var(--bad); }
+.site-tag.fire { top: auto; bottom: 28px; color: var(--warn) !important; }
 .placing {
   position: fixed; left: 64px; bottom: 14px; width: min(380px, calc(100vw - 80px)); padding: 14px 16px;
   display: flex; flex-direction: column; gap: 8px;
@@ -707,7 +718,7 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
   .reveal-face.front { animation: none; transform: none; }
   .reveal-rays { animation: none; opacity: 1; }
   .edge.reach { animation: none; }
-  .lot.here .lot-dot { animation: none; }
+  .site-mark.here .site-dot { animation: none; }
 }
 @media (max-width: 760px) {
   .tree-scroll { margin: 10px -14px 0; padding: 0 14px 8px; }
@@ -831,3 +842,18 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 @media (prefers-reduced-motion: reduce) {
   .tray-die.tumbling .d20, .tray-die.landed .d20, .save, .tray-result, .chip.dying { animation: none; }
 }
+
+/* ── Steam: the smoke over the town (council) ─────────────────────────────── */
+.smoke-sign { margin-top: 10px; padding-top: 9px; border-top: 1px dashed rgba(159, 187, 227, 0.28); }
+.smoke-sign h4 { display: flex; align-items: center; gap: 7px; font: 700 11.5px var(--sans); text-transform: uppercase; letter-spacing: 0.07em; color: var(--info); margin-bottom: 6px; }
+.smoke-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.smoke-num { font: 700 13px var(--sans); font-variant-numeric: tabular-nums; }
+.smoke-num.is-good { color: var(--good); } .smoke-num.is-warn { color: var(--warn); } .smoke-num.is-bad { color: var(--bad); }
+.smoke-bar { position: relative; height: 6px; border-radius: 3px; background: rgba(243, 234, 215, 0.08); margin: 5px 0 4px; }
+.smoke-bar i { display: block; height: 100%; border-radius: 3px; transition: width 0.3s ease-out; background: linear-gradient(90deg, #8d8a86, #6f6a66); }
+.smoke-bar i.is-warn { background: linear-gradient(90deg, #8d8a86, var(--warn)); }
+.smoke-bar i.is-bad { background: linear-gradient(90deg, #8d8a86, var(--bad)); }
+.smoke-bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(243, 234, 215, 0.35); }
+.smoke-bar .tick.thick { background: rgba(255, 147, 110, 0.6); }
+.smoke-sign small { color: var(--text-2); font-size: 12px; line-height: 1.4; display: block; }
+.smoke-sign .hint { margin-top: 8px; }
