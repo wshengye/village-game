@@ -12,6 +12,7 @@ import { Icon, Meter, Portrait, SEASON_TITLE, hands, useGame, plural } from './b
 import { TownPanel } from './Town';
 import { People, Rules, Larder, ownJobs } from './Plan';
 import { Fields, Specs, Boons } from './Roots';
+import { Readiness } from './Dice';
 
 export function Council() {
   const g = useGame();
@@ -74,6 +75,7 @@ function Signs({ s }: { s: GameState }) {
           {w.text} <span class="sure">({Math.round(w.sure * 10)} in 10 sure)</span>
         </p>
       ))}
+      <Readiness s={s} />
       <Boons s={s} />
     </section>
   );

@@ -3,7 +3,7 @@
 
 import * as S from './sim/sim';
 import { BALANCE as B } from './sim/balance';
-import type { BuildingKind, Crop, Envoy, GameState, GiftId, Moment, Order, Ration, Rules } from './sim/types';
+import type { BuildingKind, Check, Crop, Envoy, GameState, GiftId, Moment, Order, Ration, Rules } from './sim/types';
 import { UPDATES } from './updates';
 import { saveGame, loadGame, importGame } from './save';
 import type { View } from './view';
@@ -40,6 +40,13 @@ class Game {
   matchResult: { ok: boolean; text: string } | null = null;
   /** Update notes the player hasn't seen yet (shown once, newest first). */
   news: typeof UPDATES = [];
+  /** The big roll just thrown (shown in the dice tray until you carry on), and the news it brought with it. */
+  thrown: Moment | null = null;
+  /** The roll that was thrown (it leaves the queue once settled; a battle stays until a side wins two). */
+  thrownCheck: Check | null = null;
+  private afterThrow: Moment[] = [];
+  /** "Roll for me": the dice tray throws by itself and carries on after a moment. */
+  autoRoll = (() => { try { return localStorage.getItem('river-bend:autoroll') === '1'; } catch { return false; } })();
   version = 0;
   private listeners = new Set<() => void>();
   private fc: S.Forecast | null = null;
@@ -87,7 +94,7 @@ class Game {
   newGame(tutorial: boolean): void {
     this.s = S.newGame(Math.floor(Math.random() * 1e9), tutorial);
     this.view.home();
-    this.toasts = [];
+    this.toasts = []; this.thrown = null;
     this.paused = false;
     this.speed = 1;
     this.sheetOpen = true;
@@ -99,7 +106,7 @@ class Game {
     if (!this.saved) return;
     this.s = this.saved;
     this.saved = null;
-    this.toasts = [];
+    this.toasts = []; this.thrown = null;
     this.paused = this.s.phase === 'watch';
     this.view.home();
     this.changed(true);
@@ -109,7 +116,7 @@ class Game {
     const s = await importGame(file);
     if (!s) return false;
     this.s = s;
-    this.toasts = [];
+    this.toasts = []; this.thrown = null;
     this.paused = s.phase === 'watch';
     this.changed(true);
     void saveGame(s);
@@ -121,7 +128,7 @@ class Game {
     if (this.s && this.s.phase !== 'over') { void saveGame(this.s); this.saved = this.s; }
     else if (this.s) this.saved = null;
     this.s = null;
-    this.toasts = [];
+    this.toasts = []; this.thrown = null;
     this.changed(true);
   }
 
@@ -237,11 +244,11 @@ class Game {
   begin(): void {
     const s = this.s;
     if (!s || s.phase !== 'plan' || !S.affordable(s)) return;
-    this.modal = null; this.matchResult = null; this.placing = null;
+    this.modal = null; this.matchResult = null; this.placing = null; this.thrown = null; this.afterThrow = [];
     S.beginSeason(s);
     this.clock = 0;
     this.paused = false;
-    this.toasts = [];
+    this.toasts = []; this.thrown = null;
     for (const m of s.log) this.toast(m);
     void saveGame(s);
     this.changed();
@@ -250,6 +257,44 @@ class Game {
   // ── The watch ──────────────────────────────────────────────────────────────
 
   setSpeed(n: 1 | 2 | 4): void { this.speed = n; this.paused = false; this.changed(); }
+
+  /** A big roll is waiting, or its result is still showing: the watch holds. */
+  rolling(): boolean { return !!this.s && this.s.phase === 'watch' && (!!this.thrown || !!S.checkWaiting(this.s)); }
+
+  /** Throw the die for the big roll that's waiting. */
+  throwDice(): void {
+    const s = this.s;
+    if (!s || s.phase !== 'watch' || this.thrown || !S.checkWaiting(s)) return;
+    const before = s.log.length;
+    const c = S.checkWaiting(s)!;
+    const m = S.throwCheck(s);
+    if (!m) return;
+    this.thrown = m;
+    this.thrownCheck = c;
+    // whatever else the throw set off (a fire the raiders started, someone hurt) shows once the tray closes
+    this.afterThrow = s.log.slice(before).filter((x) => x !== m);
+    void saveGame(s);
+    this.changed();
+  }
+
+  /** Done looking at the roll: the next one, or back to the season. */
+  carryOn(): void {
+    if (!this.thrown) return;
+    this.toast(this.thrown);
+    for (const x of this.afterThrow) if (x.weight >= 3 || x.tag) { this.toast(x); if (x.stop && this.s) this.view?.showMoment(x, this.s); }
+    this.thrown = null;
+    this.thrownCheck = null;
+    this.afterThrow = [];
+    const next = this.s && S.checkWaiting(this.s);
+    if (next && this.s) this.view?.showCheck(next, this.s);
+    this.changed();
+  }
+
+  setAutoRoll(on: boolean): void {
+    this.autoRoll = on;
+    try { localStorage.setItem('river-bend:autoroll', on ? '1' : '0'); } catch { /* no storage */ }
+    this.changed();
+  }
   togglePause(): void { if (this.s?.phase === 'watch') { this.paused = !this.paused; this.changed(); } }
 
   /** Suggest a match between two young people (once a season). */
@@ -306,7 +351,7 @@ class Game {
     const before = this.toasts.length;
     this.toasts = this.toasts.filter((t) => this.now - t.born < (t.m.stop && this.paused ? 1e9 : t.m.stop ? 12 : t.m.tone === 'info' ? 5 : 9));
     if (this.toasts.length !== before) this.changed();
-    if (!s || s.phase !== 'watch' || this.paused) return;
+    if (!s || s.phase !== 'watch' || this.paused || this.rolling()) return;
     this.clock += dt * this.speed;
     if (this.clock < B.secondsPerDay) return;
     this.clock -= B.secondsPerDay;
@@ -318,9 +363,12 @@ class Game {
       if (m.stop) { this.view?.showMoment(m, s); if (/^(age|stage)\d/.test(m.tag ?? '')) stop = true; }
     }
     if (stop) this.paused = true;
+    // a big roll came up today: bring the camera round to it (the tray holds the clock)
+    const c = S.checkWaiting(s);
+    if (c && s.phase === 'watch') this.view?.showCheck(c, s);
     if (s.phase !== 'watch') {
       this.paused = false;
-      this.toasts = [];
+      this.toasts = []; this.thrown = null;
       void saveGame(s);
     } else if (s.day % 10 === 0) void saveGame(s);
     this.changed();

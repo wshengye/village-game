@@ -12,7 +12,7 @@ import { AGES, STAGES, GOOD_IDS } from './ages';
 import {
   rand, pickOf, pickSome, clamp, headOf, familyHands, peopleCount, familyById, theFamily, TheFamily,
   longhouse, inLonghouse, isCrowded, hasBuilt, lowShareOf, dailyWood, floodOn, blizzardOn, dryOn,
-  addStock, canPay, pay, addCost, costText, note, moodChange, trustChange, hasCraft, herdSize, herdRoom, clothCover,
+  addStock, canPay, pay, addCost, costText, note, moodChange, trustChange, hasCraft, herdSize, herdRoom,
   presence, yearOne, jobOf, type Stock,
 } from './core';
 import {
@@ -27,7 +27,9 @@ import { offerChoice, applyChoice, tidyBoons, choiceWaiting, matchInTheAir } fro
 import { neighboursSeasonEnd } from './layout';
 import { isTown, openMarket, groupRequests, groupAnswer, townBegin, townSeasonEnd, townOpens, marketCosts, troubleOn } from './town';
 import { openRegion, regionRequests, regionWarnings, helpAnswer, sendEnvoys, regionSeasonEnd, envoyCosts, goesOver, newRivals, tollPaid, joinedTowns } from './region';
-import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, chiefAnswer, ultimatumAnswer, nationPeople } from './nation';
+import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, chiefAnswer, ultimatumAnswer, nationPeople, nationEvents } from './nation';
+import { woundsDay, rollSaves, rollLine, savesText } from './dice';
+import { throwAll } from './checks';
 import { seaPlan, seaBegin, seaSeasonEnd, seaCosts, printing } from './sea';
 import { GROUP_IDS } from './neighbours';
 import { rollThreats, threatWarnings, scheduleEvents, eventsToday, fallIll, spoilDay } from './threats';
@@ -49,8 +51,10 @@ export * from './specialities';
 export * from './choices';
 export * from './layout';
 export * from './tree';
+export * from './dice';
+export * from './checks';
 export {
-  defence, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
+  defence, defenceParts, raidParts, raidDc, fireParts, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
 } from './village';
 export {
@@ -60,7 +64,7 @@ export {
   activityOf, allHandsAway, orderHasWork, craftHasWork, newProject, projects, buildOptions, homeKind, costLeft, buildShare, rebuild,
   autoProject, materialsReady, freePlot, siteFree, plotCount, type Activity, type BuildOption,
 } from './work';
-export { animalsAbout } from './threats';
+export { animalsAbout, animalParts, floodParts, outside } from './threats';
 
 // ── A new game ───────────────────────────────────────────────────────────────
 
@@ -69,7 +73,7 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
@@ -81,7 +85,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     perks: { ox: false, axes: false, nets: false, goats: false, seed: false, dogs: false, almanac: false, festival: null, salt: false, breed: false },
     bell: false, uses: B.emergencyUses, active: [], log: [], ledger: {}, made: {}, moodAtStart: {},
     foodAtStart: 0, woodAtStart: 0, goodsAtStart: noGoods(), peopleAtStart: 0, report: null, gifts: null, giftChosen: null, couples: [],
-    chronicle: [], nextId: 1, tutorial: { on: tutorial, seen: [] }, gone: [], past: [], hungryDays: 0, coldDays: 0,
+    chronicle: [], checks: [], nextCheck: 1, nextId: 1, tutorial: { on: tutorial, seen: [] }, gone: [], past: [], hungryDays: 0, coldDays: 0,
     matchAsked: -1, tips: [], coming: [],
     lastFestival: 4, restField: false, burning: [], raiders: { paid: 0, came: 0, settled: false, next: null },
     tax: B.tax.start, taxPlan: B.tax.start, groups: noGroups(), guardsPaid: false, market: null, loans: [], borrow: 0, noCreditUntil: 0, region: null,
@@ -433,6 +437,8 @@ export function beginSeason(s: GameState, forecast = false): void {
   if (forecast) s.weather[s.season] = w;
   s.events = scheduleEvents(s, w, forecast);
   s.events.push(...villageEvents(s, forecast));
+  s.events.push(...nationEvents(s, forecast));
+  s.checks = [];
   s.bell = false;
   s.active = [];
   s.phase = 'watch';
@@ -472,6 +478,8 @@ function keepPromises(s: GameState): void {
 export function stepDay(s: GameState, forecast = false): Moment[] {
   if (s.phase !== 'watch') return [];
   const before = s.log.length;
+  // a big roll left waiting overnight is thrown first (the player throws them as they come; the bot and tests don't)
+  throwAll(s, forecast);
   const d = s.day, season = s.season;
 
   rulesDay(s, forecast);
@@ -517,11 +525,15 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
   // ── Stores spoil ──
   spoilDay(s);
 
-  // ── Blizzard danger (warm clothes halve it) ──
-  if (blizzard && !s.bell && !forecast && rand(s) < B.sickness.blizzard * (1 - 0.5 * clothCover(s))) {
-    const out = s.families.flatMap((f) => f.members.filter((p) => jobOf(f, p)?.kind !== 'rest' && p.age >= B.hands.youthFrom && p.ill === 0 && !p.schoolUntil).map((p) => ({ f, p })));
-    const who = fallIll(s, out);
-    if (who) note(s, { day: d, title: `${who.p.name} ${who.f.name} was caught in the blizzard`, why: 'Working outside in the storm, they came home half frozen and fell ill. A rule to bring everyone in would have kept them safe.', tone: 'bad', weight: 6, family: who.f.id, tag: 'frozen' });
+  // ── Blizzard danger: each day it blows, someone working outside rolls against the cold (warm clothes help) ──
+  if (blizzard && !s.bell && !forecast) {
+    const out = s.families.flatMap((f) => f.members.filter((p) => jobOf(f, p)?.kind !== 'rest' && p.age >= B.hands.youthFrom && p.ill === 0 && !p.schoolUntil && !(p.wound && p.wound.level >= 2)).map((p) => ({ f, p })));
+    if (out.length) {
+      const Z = B.dice.blizzard;
+      const saves = rollSaves(s, [pickOf(s, out)], { dc: Z.dc + (s.weather[3] === 'hard' ? Z.hard : 0), wound: Z.wound, grave: Z.grave, what: 'the cold', grit: true });
+      const sv = saves[0];
+      if (sv?.hurt) note(s, { day: d, title: `${sv.name} was caught in the blizzard`, why: `Working outside in the storm, they came home frostbitten. ${savesText(saves)} A rule to bring everyone in would have kept them safe.`, tone: 'bad', weight: 6, tag: 'frozen', roll: rollLine(sv.die, sv.bonus, sv.dc), saves });
+    }
   }
 
   // ── Mood, sickness ──
@@ -544,10 +556,11 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
       if (p.ill === 0) note(s, { day: d, title: `${p.name} ${f.name} is well again`, why: presence(s, 'healer') > 0 ? 'The healers saw to it.' : presence(s, 'herbalist') > 0 ? 'The herbalists saw to it.' : 'Rest and the fire did their work.', tone: 'good', weight: 2, family: f.id });
     }
   }
+  woundsDay(s, forecast);
   if (!forecast && s.year > 1) elderDeaths(s, d);
 
   s.day++;
-  if (s.day >= B.daysPerSeason) endSeason(s);
+  if (s.day >= B.daysPerSeason) { throwAll(s, forecast); endSeason(s); }
   return s.log.slice(before);
 }
 
@@ -944,6 +957,12 @@ export function migrate(raw: any): GameState | null {
     s.version = 9;
     // every craft found so far has had its moment
     s.revealed = [...(s.known ?? [])];
+  }
+  if (s.version < 10) {
+    s.version = 10;
+    // dice and wounds: nothing waiting to be thrown yet
+    s.checks = [];
+    s.nextCheck = 1;
   }
   return s as GameState;
 }

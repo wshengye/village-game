@@ -14,6 +14,7 @@ import { Matchmaker, News } from './Families';
 import { CraftTree, Reveal } from './CraftTree';
 import { RegionMap } from './Region';
 import { Placing } from './Layout';
+import { DiceTray } from './Dice';
 
 export function App() {
   const g = useGame();
@@ -31,6 +32,7 @@ export function App() {
       {s?.phase === 'plan' && g.modal === 'region' && s.region && <RegionMap />}
       {s?.phase === 'watch' && <WatchBar />}
       <Toasts />
+      {s?.phase === 'watch' && g.rolling() && <DiceTray />}
       {s?.phase === 'results' && <Results />}
       {s?.phase === 'yearEnd' && <YearEnd />}
       {s?.phase === 'over' && <Over />}
@@ -62,6 +64,14 @@ function useKeys() {
         e.preventDefault();
       }
       if (s.phase !== 'watch') return;
+      // the dice tray: Space throws, then carries on (its button has the focus, so let a focused button do it)
+      if (game.rolling()) {
+        if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
+          if (game.thrown) game.carryOn(); else game.throwDice();
+          e.preventDefault();
+        }
+        return;
+      }
       if (e.key === ' ') { game.togglePause(); e.preventDefault(); }
       if (e.key === '1') game.setSpeed(1);
       if (e.key === '2') game.setSpeed(2);

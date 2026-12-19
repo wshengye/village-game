@@ -10,6 +10,7 @@ import type { Good, Request } from '../sim/types';
 import { GOODS } from '../sim/ages';
 import { Icon, Portrait, SEASON_TITLE, useGame } from './bits';
 import { SeasonChoice } from './Roots';
+import { DieChip } from './Dice';
 
 const LEDGER: Record<string, string> = {
   fish: 'fish caught', gathered: 'gathered', foraged: 'foraged', hunted: 'hunted', harvest: 'harvest', goats: 'goats’ milk',
@@ -46,7 +47,7 @@ export function Results() {
           {r.moments.map((m, i) => (
             <li key={i} class={`moment ${m.tone}`}>
               <span class="moment-day">Day {m.day + 1}</span>
-              <div><b>{m.title}</b><p>{m.why}</p></div>
+              <div><b>{m.title}</b>{m.roll && <DieChip roll={m.roll} />}<p>{m.why}</p></div>
             </li>
           ))}
         </ol>

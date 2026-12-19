@@ -288,7 +288,7 @@ function botGuards(s: GameState): void {
     const at = post[t.kind];
     if (!t.warned || !at || (at === 'herd' && S.herdSize(s) < 3)) continue;
     const fam = [...s.families].sort((a, b) => (b.craft === 'hunt' ? 1 : 0) - (a.craft === 'hunt' ? 1 : 0) || S.familyHands(b) - S.familyHands(a))[0];
-    const who = fam?.members.find((p) => p.age >= 16 && p.age < 60 && !p.job && S.handsOf(p) >= 1);
+    const who = fam?.members.find((p) => p.age >= 16 && p.age < 60 && !p.job && S.handsOf(p) >= 0.9);
     if (fam && who && S.familyHands(fam) >= 3) S.setJob(s, who.id, { kind: 'guard', post: at });
   }
 }

@@ -4,13 +4,14 @@
 
 import { BALANCE as B } from './balance';
 import { CHIEF_WAYS, DECREES, FOCUS, GROUPS, HOME_AT, LOTS, PLOTS, RIVALS, VILLAGES } from './neighbours';
-import type { Cost, DecreeId, Family, FreeVillage, GameState, GroupId, Person, Request, Rival, Stock, Temperament, TownGood } from './types';
-import { addStock, canPay, clamp, costText, fullName, hasBuilt, moodChange, note, pay, peopleCount, pickOf, rand, randInt, stockOf, TheFamily } from './core';
-import { die, req } from './families';
+import type { Check, Cost, DecreeId, Family, FreeVillage, GameState, GroupId, Moment, Person, Request, Rival, RollLine, SaveRoll, SeasonEvent, Stock, Temperament, TownGood } from './types';
+import { addStock, canPay, clamp, costText, fullName, hasBuilt, moodChange, note, pay, peopleCount, pickOf, rand, stockOf, TheFamily } from './core';
+import { req } from './families';
 import { isTown, groupsOf, pleaseGroup } from './town';
 import { NATION_US, bringHome, hasRoad, joinedTowns, marriageable, marryInto, pactWith, rivalById, villageById } from './region';
 import { defence } from './village';
 import { hasCanal, linkMore } from './sea';
+import { d20, frontLine, rollSaves, rolled, savesText, signed, sumParts } from './dice';
 
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -328,7 +329,7 @@ function ultimatumRequest(s: GameState): void {
   const coin = W.payCoin + W.payPerAge * s.age;
   const outpost = plot ? region.outposts.find((o) => o.plot === plot) : undefined;
   const kid = marriageable(s)[0];
-  const odds = Math.round((100 * ourStrength(s)) / (ourStrength(s) + theirStrength(r)));
+  const odds = Math.round(100 * battleOdds(battleBonus(ourStrength(s)), battleBonus(theirStrength(r))));
   req(s, {
     from: null, who: Name, kind: 'ultimatum', data: { rival: r.id, plot, person: kid?.p.id },
     text: plot
@@ -339,7 +340,7 @@ function ultimatumRequest(s: GameState): void {
       { id: 'pay', label: `Pay ${coin} coin`, detail: `Relations mend (+${W.pay}).`, cost: { coin } },
       { id: 'food', label: `Send ${W.payFood} food`, detail: `Relations mend (+${W.pay}).`, cost: { food: W.payFood } },
       ...(kid ? [{ id: 'marry', label: 'Offer a marriage', detail: `${fullName(kid.f, kid.p)} marries into ${name} to seal the peace (+${W.marry}).` }] : []),
-      { id: 'refuse', label: 'Stand firm', detail: `War at the end of the season. About a ${odds}% chance of holding firm; win or lose, people will die.` },
+      { id: 'refuse', label: 'Stand firm', detail: `War this season: three clashes, d20 ${signed(battleBonus(ourStrength(s)))} against their d20 ${signed(battleBonus(theirStrength(r)))}, best of three. About a ${odds}% chance of holding firm; win or lose, people will be hurt, and some may die.` },
     ],
   });
 }
@@ -361,7 +362,7 @@ export function ultimatumAnswer(s: GameState, q: Request): void {
       break;
   }
   region.war = { with: r.id, plot, demand: plot ? undefined : { coin: W.payCoin + W.payPerAge * s.age } };
-  note(s, { day: 0, title: `War with ${name}`, why: `River Bend stood firm. ${cap(name)} will come at the end of the season.`, tone: 'bad', weight: 9, stop: true, tag: 'war' });
+  note(s, { day: 0, title: `War with ${name}`, why: `River Bend stood firm. ${cap(name)} will march on River Bend this season: three clashes will settle it.`, tone: 'bad', weight: 9, stop: true, tag: 'war' });
 }
 
 /** A plot of ours goes to a rival: any family holding it comes home. */
@@ -373,27 +374,71 @@ function handOver(s: GameState, plot: string, to: string): void {
   if (s.region) s.region.roads = s.region.roads.filter((x) => x !== plot);
 }
 
-/** The war, settled in one report at the end of the season. */
-function settleWar(s: GameState): void {
-  const region = s.region, w = region?.war;
-  if (!region || !w) return;
-  region.war = null;
-  const r = rivalById(s, w.with);
+// ── The battle: three rounds of dice ─────────────────────────────────────────
+
+/** A side's bonus on the battle roll, from its strength. */
+export const battleBonus = (strength: number) => Math.round(B.dice.battle.k * Math.log2(Math.max(1, strength) / B.dice.battle.base));
+
+/** The chance of winning one round (ties go to River Bend, defending), and best of three. */
+export function battleOdds(us: number, them: number): number {
+  let p = 0;
+  for (let a = 1; a <= 20; a++) for (let b = 1; b <= 20; b++) if (a + us >= b + them) p++;
+  p /= 400;
+  return p * p * (3 - 2 * p);
+}
+
+/** The war's day in the season: the enemy marches (none in the forecast). */
+export function nationEvents(s: GameState, forecast: boolean): SeasonEvent[] {
+  return s.region?.war && !forecast ? [{ kind: 'battle', day: B.dice.battle.day }] : [];
+}
+
+function battleCheck(s: GameState, r: Rival): Omit<Check, 'id'> {
+  const name = RIVALS[r.id].name, us = ourStrength(s), them = theirStrength(r);
+  return {
+    kind: 'battle', day: s.day, title: `War with ${name}`, goal: 'to win the round', data: { rival: r.id },
+    why: `${cap(name)} has come to fight. Three clashes settle it: win two and River Bend holds firm. Each side throws a d20; the higher total wins the round (a tie goes to River Bend).`,
+    parts: [{ label: `River Bend’s strength (${Math.round(us)})`, n: battleBonus(us) }],
+    them: [{ label: `${cap(name)}’s strength (${Math.round(them)})`, n: battleBonus(them) }],
+    dc: 0, rounds: [],
+  };
+}
+
+/** The enemy marches on River Bend: a battle for the player to throw, round by round (checks.ts). */
+export function battleStarts(s: GameState): void {
+  const w = s.region?.war, r = w ? rivalById(s, w.with) : undefined;
   if (!r) return;
-  const W = B.war, name = RIVALS[r.id].name;
-  const us = ourStrength(s), them = theirStrength(r);
-  const won = rand(s) < us / (us + them);
-  // grown fighters fall: hunters and wardens first, never anyone under 16
-  const [lo, hi] = won ? W.win : W.lose;
-  let deaths = lo + randInt(s, hi - lo + 1);
-  const fighters = s.families.flatMap((f) => f.members.filter((p) => p.age >= 16 && p.age < 60).map((p) => ({ f, p })))
-    .sort((a, b) => Number(['hunt', 'warden'].includes(b.f.craft)) - Number(['hunt', 'warden'].includes(a.f.craft)) || b.p.age - a.p.age);
-  const fallen: string[] = [];
-  for (const { f, p } of fighters) {
-    if (deaths-- <= 0) break;
-    fallen.push(`${p.name} ${f.name}`);
-    die(s, f, p, last(), `Killed in the war with ${name}.`);
+  note(s, { day: s.day, title: `${cap(RIVALS[r.id].name)} marches on River Bend`, why: 'The war has come. Three clashes will settle it.', tone: 'bad', weight: 9, stop: true, tag: 'war' });
+  (s.checks ??= []).push({ ...battleCheck(s, r), id: s.nextCheck++ });
+}
+
+/** One round, thrown: the front line rolls to stay unhurt. Once a side has won two, the war is settled. */
+export function battleRound(s: GameState, c: Check, ourDie: number, theirDie: number, forecast: boolean): { m: Moment; done: boolean } {
+  const D = B.dice.battle;
+  const r = rivalById(s, String(c.data?.rival ?? ''));
+  const name = r ? RIVALS[r.id].name : 'the enemy';
+  const us = sumParts(c.parts), them = sumParts(c.them ?? []);
+  const won = ourDie + us >= theirDie + them;
+  const rounds = (c.rounds ??= []);
+  rounds.push({ ourDie, theirDie, won });
+  const saves = rollSaves(s, frontLine(s, D.front), { dc: won ? D.won : D.lost, wound: D.wound, grave: D.grave, what: `the war with ${name}` }, forecast);
+  const roll: RollLine = { die: ourDie, bonus: us, dc: theirDie + them, total: ourDie + us, ok: won, theirDie, theirBonus: them };
+  const wins = rounds.filter((x) => x.won).length, losses = rounds.length - wins;
+  const decided = wins >= 2 || losses >= 2 || !r;
+  if (!decided) {
+    const m = rolled(s, {
+      day: s.day, title: `Round ${rounds.length}: ${won ? 'River Bend' : cap(name)} won it`, tone: won ? 'good' : 'bad', weight: 7, tag: 'battleRound',
+      why: `${ourDie + us} against ${theirDie + them}. ${savesText(saves) || 'Nobody of River Bend was hurt.'}`,
+    }, roll, saves);
+    return { m, done: false };
   }
+  return { m: endWar(s, r!, wins >= 2, `${wins}–${losses}`, roll, saves), done: true };
+}
+
+/** The war is over: land, goods, relations and a truce. (Anyone gravely hurt makes death saves in the days after.) */
+function endWar(s: GameState, r: Rival, won: boolean, score: string, roll: RollLine, saves: SaveRoll[]): Moment {
+  const region = s.region!, w = region.war!;
+  region.war = null;
+  const W = B.war, name = RIVALS[r.id].name;
   const lost: Cost = {};
   const frac = won ? W.goodsWin : W.goodsLose;
   for (const g of ['food', 'wood', 'tools', 'cloth', 'wares', 'coin'] as Stock[]) {
@@ -418,13 +463,22 @@ function settleWar(s: GameState): void {
   r.hostile = 0;
   r.truceUntil = seasonNo(s) + W.truce;
   r.eyeing = null;
-  const dead = fallen.length ? `${fallen.join(', ')} fell.` : 'Nobody of River Bend fell.';
-  note(s, {
-    day: last(), tone: won ? 'good' : 'bad', weight: 10, stop: true, tag: 'war',
-    title: won ? `River Bend held firm against ${name}` : `${cap(name)} won the war`,
-    why: `Your strength ${Math.round(us)} against their ${Math.round(them)}. ${dead}${Object.keys(lost).length ? ` Lost: ${costText(lost)}.` : ''}${land} A truce for ${W.truce / 4} years.`,
-  });
   s.chronicle.push({ year: s.year, season: s.season, text: won ? `River Bend held firm in a war with ${name}.` : `River Bend lost a war with ${name}.` });
+  return rolled(s, {
+    day: s.day, tone: won ? 'good' : 'bad', weight: 10, tag: 'war',
+    title: won ? `River Bend held firm against ${name}` : `${cap(name)} won the war`,
+    why: `${score} in rounds. ${savesText(saves)}${Object.keys(lost).length ? ` Lost: ${costText(lost)}.` : ''}${land} A truce for ${W.truce / 4} years.`.trim(),
+  }, roll, saves);
+}
+
+/** At the season's end: a war whose battle never came (an older save) is fought now, the dice thrown by themselves. */
+function settleWar(s: GameState): void {
+  const w = s.region?.war;
+  if (!w) return;
+  const r = rivalById(s, w.with);
+  if (!r) { s.region!.war = null; return; }
+  const c = { ...battleCheck(s, r), id: -1 } as Check;
+  for (let i = 0; i < 3; i++) if (battleRound(s, c, d20(s), d20(s), false).done) break;
 }
 
 // ── Decrees (the capital) ────────────────────────────────────────────────────

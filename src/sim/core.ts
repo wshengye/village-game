@@ -32,9 +32,10 @@ export function pickSome<T>(s: GameState, list: T[], n: number): T[] {
 
 export function handsOf(p: Person): number {
   if (p.ill > 0 || p.age < B.hands.youthFrom || p.schoolUntil) return 0;
-  if (p.age < B.hands.adultFrom) return B.hands.youth;
-  if (p.age >= B.hands.elderFrom) return B.hands.elder;
-  return 1;
+  // the wounded don't work; a graze slows them, and an old scar a little (dice.ts)
+  if (p.wound && p.wound.level >= 2) return 0;
+  const h = p.age < B.hands.adultFrom ? B.hands.youth : p.age >= B.hands.elderFrom ? B.hands.elder : 1;
+  return h * (p.wound ? B.dice.heal.grazeWork : 1) * (p.scar ? B.dice.heal.scarWork : 1);
 }
 export const eatsOf = (p: Person) => (p.age < B.eat.childUnder ? B.eat.child : B.eat.adult);
 export const headOf = (f: Family): Person => f.members.find((m) => m.id === f.headId) ?? f.members[0];

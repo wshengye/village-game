@@ -408,6 +408,54 @@ export const BALANCE = {
   /** Calling in a ship (a rule, with a harbour): when the stores hold less than `days` days' eating, once a season. */
   shipCall: { days: 5 },
 
+  // ── Dice and wounds (dice.ts) ──────────────────────────────────────────────
+  /**
+   * Trouble is settled with a twenty-sided die, as at a tabletop. A big roll (raiders, a battle, animals,
+   * a fire breaking out, a flood) waits for the player to throw it: d20 + the village's bonuses against a
+   * difficulty (`dc`). Beat it by `great` or more for the best outcome; miss by `bad` or more for the worst.
+   * A natural 20 counts one step better, a natural 1 one step worse.
+   *
+   * Then the people in the way roll to stay unhurt: d20 + their own bonus against the danger's `save`.
+   * Missing by up to `wound` − 1 is a graze; by `wound` or more a wound; by `grave` or more a grave wound.
+   * A natural 1 makes a graze a wound, but never makes anything grave by itself.
+   */
+  dice: {
+    great: 10, bad: 5,
+    /** Raiders: the difficulty is `dc` + `perRaider` for each one in the band. Every `perDefence` raiders' worth of defence is +1. */
+    raid: { dc: 8, perRaider: 0.45, perDefence: 2, front: 0.5, frontMax: 8, save: [6, 8, 11, 14], wound: 4, grave: 9 },
+    /** Animals: difficulty, the harm done on each outcome (×, best to worst), and the save for anyone in their way. */
+    wolves: { dc: 12, hard: 2, harm: [0, 0.25, 1, 1.5], save: 8, wound: 4, grave: 10 },
+    bear: { dc: 13, harm: [0, 0, 1, 1.6], save: 10, wound: 4, grave: 8 },
+    boars: { dc: 11, harm: [0, 0.25, 1, 1.5], save: 9, wound: 4, grave: 10 },
+    /** Hunters about, guards at the post (each hand), the dogs, animals penned (wolves), and the chase rule. */
+    animalBonus: { hunter: 1.2, hunterMax: 6, guard: 1.5, guardMax: 6, dogs: 3, pens: 4, chase: 2 },
+    /** A fire breaking out: the bucket chain against `dc`. Each well, guards at the stores, everyone fighting it (the rule), a dry spell. */
+    fire: { dc: 12, well: 2, wellMax: 6, guard: 1, guardMax: 3, allHands: 7, dry: -2, save: 5, wound: 4, grave: 10 },
+    /** A flood: the river against the banks. Share of the low corner's seed lost on each outcome (best to worst). */
+    flood: { dc: 13, hard: 3, banks: 7, floodbank: 4, lost: [0, 0.4, 0.75, 1], save: 9, bankSave: 6, wound: 5, grave: 12 },
+    /** Blizzard: one person working outside rolls each day against `dc` (+`hard` in a hard winter); warm clothes help. */
+    blizzard: { dc: 11, hard: 1, wound: 5, grave: 11 },
+    /** Fever: everyone who catches it rolls. A pass shakes it off in half the days; missing by `grave` or more is grave (never for under-12s). */
+    fever: { dc: 11, grave: 10 },
+    /**
+     * A battle (war): three rounds, each side throwing d20 + its bonus, best of three. A side's bonus is
+     * `k` × log2(strength ÷ `base`). The enemy marches on day `day` of the season. After every round the front line (`front` fighters) roll to stay unhurt:
+     * `won` after a round won, `lost` after one lost.
+     */
+    battle: { day: 20, k: 3, base: 8, front: 6, won: 9, lost: 15, wound: 3, grave: 7 },
+    /**
+     * Someone's own bonus in a fight: by age (16–19, 20–44, 45–59, 60+), their trade (wardens, hunters),
+     * good tools and iron, a guarding speciality, a scar, and every `seasoned` dangers lived through (+1 each, up to `seasonedMax`).
+     */
+    fight: { age: [0, 2, 1, -1], warden: 3, hunter: 2, tools: 1, iron: 1, spec: 1, scar: 1, seasoned: 2, seasonedMax: 3, grazed: -2 },
+    /** Grit, for fire, flood, cold and fever: by age (under 12, 12–15, 16–44, 45–59, 60+), rations, warm clothes in winter. */
+    grit: { age: [-1, 0, 1, 0, -2], hearty: 1, lean: -1, warm: 1, grazed: -1 },
+    /** Healing: days for a graze, a wound, and a grave wound once stable. Herbalists heal ×`herbs`, healers ×`healers`; resting ×`rest`. */
+    heal: { days: [4, 16, 30], herbs: 1.5, healers: 2, rest: 1.5, grazeWork: 0.5, scarWork: 0.9 },
+    /** Death saves for the gravely hurt, once a day: `dc` or more passes. Herbalists add `herbs`, healers or a healing house `healers`. */
+    death: { dc: 10, herbs: 2, healers: 4 },
+  },
+
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,
 } as const;

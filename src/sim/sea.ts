@@ -7,6 +7,7 @@ import { CANAL_PLACES, HOME_AT, PLOTS, VILLAGES, VOYAGES } from './neighbours';
 import type { Cost, GameState } from './types';
 import { addStock, canPay, clamp, hasBuilt, hasCraft, note, pay, pickOf, rand, stockOf, TheFamily } from './core';
 import { hasRoad, pactWith, rivalById } from './region';
+import { d20 } from './dice';
 
 type Voyage = keyof typeof VOYAGES;
 const last = () => B.daysPerSeason - 1;
@@ -96,9 +97,14 @@ function harbourSeasonEnd(s: GameState): void {
   if (!(v.coast + v.far) || !sailing(s)) return;
   let coin = 0, lost = 0;
   const masters: string[] = [];
+  // each ship throws a d20 against the storms (and privateers): at or under the voyage's danger, she's lost
+  const throws: string[] = [];
   for (const kind of ['coast', 'far'] as Voyage[]) {
+    const danger = Math.round(lossChance(s, kind) * 20);
     for (let i = 0; i < v[kind]; i++) {
-      if (rand(s) < lossChance(s, kind)) { lost++; continue; }
+      const n = d20(s);
+      throws.push(`${n}${n <= danger ? ' (lost)' : ''}`);
+      if (n <= danger) { lost++; continue; }
       coin += voyageCoin(s, kind);
       if (kind === 'far' && rand(s) < B.ships.master && s.families.length) {
         const f = pickOf(s, s.families.filter((x) => x.skill < 5)) ?? null;
@@ -115,6 +121,7 @@ function harbourSeasonEnd(s: GameState): void {
     why: [
       home ? `${plural(home, 'ship')} came home with ${coin} coin.` : '',
       lost ? `Storms took ${plural(lost, 'ship')}; the crew${lost === 1 ? '' : 's'} got home on other vessels.` : '',
+      `The dice against the storms: ${throws.join(', ')}.`,
       masters.length ? `A master craftsman came home with them and taught ${masters.join(' and ')} new ways (skill +1).` : '',
     ].filter(Boolean).join(' '),
   });

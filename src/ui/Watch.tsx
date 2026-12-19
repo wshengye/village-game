@@ -4,9 +4,11 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameState } from '../sim/types';
 import { Icon, useGame } from './bits';
+import { DieChip } from './Dice';
 
 /** What the rules have everyone doing right now, if anything out of the ordinary. */
 function planNow(s: GameState): { icon: string; text: string } | null {
+  if (s.checks?.length) return { icon: 'spear', text: 'The dice are waiting' };
   if (s.active.includes('fire')) return { icon: 'fire', text: 'All hands to the fire' };
   if (s.active.includes('banks')) return { icon: 'spade', text: 'Everyone on the banks' };
   if (s.bell) return { icon: 'bell', text: 'Everyone inside' };
@@ -51,14 +53,14 @@ export function WatchBar() {
 /** News from the watch, as it happens. The big ones stop the clock until you carry on. */
 export function Toasts() {
   const g = useGame();
-  if (!g.s || g.s.phase !== 'watch') return null;
+  if (!g.s || g.s.phase !== 'watch' || g.rolling()) return null;
   return (
     <div class="toasts" aria-live="polite">
       {g.toasts.slice(-3).map((t) => (
         <div key={t.key} class={`toast panel ${t.m.tone} ${t.m.stop ? 'big' : ''}`} onClick={() => g.dismissToast(t.key)}>
           <span class="toast-day">Day {t.m.day + 1}</span>
           <div>
-            <b>{t.m.title}</b>
+            <b>{t.m.title}</b>{t.m.roll && <DieChip roll={t.m.roll} />}
             {(t.m.stop || t.m.weight >= 5) && <p>{t.m.why}</p>}
           </div>
         </div>

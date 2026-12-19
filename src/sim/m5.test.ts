@@ -235,7 +235,7 @@ describe('ultimatums and war', () => {
     expect(s.region!.outposts).toHaveLength(0);
   });
 
-  it('standing firm means a war at the season’s end: fighters may fall, never a child, and a truce follows', () => {
+  it('standing firm means a war: if its battle never came, it is fought at the season’s end; never a child hurt, and a truce follows', () => {
     let wins = 0, losses = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const s = hostile(seed);
@@ -248,8 +248,10 @@ describe('ultimatums and war', () => {
       expect(r.truceUntil).toBeGreaterThan(S.seasonNo(s));
       expect(r.relations).toBe(B.war.after);
       expect(s.past.filter((p) => kids.has(p.id))).toHaveLength(0);
-      const report = s.log.find((m) => m.tag === 'war' && m.day === B.daysPerSeason - 1)!;
-      expect(report.why).toContain('strength');
+      expect(s.families.flatMap((f) => f.members).filter((p) => kids.has(p.id) && p.wound)).toHaveLength(0);
+      const report = [...s.log].reverse().find((m) => m.tag === 'war')!;
+      expect(report.why).toContain('in rounds');
+      expect(report.roll?.theirDie).toBeGreaterThan(0);
       if (report.tone === 'good') wins++; else losses++;
     }
     expect(wins + losses).toBe(8);

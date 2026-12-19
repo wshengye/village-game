@@ -10,20 +10,21 @@ import { BALANCE as B, type SeasonIndex } from './balance';
 import { CRAFTS, craftName, craftOne, idleIn } from './crafts';
 import { STRUCTURES, isHome, structureName } from './structures';
 import { PLOTS, FIELD_SITES, LONGHOUSE } from '../world';
-import type { Building, Family, GameState, Person, RaidPath, SeasonEvent, Threat, Warning } from './types';
+import type { Building, Check, Family, GameState, Moment, Person, RaidPath, RollPart, SeasonEvent, Threat, Warning } from './types';
 import type { FamilySeed } from './content';
 import {
   rand, randInt, pickOf, clamp, note, moodChange, headOf, TheFamily, theFamily, dailyFood, longhouse, residents,
   hasBuilt, standing, presence, hasCraft, addStock, herdSize, dryOn, peopleCount, familyById, guardHands,
 } from './core';
 import { guardsDefence, troubleOn } from './town';
-import { nationDefence } from './nation';
+import { battleStarts, nationDefence } from './nation';
 import { cragsAtPeace } from './region';
-import { req, die, learnCraft, feastCost, settlerRequest } from './families';
+import { req, learnCraft, feastCost, settlerRequest } from './families';
 import { fallIll } from './threats';
 import { fieldFoods } from './fields';
 import { specMax } from './specialities';
 import { boonMul } from './choices';
+import { checkDie, d20, frontLine, gritBonus, hurtPerson, partsOf, queueCheck, rollLine, rollSaves, rolled, savesText, stepOf, sumParts } from './dice';
 
 /** Village life starts at the village stage. */
 export const isVillage = (s: GameState) => s.stage >= 2;
@@ -352,9 +353,10 @@ export function villageDay(s: GameState, forecast: boolean): void {
   for (const e of s.events) {
     if (e.kind === 'raid' && e.day === d + 1) raidersSighted(s, e);
     if (e.day !== d) continue;
-    if (e.kind === 'fever') feverStarts(s);
+    if (e.kind === 'fever') feverStarts(s, forecast);
     if (e.kind === 'fire') fireStarts(s, e);
-    if (e.kind === 'raid') raidersArrive(s, e, forecast);
+    if (e.kind === 'raid') raidersArrive(s, e);
+    if (e.kind === 'battle') battleStarts(s);
   }
   feverDay(s, forecast);
   fireDay(s, forecast);
@@ -365,13 +367,33 @@ export function villageDay(s: GameState, forecast: boolean): void {
 const everyone = (s: GameState) => s.families.flatMap((f) => f.members.map((p) => ({ f, p })));
 export const feverish = (s: GameState) => everyone(s).filter((x) => x.p.fever && x.p.ill > 0);
 
-function feverStarts(s: GameState): void {
+/**
+ * Catching the fever: a grit roll (dice.ts). A pass shakes it off in half the days; a miss is the full
+ * fever; missing badly is grave, with death saves (young children always pull through).
+ */
+function feverSave(s: GameState, p: Person, forecast: boolean): ReturnType<typeof rollLine> | null {
+  const F = B.dice.fever, days = B.fever.days;
+  p.fever = true;
+  if (forecast) { p.ill = Math.max(p.ill, days); return null; }
+  const bonus = gritBonus(s, p), n = d20(s), miss = F.dc - (n + bonus);
+  if (miss <= 0 || n === 20) p.ill = Math.max(p.ill, Math.ceil(days / 2));
+  else {
+    p.ill = Math.max(p.ill, days);
+    // children never go grave with it; for everyone else a terrible roll means death saves
+    if (miss >= F.grave && p.age >= B.childSafe) hurtPerson(s, p, 3, 'the fever');
+  }
+  return rollLine(n, bonus, F.dc);
+}
+
+function feverStarts(s: GameState, forecast: boolean): void {
   const who = fallIll(s, everyone(s).filter((x) => !x.p.schoolUntil && !x.p.fever), B.fever.days);
   if (!who) return;
-  who.p.fever = true;
+  who.p.ill = 0; // the roll decides how long it lasts
+  const roll = feverSave(s, who.p, forecast);
+  const grave = who.p.wound?.level === 3 && who.p.wound.what === 'the fever';
   note(s, {
-    day: s.day, title: `Fever: ${who.p.name} ${who.f.name} has it`, tone: 'bad', weight: 8, stop: true, family: who.f.id, tag: 'fever',
-    why: `A hot, shaking fever. It passes to others under the same roof, and from family to family where people crowd together (packing everyone into the longhouse spreads it faster). ${hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 'The herbalists will slow it.' : 'Herbalists would slow it.'} The young get over it; the old may not.`,
+    day: s.day, title: `Fever: ${who.p.name} ${who.f.name} has it`, tone: 'bad', weight: 8, stop: true, family: who.f.id, tag: 'fever', roll: roll ?? undefined,
+    why: `A hot, shaking fever${roll ? (roll.ok ? `, but they’re fighting it off (rolled ${roll.die})` : grave ? `, and it’s grave (rolled ${roll.die}): death saves until it breaks` : ` (rolled ${roll.die}: the full ${B.fever.days} days)`) : ''}. It passes to others under the same roof, and from family to family where people crowd together (packing everyone into the longhouse spreads it faster). ${hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 'The herbalists will slow it.' : 'Herbalists would slow it.'} Everyone who catches it rolls to shake it off; the old roll worst.`,
   });
 }
 
@@ -389,8 +411,7 @@ function feverDay(s: GameState, forecast: boolean): void {
     const others = sick.length - home;
     const safe = (1 - Math.min(0.9, F.home * herbs * packed)) ** home * (1 - Math.min(0.5, F.village * crowd * herbs * packed)) ** others;
     if (rand(s) < 1 - safe) {
-      p.fever = true;
-      p.ill = Math.max(p.ill, F.days);
+      feverSave(s, p, forecast);
       caught.push(`${p.name} ${f.name}`);
     }
   }
@@ -404,11 +425,7 @@ function feverDay(s: GameState, forecast: boolean): void {
       why: `${ill} ill with it now. ${s.bell ? 'Packed into the longhouse, it passes from hand to hand. ' : ''}${herbs < 1 ? 'The herbalists are slowing it.' : 'The sick don’t work, but they still eat.'}`,
     });
   }
-  if (forecast) return;
-  for (const { f, p } of sick) {
-    const risk = (p.age >= 60 ? F.elderDeath : p.age >= 16 ? F.adultDeath : 0) * herbs;
-    if (risk > 0 && rand(s) < risk) die(s, f, p, s.day, `The fever took ${p.age >= 60 ? 'them, old as they were' : 'them, strong as they were'}.`);
-  }
+  // nobody dies of it outright any more: the gravely ill make death saves (dice.ts)
 }
 
 // ── Fire ─────────────────────────────────────────────────────────────────────
@@ -455,23 +472,69 @@ function ignite(s: GameState, b: Building, how: 'start' | 'spread' | 'raid'): vo
     day: s.day, building: b.id, tone: 'bad', weight: 8, stop: how !== 'spread' || !s.log.some((m) => m.tag === 'fire' && m.day === s.day), tag: 'fire',
     title: how === 'spread' ? `The fire has jumped to ${name}` : how === 'raid' ? `The raiders set ${name} alight` : `Fire! ${name.charAt(0).toUpperCase()}${name.slice(1)} is burning`,
     why: `${how === 'start' ? (dryOn(s) ? 'Dry thatch and a spark from the hearth. ' : 'A spark from the hearth caught the thatch. ') : ''}${all
-      ? 'As the council ruled, everyone dropped their work and ran with buckets: it will be out by morning, but nothing else gets done today.'
-      : `The bucket chain is doing what it can${watch ? ', with the guards at the stores' : ''}. It will burn down by tomorrow night unless it’s put out, and it can jump to wooden buildings close by.`}`,
+      ? 'As the council ruled, everyone dropped their work and ran with buckets: nothing else gets done today.'
+      : `The bucket chain is doing what it can${watch ? ', with the guards at the stores' : ''}.`} Unless it’s put out it will burn down by tomorrow night, and it can jump to wooden buildings close by.`,
   });
+  // a fire breaking out is a big roll for the player to throw (one that's jumped from a neighbour rolls by itself each day)
+  if (how !== 'spread') {
+    queueCheck(s, {
+      kind: 'fire', day: s.day, title: `Fire at ${name}`, goal: 'to put it out tonight', data: { building: b.id },
+      why: all ? 'Everyone has dropped their work and is running with buckets.' : `The bucket chain is doing what it can${watch ? ', with the guards at the stores' : ''}.`,
+      parts: fireParts(s), dc: B.dice.fire.dc,
+    });
+  }
+}
+
+/** What puts a fire out, as bonuses on the roll: wells, guards at the stores, everyone fighting it (the rule); a dry spell makes it harder. */
+export function fireParts(s: GameState, plan = false): RollPart[] {
+  const F = B.dice.fire;
+  return partsOf([
+    { label: 'the wells', v: Math.min(F.wellMax, standing(s, 'well').length * F.well) },
+    { label: 'guards at the stores', v: Math.min(F.guardMax, guardHands(s, 'stores') * F.guard) },
+    { label: 'everyone with a bucket', v: s.rules?.fire !== 'chain' ? F.allHands : 0 },
+    { label: 'a dry spell', v: (plan ? s.warnings.some((w) => w.kind === 'fire' && !w.further) : dryOn(s)) ? F.dry : 0 },
+  ]);
+}
+
+/** Someone fighting the fire rolls against the flames. */
+const burnSpec = (extra = 0) => ({ dc: B.dice.fire.save + extra, wound: B.dice.fire.wound, grave: B.dice.fire.grave, what: 'the fire', grit: true });
+
+/** The fire's roll, thrown: out tonight, still burning, or past saving. */
+export function fireResult(s: GameState, c: Check, n: number, forecast: boolean): Moment {
+  const bonus = sumParts(c.parts), step = stepOf(n, n + bonus, c.dc), roll = rollLine(n, bonus, c.dc);
+  const fire = s.burning.find((x) => x.building === Number(c.data?.building));
+  const b = s.buildings.find((x) => x.id === Number(c.data?.building));
+  if (!fire || !b) return rolled(s, { day: s.day, title: 'The fire burned itself out', why: 'By the time the buckets came, there was nothing left to burn.', tone: 'info', weight: 4, tag: 'fireOut' }, roll, []);
+  const name = whose(s, b);
+  const saves = rollSaves(s, frontLine(s, step <= 1 ? 1 : 2, 'stores'), burnSpec(step >= 2 ? 2 : 0), forecast);
+  if (step <= 1) {
+    s.burning.splice(s.burning.indexOf(fire), 1);
+    if (!s.burning.length) s.active = s.active.filter((a) => a !== 'fire');
+    return rolled(s, { day: s.day, building: b.id, title: `The fire at ${name} is out`, why: `${step === 0 ? 'Caught before it took hold: hardly a mark on it.' : 'Scorched, but standing.'} ${savesText(saves.filter((x) => x.hurt))}`.trim(), tone: 'good', weight: 6, tag: 'fireOut' }, roll, saves);
+  }
+  if (step === 3) fire.lost = true;
+  return rolled(s, {
+    day: s.day, building: b.id, title: step === 3 ? `The fire at ${name} has taken hold` : `The fire at ${name} is still burning`, tone: 'bad', weight: 7, tag: 'fireRoll',
+    why: `${step === 3 ? 'There’s no saving it now: keep it from spreading.' : 'They’ll try again tomorrow; if it isn’t out by tomorrow night, it’s lost.'} ${savesText(saves.filter((x) => x.hurt))}`.trim(),
+  }, roll, saves);
 }
 
 function fireDay(s: GameState, forecast: boolean): void {
   if (!s.burning.length) { s.active = s.active.filter((a) => a !== 'fire'); return; }
   const F = B.fire, d = s.day;
-  const putOut = Math.min(F.putOutMax, F.putOut + F.perWell * standing(s, 'well').length) + Math.min(B.guard.fireMax, guardHands(s, 'stores') * B.guard.fire);
+  const parts = fireParts(s), bonus = sumParts(parts);
   for (const fire of [...s.burning]) {
     const b = s.buildings.find((x) => x.id === fire.building);
     const out = () => { s.burning.splice(s.burning.indexOf(fire), 1); };
     if (!b || b.ruined || !b.done) { out(); continue; }
-    if (d > fire.since && (fire.fought || rand(s) < putOut)) {
-      out();
-      note(s, { day: d, building: b.id, title: `The fire at ${whose(s, b)} is out`, why: fire.fought ? 'Everyone with a bucket fought it through the night. Scorched, but standing.' : `The bucket chain got it out${standing(s, 'well').length ? ', with water from the wells' : ''}. Scorched, but standing.`, tone: 'good', weight: 5, tag: 'fireOut' });
-      continue;
+    // each day after it caught, another roll to put it out (unless it's past saving)
+    if (d > fire.since && !fire.lost) {
+      const n = checkDie(s, forecast);
+      if (stepOf(n, n + bonus, B.dice.fire.dc) <= 1) {
+        out();
+        note(s, { day: d, building: b.id, title: `The fire at ${whose(s, b)} is out`, why: fire.fought ? 'Everyone with a bucket fought it through the night. Scorched, but standing.' : `The bucket chain got it out${standing(s, 'well').length ? ', with water from the wells' : ''}. Scorched, but standing.`, tone: 'good', weight: 5, tag: 'fireOut', roll: rollLine(n, bonus, B.dice.fire.dc) });
+        continue;
+      }
     }
     // it may jump to a neighbour
     const at = spotOf(b)!;
@@ -482,11 +545,13 @@ function fireDay(s: GameState, forecast: boolean): void {
       if (dist > F.reach) continue;
       if (rand(s) < F.spread * (dryOn(s) ? 1.5 : 1) * (1 - dist / F.reach / 2)) ignite(s, o, 'spread');
     }
-    if (!forecast && rand(s) < 0.1) {
-      const hurt = fallIll(s, everyone(s).filter((x) => x.p.age >= 16 && !x.p.schoolUntil), 10);
-      if (hurt) note(s, { day: d, title: `${hurt.p.name} ${hurt.f.name} was burned`, why: 'Too close to the flames, trying to save what was inside. They’ll mend.', tone: 'bad', weight: 5, family: hurt.f.id, tag: 'burned' });
+    // a day of fighting it: someone gets too close
+    if (!forecast && d > fire.since) {
+      const saves = rollSaves(s, frontLine(s, 1, 'stores'), burnSpec(), forecast);
+      const sv = saves.find((x) => x.hurt);
+      if (sv) note(s, { day: d, title: `${sv.name} was burned`, why: `Too close to the flames, trying to save what was inside. ${savesText(saves)}`, tone: 'bad', weight: 5, tag: 'burned', roll: rollLine(sv.die, sv.bonus, sv.dc), saves });
     }
-    if (d - fire.since >= F.days - 1) { out(); burnDown(s, b); }
+    if (d - fire.since >= F.days - 1 || (fire.lost && d > fire.since)) { out(); burnDown(s, b); }
   }
   if (!s.burning.length) s.active = s.active.filter((a) => a !== 'fire');
 }
@@ -539,67 +604,99 @@ export function raidRule(s: GameState): 'stand' | 'meet' | 'inside' | 'gates' {
   return r;
 }
 
-/** How many raiders River Bend can hold off right now. */
-export function defence(s: GameState): number {
+/**
+ * What holds raiders off, in raiders' worth: hunters and wardens about, guards on watch, dogs, walls,
+ * towers, the town guard, the chief and the levy, and hunters sent out to meet them. `plan`: as it will
+ * be when they come, by the council's rules.
+ */
+export function defenceParts(s: GameState, plan = false): { label: string; v: number }[] {
   const R = B.raid;
-  let d = presence(s, 'hunt') * R.hunter + presence(s, 'warden') * R.warden + (s.perks.dogs ? R.dogs : 0)
-    + (hasBuilt(s, 'palisade') ? R.palisade : 0) + (hasBuilt(s, 'wall') ? R.wall : 0) + standing(s, 'watchtower').length * R.tower
-    + guardsDefence(s) + nationDefence(s) + guardHands(s) * B.guard.raid + guardHands(s, 'stores') * B.guard.raid;
-  if (s.active.includes('hunters')) {
-    const hands = s.families.filter((f) => f.craft === 'hunt' || f.craft === 'warden').reduce((a, f) => a + f.members.filter((p) => p.age >= 16 && p.age < 60 && p.ill === 0).length, 0);
-    d += hands * R.sent;
+  const meet = plan ? raidRule(s) === 'meet' : s.active.includes('hunters');
+  const list = [
+    { label: 'hunters about', v: meet ? 0 : presence(s, 'hunt') * R.hunter },
+    { label: 'wardens', v: meet ? 0 : presence(s, 'warden') * R.warden },
+    { label: 'guards on watch', v: guardHands(s) * B.guard.raid + guardHands(s, 'stores') * B.guard.raid },
+    { label: 'the dogs', v: s.perks.dogs ? R.dogs : 0 },
+    { label: 'the palisade', v: hasBuilt(s, 'palisade') ? R.palisade : 0 },
+    { label: 'the stone wall', v: hasBuilt(s, 'wall') ? R.wall : 0 },
+    { label: 'watchtowers', v: standing(s, 'watchtower').length * R.tower },
+    { label: 'the town guard', v: guardsDefence(s) },
+    { label: 'the chief and the levy', v: nationDefence(s) },
+  ];
+  if (meet) {
+    const hands = s.families.filter((f) => f.craft === 'hunt' || f.craft === 'warden').reduce((a, f) => a + f.members.filter((p) => p.age >= 16 && p.age < 60 && p.ill === 0 && !(p.wound && p.wound.level >= 2)).length, 0);
+    list.push({ label: 'hunters out on the path', v: hands * R.sent });
   }
   // angry guards (town stage) stay at home
-  return troubleOn(s, 'guards') ? d * 0.5 : d;
+  if (troubleOn(s, 'guards')) list.push({ label: 'the guards are sulking', v: -list.reduce((a, x) => a + x.v, 0) / 2 });
+  return list;
 }
 
-function raidersArrive(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>, forecast: boolean): void {
+/** How many raiders River Bend can hold off right now. */
+export const defence = (s: GameState) => Math.max(0, defenceParts(s).reduce((a, x) => a + x.v, 0));
+
+/** The village's bonus on the raid roll: every `perDefence` raiders' worth of defence is +1. */
+export function raidParts(s: GameState, plan = false): RollPart[] {
+  return partsOf(defenceParts(s, plan).map((x) => ({ label: x.label, v: x.v / B.dice.raid.perDefence })));
+}
+/** How hard a band of raiders is to drive off. */
+export const raidDc = (size: number) => Math.round(B.dice.raid.dc + size * B.dice.raid.perRaider);
+
+function raidersArrive(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>): void {
   s.raiders.came++;
-  const R = B.raid;
-  const shut = walled(s) && s.active.includes('gates');
-  const ratio = shut ? 99 : defence(s) / e.size;
-  const tier = ratio >= 1 ? 0 : ratio >= 0.5 ? 1 : 2;
-  if (tier === 0) {
-    const hurt = !s.bell && !forecast && rand(s) < 0.2 ? hurtSome(s, 1) : [];
-    note(s, {
-      day: s.day, title: 'The raiders were driven off', tone: 'good', weight: 9, stop: true, tag: 'raidBeaten',
-      why: `${shut ? 'The gates held: they never got in.' : s.active.includes('hunters') ? 'The hunters met them on the path and they turned back.' : guardHands(s) > 0 ? 'The guards, the hunters and the whole village stood their ground.' : 'Hunters, dogs and the whole village stood their ground.'} ${hurt.length ? `${hurt.join(' and ')} was hurt.` : 'Nobody was hurt.'}`,
-    });
+  if (walled(s) && s.active.includes('gates')) {
+    note(s, { day: s.day, title: 'The raiders were driven off', tone: 'good', weight: 9, stop: true, tag: 'raidBeaten', why: 'The gates held: they never got in. Nobody was hurt.' });
     s.chronicle.push({ year: s.year, season: s.season, text: `Raiders ${RAID_FROM[e.from]} were driven off.` });
     return;
   }
-  // they get in: they take food and goods, may set a fire, and anyone who stands in their way may be hurt
+  // a big roll for the player to throw (raidResult)
+  queueCheck(s, {
+    kind: 'raid', day: s.day, title: `${e.size} raiders ${RAID_FROM[e.from]}`, goal: 'to drive them off', data: { size: e.size, from: e.from },
+    why: `They’ve come for the stores. ${s.bell ? 'Everyone is shut in the longhouse: only the walls stand in their way.' : s.active.includes('hunters') ? 'The hunters and wardens are out on the path to meet them.' : 'The village stands its ground.'}`,
+    parts: raidParts(s), dc: raidDc(e.size),
+  });
+}
+
+/** The raid's roll, thrown: routed, driven off, they got in, or they overran River Bend. The front line rolls to stay unhurt. */
+export function raidResult(s: GameState, c: Check, n: number, forecast: boolean): Moment {
+  const R = B.raid, D = B.dice.raid;
+  const size = Number(c.data?.size ?? R.size), from = (c.data?.from ?? 'pass') as RaidPath;
+  const bonus = sumParts(c.parts), step = stepOf(n, n + bonus, c.dc), roll = rollLine(n, bonus, c.dc);
+  const meet = s.active.includes('hunters');
+  const front = frontLine(s, clamp(Math.ceil(size * D.front), 1, D.frontMax), undefined, !meet);
+  const saves = rollSaves(s, front, { dc: D.save[step], wound: D.wound, grave: D.grave, what: 'the raiders' }, forecast);
+  const hurtLine = savesText(saves) || (s.bell ? 'Everyone was safe inside.' : 'Nobody was hurt.');
+  if (step <= 1) {
+    let spoils = '';
+    if (step === 0) {
+      const food = size * 3;
+      addStock(s, 'food', food, 'spoils');
+      for (const f of s.families) moodChange(f, 3);
+      spoils = ` They fled in a rout and dropped ${food} food they’d taken on the way.`;
+    }
+    const who = meet ? 'The hunters met them on the path and they turned back.' : s.bell ? 'The walls held while everyone sheltered inside.' : guardHands(s) > 0 ? 'The guards, the hunters and the whole village stood their ground.' : 'Hunters, dogs and the whole village stood their ground.';
+    s.chronicle.push({ year: s.year, season: s.season, text: `Raiders ${RAID_FROM[from]} were ${step === 0 ? 'routed' : 'driven off'}.` });
+    return rolled(s, { day: s.day, title: step === 0 ? 'The raiders were routed' : 'The raiders were driven off', tone: 'good', weight: 9, tag: 'raidBeaten', why: `${who}${spoils} ${hurtLine}` }, roll, saves);
+  }
+  // they get in: they take food and goods, may set a fire, and anyone who stood in their way may be hurt
+  const tier = step - 1;
   const take = R.take[tier];
   const food = Math.round(s.food * take);
   addStock(s, 'food', -food, 'raiders');
   const goods: string[] = [];
   for (const g of ['cloth', 'wares', 'tools', 'coin', 'ore'] as const) {
-    const n = Math.round((s.goods[g] ?? 0) * take);
-    if (n > 0) { addStock(s, g, -n, 'raiders'); goods.push(`${n} ${g}`); }
+    const k = Math.round((s.goods[g] ?? 0) * take);
+    if (k > 0) { addStock(s, g, -k, 'raiders'); goods.push(`${k} ${g}`); }
   }
-  const hurt = !s.bell && !forecast ? hurtSome(s, tier === 2 ? 1 + (rand(s) < 0.5 ? 1 : 0) : rand(s) < 0.5 ? 1 : 0) : [];
-  note(s, {
-    day: s.day, title: tier === 2 ? 'The raiders overran River Bend' : 'The raiders got in', tone: 'bad', weight: 9, stop: true, tag: 'raided',
-    why: `${s.bell ? 'Everyone was safe in the longhouse while they' : 'They'} carried off ${food} food${goods.length ? ` and ${goods.join(', ')}` : ''}. ${hurt.length ? `${hurt.join(' and ')} ${hurt.length > 1 ? 'were' : 'was'} hurt trying to stop them. ` : ''}${tier === 2 ? 'More hunters, dogs, or a palisade would have held them.' : 'A few more spears would have turned them back.'}`,
-  });
-  s.chronicle.push({ year: s.year, season: s.season, text: `Raiders ${RAID_FROM[e.from]} carried off ${food} food.` });
   for (const f of s.families) moodChange(f, tier === 2 ? -8 : -4);
+  s.chronicle.push({ year: s.year, season: s.season, text: `Raiders ${RAID_FROM[from]} carried off ${food} food.` });
+  const m = rolled(s, {
+    day: s.day, title: tier === 2 ? 'The raiders overran River Bend' : 'The raiders got in', tone: 'bad', weight: 9, tag: 'raided',
+    why: `${s.bell ? 'Everyone was safe in the longhouse while they' : 'They'} carried off ${food} food${goods.length ? ` and ${goods.join(', ')}` : ''}. ${hurtLine} ${tier === 2 ? 'More hunters, guards, dogs, or a palisade would have held them.' : 'A few more spears would have turned them back.'}`,
+  }, roll, saves);
   if (rand(s) < R.burn[tier] * (s.bell ? 0.5 : 1)) {
     const list = s.buildings.filter((b) => canBurn(b) && !isBurning(s, b));
     if (list.length) ignite(s, pickOf(s, list), 'raid');
   }
-}
-
-/** Grown-ups hurt standing up to raiders (hunters and wardens first). Rarely, one dies. */
-function hurtSome(s: GameState, n: number): string[] {
-  const names: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const front = everyone(s).filter((x) => x.p.age >= 16 && x.p.age < 60 && x.p.ill === 0 && !x.p.schoolUntil);
-    const fighters = front.filter((x) => x.f.craft === 'hunt' || x.f.craft === 'warden');
-    const who = fallIll(s, fighters.length ? fighters : front, 12);
-    if (!who) break;
-    names.push(`${who.p.name} ${who.f.name}`);
-    if (rand(s) < 0.06) die(s, who.f, who.p, s.day, 'Wounded fighting the raiders, they didn’t recover.');
-  }
-  return names;
+  return m;
 }

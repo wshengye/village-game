@@ -44,6 +44,62 @@ export interface Person {
   fever?: boolean;
   /** Their own job this season, when it isn't the family's order (on guard, building, helping, resting). Carries over. */
   job?: Order;
+  /** Hurt standing up to trouble (dice.ts): a graze, a wound or a grave wound, healing day by day. */
+  wound?: Wound;
+  /** What left them a scar, once a grave wound healed: a little slower at work, +1 in a fight. */
+  scar?: string;
+  /** Dangers they've stood up to and lived through: each two make them a more seasoned hand in a fight (up to +3). */
+  tested?: number;
+}
+
+/** How badly someone is hurt: 1 a graze (a few slow days), 2 a wound (off work), 3 grave (death saves each day until stable). */
+export type WoundLevel = 1 | 2 | 3;
+export interface Wound {
+  level: WoundLevel;
+  /** Days until healed (a grave wound only starts healing once it's stable). */
+  days: number;
+  /** What did it: "the raiders", "a wolf", "the fire". */
+  what: string;
+  /** Death saves so far (grave wounds): three passes and they pull through, three fails and they die. */
+  pass?: number;
+  fail?: number;
+  stable?: boolean;
+}
+
+/** One bonus (or penalty) on a roll, in words: "+2 in their prime". */
+export interface RollPart { label: string; n: number }
+/** A d20 thrown: the die, the bonuses, what it needed. In a battle, their side's die and bonus too. */
+export interface RollLine {
+  die: number;
+  bonus: number;
+  dc: number;
+  total: number;
+  ok: boolean;
+  theirDie?: number;
+  theirBonus?: number;
+}
+/** Someone rolling to stay unhurt: their die and bonus against the danger, and how badly they were hurt (0 = not at all). */
+export interface SaveRoll { person: number; name: string; die: number; bonus: number; dc: number; hurt: 0 | WoundLevel; died?: boolean }
+
+/** The big rolls the player throws: raids, a battle, animals, a fire breaking out, a flood. */
+export type CheckKind = 'raid' | 'battle' | 'wolves' | 'bear' | 'boars' | 'fire' | 'flood';
+/** A big roll waiting to be thrown (the watch holds until it is). */
+export interface Check {
+  id: number;
+  kind: CheckKind;
+  day: number;
+  title: string;
+  /** What's happening, in a sentence. */
+  why: string;
+  /** What a pass means, in a few words: "to drive them off". */
+  goal: string;
+  parts: RollPart[];
+  dc: number;
+  /** A battle: their side's bonus (they roll too), and the rounds thrown so far. */
+  them?: RollPart[];
+  rounds?: { ourDie: number; theirDie: number; won: boolean }[];
+  /** What the check is about: the raiders' band, the building on fire, the event. */
+  data?: Record<string, number | string | null>;
 }
 
 /** Where a guard stands watch: over the herd (wolves), the field (boars), or the stores and homes (bears, raiders, fire). */
@@ -210,12 +266,13 @@ export type SeasonEvent =
   | { kind: 'blizzard'; day: number; days: number }
   | { kind: 'cold'; day: number; days: number }
   | { kind: 'ill'; day: number; person: number }
-  | { kind: 'wolves'; day: number; days: number }
+  | { kind: 'wolves'; day: number; days: number; harm?: number }
   | { kind: 'bear'; day: number }
-  | { kind: 'boars'; day: number; days: number }
+  | { kind: 'boars'; day: number; days: number; harm?: number }
   | { kind: 'fever'; day: number }
   | { kind: 'fire'; day: number; building: number }
-  | { kind: 'raid'; day: number; size: number; from: RaidPath };
+  | { kind: 'raid'; day: number; size: number; from: RaidPath }
+  | { kind: 'battle'; day: number };
 
 /** Something worth telling: shown as it happens and summed up in the season's report. */
 export interface Moment {
@@ -233,6 +290,9 @@ export interface Moment {
   building?: number;
   /** Which kind of event this was (for the coach, reactions and drawing). */
   tag?: string;
+  /** The die thrown for it, when a roll decided it, and anyone who rolled to stay unhurt. */
+  roll?: RollLine;
+  saves?: SaveRoll[];
 }
 
 /** A warning for the coming season (and a vaguer one further off): the elders' signs, scouts' reports, tracks. */
@@ -423,6 +483,9 @@ export interface GameState {
   /** Couples waiting for a free home to found their own family. */
   couples: { a: number; b: number; fromA: string; fromB: string }[];
   chronicle: { year: number; season: SeasonIndex; text: string }[];
+  /** Big rolls waiting for the player to throw them (dice.ts), oldest first. */
+  checks: Check[];
+  nextCheck: number;
   nextId: number;
   tutorial: { on: boolean; seen: string[] };
   /** Families that have left or died out, for the chronicle. */
@@ -446,7 +509,7 @@ export interface GameState {
   /** Old saves only: the farmers' old "rest a field" request. Fallow is a crop now. */
   restField: boolean;
   /** Buildings on fire right now, since which day, and whether everyone is fighting it. */
-  burning: { building: number; since: number; fought?: boolean }[];
+  burning: { building: number; since: number; fought?: boolean; lost?: boolean }[];
   raiders: Raiders;
 
   // ── Town and neighbours (from the town stage) ──

@@ -29,7 +29,7 @@ import { flameSheet, C, type Season } from './pixeltex';
 import { Crops, type FieldView } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
-import type { GameState, Person, Family, Building, Moment, Post } from './sim/types';
+import type { GameState, Person, Family, Building, Check, Moment, Post } from './sim/types';
 import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse, raidersAbout } from './sim/sim';
 
 export interface Screen { x: number; y: number; on: boolean }
@@ -182,6 +182,16 @@ export class View {
       const e = raidersAbout(s);
       if (e) { const path = RAID_PATHS[e.from], [x, z] = path[path.length - 1]; at = { x, z }; }
     }
+    if (at && Math.hypot(at.x - this.rig.target.x, at.z - this.rig.target.z) > 10) this.rig.glideTo(at.x, at.z);
+  }
+
+  /** A big roll is waiting: look at what it's about (the raiders' path, the fire, the field, the herd). */
+  showCheck(c: Check, s: GameState): void {
+    let at: { x: number; z: number } | null = null;
+    if (c.kind === 'raid') { const path = RAID_PATHS[String(c.data?.from ?? 'pass') as keyof typeof RAID_PATHS]; if (path) { const [x, z] = path[path.length - 1]; at = { x, z }; } }
+    if (c.kind === 'fire') { const b = s.buildings.find((x) => x.id === Number(c.data?.building)); at = b ? plotOf(b) : null; }
+    if (c.kind === 'flood' || c.kind === 'boars') { const f = FIELD_SITES[0]; at = { x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2 }; }
+    if (c.kind === 'bear') at = LONGHOUSE;
     if (at && Math.hypot(at.x - this.rig.target.x, at.z - this.rig.target.z) > 10) this.rig.glideTo(at.x, at.z);
   }
 

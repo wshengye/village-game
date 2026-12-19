@@ -5,8 +5,22 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 10,
+    date: '19 Dec',
+    title: 'Dice and wounds',
+    lines: [
+      'The big moments are decided by a twenty-sided die you throw yourself. When raiders reach the village, a fire takes hold, the spring flood rises, wolves, a bear or boars come close, or a battle begins, the season stops. The tray shows the total you need, your odds and every bonus behind them. Tap “Throw the die” or press Space. Tick “Roll for me” and everything rolls by itself.',
+      'Beat the total by 10 and it goes as well as it can; miss by 5 and it goes as badly as it can. A natural 20 makes it one step better, a natural 1 one step worse.',
+      'A war is now fought as three rounds, best of three, and the enemy throws their own die.',
+      'Everyone who stands in the way rolls to stay unhurt. Each grown-up has one fight bonus, shown on their card: their age, their trade, good tools and iron, their speciality, the fights they’ve lived through.',
+      'Wounds come in three kinds. A graze slows someone down; a wound keeps them off work; a grave wound means a death save every day: three passes and they pull through, three fails and they die. Herbalists and healers add to the roll, and resting heals faster. A grave wound that heals leaves a scar: a little slower at work, a little harder in a fight.',
+      'Fever, blizzards and storms at sea roll by themselves on the news. Under-16s never fight, and children under 12 never die from it.',
+      'From the second year the council shows what the dice will need if trouble comes, so you can see what more guards, dogs or wells would buy.',
+    ],
+  },
+  {
     id: 9,
-    date: '20 Dec',
+    date: '19 Dec',
     title: 'Lay out the town',
     lines: [
       'You choose where each new building goes. From the second year, starting one lights up every free spot in the valley: tap one to put it there. Until work starts you can still move it with “Choose where it goes” on the family’s card.',
@@ -18,7 +32,7 @@ export const UPDATES: Update[] = [
   },
   {
     id: 8,
-    date: '20 Dec',
+    date: '19 Dec',
     title: 'Roots',
     lines: [
       'Every field now has its own soil, and each spring you choose what it grows: grain for the most food, beans to feed the soil (grain grows better after them), turnips the frost can’t touch and the herd eats through winter, flax for cloth, or a fallow year to rest it. You’ll see each crop in the valley.',
@@ -29,7 +43,7 @@ export const UPDATES: Update[] = [
   },
   {
     id: 7,
-    date: '20 Dec',
+    date: '19 Dec',
     title: 'Plan ahead',
     lines: [
       'The emergency buttons are gone. At the council you now set what everyone does when trouble comes: when the river floods, a blizzard blows, the woodpile runs low, animals or raiders come, a fire breaks out or the food runs out. While the season plays, the village does as you ruled.',

@@ -173,12 +173,8 @@ describe('fire', () => {
   it('burns a home down in two days unless it’s fought; the family goes back to the longhouse', () => {
     const { s, a } = blaze();
     const fam = s.families.find((f) => f.home === a.id)!;
-    const P = B.fire as { putOut: number; perWell: number };
-    const saved = { ...P };
-    P.putOut = 0;
-    try {
-      for (let d = 3; d < 6; d++) { s.day = d; villageDay(s, true); }
-    } finally { Object.assign(P, saved); }
+    s.rules.fire = 'chain'; // no wells, no guards: the bucket chain's roll (a middling 10 here) can't reach 12
+    for (let d = 3; d < 6; d++) { s.day = d; villageDay(s, true); }
     expect(a.ruined).toBe(true);
     expect(fam.home).toBe(S.longhouse(s).id);
     expect(S.projects(s)).toContain(a);
@@ -227,24 +223,36 @@ describe('raiders', () => {
     return s;
   }
 
-  it('a small band against hunters and dogs is driven off', () => {
+  it('a small band against hunters and dogs is a roll the village wins with a fair throw', () => {
     const s = raid(2);
     s.families[0].craft = 'hunt';
     s.perks.dogs = true;
     for (const d of [9, 10]) { s.day = d; villageDay(s, true); }
     expect(s.log.some((m) => m.tag === 'raidSoon')).toBe(true);
-    expect(s.log.some((m) => m.tag === 'raidBeaten')).toBe(true);
+    const c = S.checkWaiting(s)!;
+    expect(c.kind).toBe('raid');
+    expect(c.dc).toBe(S.raidDc(2));
+    expect(c.parts.some((p) => p.label === 'the dogs')).toBe(true);
+    S.rigDice([12]);
+    const m = S.throwCheck(s)!;
+    expect(m.tag).toBe('raidBeaten');
+    expect(m.roll).toMatchObject({ die: 12, ok: true });
+    expect(s.log.some((x) => x.tag === 'raidBeaten')).toBe(true);
     expect(s.food).toBe(2000);
+    expect(s.checks).toHaveLength(0);
   });
 
-  it('a big band gets in and carries off food; shut inside (the rule), nobody is hurt', () => {
+  it('a big band gets in and carries off food; shut inside (the rule), nobody stands in their way or is hurt', () => {
     const s = raid(20);
     s.rules.raid = 'inside';
     for (const d of [9, 10]) { s.day = d; S.rulesDay(s, false); villageDay(s, false); }
     expect(s.bell).toBe(true);
-    expect(s.log.some((m) => m.tag === 'raided')).toBe(true);
+    S.rigDice([10]);
+    const m = S.throwCheck(s)!;
+    expect(m.tag).toBe('raided');
+    expect(m.saves).toBeUndefined();
     expect(s.food).toBeLessThan(2000);
-    expect(s.families.flatMap((f) => f.members).every((p) => p.ill === 0)).toBe(true);
+    expect(s.families.flatMap((f) => f.members).every((p) => p.ill === 0 && !p.wound)).toBe(true);
   });
 
   it('the scouts warn a season ahead, and paying the toll sends them away', () => {

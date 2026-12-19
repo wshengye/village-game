@@ -43,7 +43,7 @@ Every round is one season, in three steps.
 
 - The season plays out: 30 days at about 4 seconds a day. Speeds are pause, 1×, 2× and 4×.
 - Little pixel figures dig, chop, paddle, haul and gather by the fire. Weather rolls in, raiders and animals come along their paths, and events pop up as small labels ("the east granary is empty", "the Reeds' boat is back").
-- Nothing to press but pause and speed: the village follows the **rules for trouble** you set at the council (section 11). *(Until 20 Dec 2026 there were emergency buttons here.)*
+- Nothing to press but pause and speed: the village follows the **rules for trouble** you set at the council (section 11). *(Until 19 Dec 2026 there were emergency buttons here.)*
 
 ### Results
 
@@ -286,6 +286,8 @@ Four groups of challenges, each brought in at a stage so nobody faces them all i
 
 Fighting stays small. You never control fighters directly: you prepare defences and guards, and the rules you set at the council decide what happens when they come.
 
+*Changed in D4 Dice and wounds (19 Dec 2026): the big dangers are now decided by a d20 the player throws, and everyone in the way rolls to stay unhurt. See 24.9.*
+
 ### 10.1 Weather and nature
 
 | Threat | When | Effect | Defences |
@@ -315,12 +317,12 @@ Animals come along visible paths from the forest and marsh, and a warning comes 
 - **How big:** the band's size follows how rich your stores look. Wealth draws trouble.
 - **The warning:** scouts report a raiding camp at least one season ahead.
 - **During the watch:** they march up their path. Fences, gates, watchtowers, guards (wardens) and dogs slow and stop them, and the council's rule (stand, meet them on the path, shut ourselves in, close the gates) decides the moment.
-- **Outcome:** driven off, took some stores, or burned a building. People are usually hurt rather than killed; deaths are rare.
+- **Outcome:** driven off, took some stores, or burned a building. People are usually hurt rather than killed; deaths are rare. *(Since D4: one d20 throw decides it, routed / driven off / got in / overran; see 24.9.)*
 - **The peaceful way:** pay them off, or feed them in a famine year. Raiders who are treated well enough, often enough, may settle as a new family or a free village.
 
 ## 11. Rules for trouble (planned ahead)
 
-*Changed in the depth round (20 Dec 2026): the emergency buttons during the watch are gone. The user found reacting mid-season "meh" and wanted the strategy made up front.*
+*Changed in the depth round (19 Dec 2026): the emergency buttons during the watch are gone. The user found reacting mid-season "meh" and wanted the strategy made up front.*
 
 At the council you decide what everyone does **when** trouble comes. The rules carry over from season to season, and only the ones that matter this season are shown. While the season plays, the village follows them by itself; you watch, pause and change speed.
 
@@ -377,7 +379,7 @@ When a free village leans **70 or more** towards you and you're at least a town,
 
 - War only becomes possible after relations stay **Hostile** for a full year and something sparks it: a land dispute, a broken treaty, a stolen family.
 - First comes an **ultimatum**. You can give in, pay, or settle it with a marriage.
-- If war happens, it's settled in **one report** at the end of the season. Your strength (wardens, walls, iron, allies, mood) is set against theirs.
+- If war happens, it's settled in **one report** at the end of the season. Your strength (wardens, walls, iron, allies, mood) is set against theirs. *(Since D4: it's fought on day 20 as three rounds of dice, best of three; see 24.9.)*
 - Both sides lose people, goods and goodwill. The winner takes the disputed plot, then a 5-year truce begins.
 - War never takes your capital and never ends the game. It's a failure to avoid, not a goal.
 
@@ -582,9 +584,10 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M4 | Town and neighbours (live, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation (live, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print (live, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
-| D1 | Plan ahead (live, 20 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
-| D2 | Roots (live, 20 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
-| **D3** | Lay out the town (built, 20 Dec 2026; see 24.8) | choose each building's spot, with neighbour effects; lanes; the craft tree with hidden names and a reveal |
+| D1 | Plan ahead (live, 19 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
+| D2 | Roots (live, 19 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
+| D3 | Lay out the town (live, 19 Dec 2026; see 24.8) | choose each building's spot, with neighbour effects; lanes; the craft tree with hidden names and a reveal |
+| **D4** | Dice and wounds (live, 19 Dec 2026; see 24.9) | d20 throws for raids, battles, fire, floods and animals; one fight bonus each; grazes, wounds, grave wounds, death saves and scars |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
@@ -627,7 +630,7 @@ These are first proposals too. The numbers are in the "Village life" part of `sr
 - **Rest.** A family that works 6 seasons in a row without a rest loses 3 mood a season until it rests. The council asks to give them a season off.
 - Steady families feel all of this at 70%, as they do everything else.
 
-**Soil.** *(Changed in D2 Roots, 20 Dec 2026: each field has its own soil and crop, and fallow is a crop the council chooses. The farmers' "rest a field" request is gone. See 24.7.)*
+**Soil.** *(Changed in D2 Roots, 19 Dec 2026: each field has its own soil and crop, and fallow is a crop the council chooses. The farmers' "rest a field" request is gone. See 24.7.)*
 - Every harvest wears the soil by 6%.
 - A field left fallow for the year wears 30% less and recovers in winter.
 - Animals manure it: 0.2% a head a winter, up to 5%.
@@ -977,7 +980,7 @@ These are first proposals too. The numbers are in the "Sail and print" part of `
 
 ### 24.6 D1 Plan ahead as built: the details I proposed
 
-The user's round on 20 Dec 2026 (after playing M1–M6): every season should end with a choice; eat the herd when food is short; families earn special skills; more than one field; plan the town's layout; crafts as a surprise tree like Civilization's; and the strategy set up front ("split members to guard vs hunt") instead of reacting during the season. Decided in a multiple-choice round: **tap each person** to give them their own job; **pick the spot** for buildings from lit-up plots with neighbour effects; the **craft tree shows its shape with names hidden**; push each part once tested. Built in order: D1 Plan ahead, D2 Roots, D3 Lay out the town, then M7 Steam.
+The user's round on 19 Dec 2026 (after playing M1–M6): every season should end with a choice; eat the herd when food is short; families earn special skills; more than one field; plan the town's layout; crafts as a surprise tree like Civilization's; and the strategy set up front ("split members to guard vs hunt") instead of reacting during the season. Decided in a multiple-choice round: **tap each person** to give them their own job; **pick the spot** for buildings from lit-up plots with neighbour effects; the **craft tree shows its shape with names hidden**; push each part once tested. Built in order: D1 Plan ahead, D2 Roots, D3 Lay out the town, then M7 Steam.
 
 **People's own jobs.** Each family card shows its people 12 and over as chips. Everyone follows the family's order unless you tap them and pick another job: their own craft, guard (the herd, the field or the stores), build a project, help another family, or rest. Jobs carry over like orders and clear themselves when what they point at is gone. Guards appear from the hamlet's second year, when animals can come.
 
@@ -1054,6 +1057,97 @@ The matchmaker now says "something new?" instead of naming an unfound craft. Age
 **Balance, measured** (10 valleys, 30 years, the test player, who takes the first free spot): no change from D2 (131 people, 75 hungry days on average). Neighbours matter when you place things on purpose.
 
 **Tests:** 139 pass (12 new in layout.test.ts).
+
+### 24.9 D4 Dice and wounds as built: the details I proposed
+
+The user's ask (19 Dec 2026): "during battles, or anything, it should be like dungeons and dragon style where we roll dice. people will get injured defending against attacks or calamities." Decided in a multiple-choice round: **you throw the big ones** (the rest roll by themselves, and "Roll for me" makes it all automatic); dice for **fights and disasters** (not for small moments of luck); **one fight bonus each, earned**; **scars and death saves**. All numbers are in the commented `dice` block in balance.ts.
+
+**How a throw reads** (dice.ts `stepOf`). Roll d20, add the bonus, compare with the total needed (the DC). There are four results:
+
+| Result | When |
+|---|---|
+| Best | beat the DC by 10 or more |
+| Pass | meet or beat it |
+| Miss | miss by less than 5 |
+| Worst | miss by 5 or more |
+
+A natural 20 counts one step better and a natural 1 one step worse. Neither wins or loses on its own, so a hopeless roll stays hopeless. The odds shown are exact (every face counted).
+
+**The big throws** (checks.ts; the season stops for each). They queue between days; the tray glides the camera to the place, shows the need, the odds and every part of the bonus, then the die tumbles for about a second before the result shows, so nothing is given away early. A headless season (the test player, tests) throws them itself at the start of the next day.
+
+| Danger | Need | Bonus from | Results |
+|---|---|---|---|
+| Raiders | 8 + 0.45 a raider | the defence (hunters, wardens, guards on watch, dogs, palisade or wall, towers, the town guard, the levy, hunters out on the path; sulking guards count half), halved | routed (spoils: 3 food a raider, mood +3) / driven off / they got in (loot) / overran (more loot, mood, maybe a roof alight). Gates shut behind a wall: no roll. |
+| Wolves | 12, 14 in a hard winter | hunters +1.2 each (up to 6), guards +1.5 each (up to 6), dogs +3, pens +4, the rule to chase them +2 | harm ×0 (and 2 pelts) / ×0.25, they leave after one more night / ×1 / ×1.5 |
+| Bear | 13 | the same | harm ×0 (40 food of meat) / ×0 / ×1 / ×1.6; at worst someone in the woods rolls too |
+| Boars | 11 | the same | harm ×0 (30 food) / ×0.25 / ×1 / ×1.5 |
+| Fire | 12 | wells +2 each (up to 6), guards +1 (up to 3), the "all hands" rule +7, a dry summer −2 | put out / put out / it keeps burning / it's lost and the building burns down. While it burns, it rolls again by itself each day. |
+| Spring flood | 13, 16 in a hard spring | the bank crew +7, a flood bank +4 | the low corner's seed lost ×0 / ×0.4 / ×0.75 / all |
+| Battle (war) | the other side's die | each side gets round(3 × log₂(strength ÷ 8)) | three rounds, best of three, on day 20 of a war season. The war report says "2–1 in rounds". |
+
+**Rolling to stay unhurt.** Whoever stands in the way rolls d20 + their bonus against a number set by how it went. The front line is the guards at that post first, then hunters and wardens, then the best of the rest. It's about one defender for every two raiders (up to 8), and nobody if the bell has everyone indoors. Missing by enough makes it worse:
+
+| Danger | Stay unhurt on | Wound if missed by | Grave if missed by |
+|---|---|---|---|
+| Raiders | 6 / 8 / 11 / 14 by result | 4 | 9 |
+| Wolves, bear, boars | 8, 10, 9 | 4 | 10, 8, 10 |
+| Fire | 5 | 4 | 10 |
+| Flood | bank crew 6, field workers 9 | 5 | 12 |
+| Battle front (6 people) | 9 after a won round, 15 after a lost one | 3 | 7 |
+
+A natural 20 is always unhurt. A natural 1 makes a graze a wound but never makes anything grave by itself.
+
+**The fight bonus** (one number on each grown-up's card, "+N in a fight", with its parts in the job menu):
+
+| Part | Bonus |
+|---|---|
+| Age: under 20 / 20–44 / 45–59 / 60 and over | +0 / +2 / +1 / −1 |
+| A warden; or else a hunter | +3; +2 |
+| Good tools (5 or more in store) | +1 |
+| Iron spearheads (Iron age on) | +1 |
+| A guarding speciality | +1 |
+| Seasoned: +1 for every 2 fights lived through | up to +3 |
+| An old scar | +1 |
+| Grazed | −2 |
+
+**Grit**, for fire, flood, cold and fever: by age, a child −1, 12–15 +0, 16–44 +1, 45–59 +0, 60 and over −2; hot meals +1; lean rations −1; warm clothes in winter +1; grazed −1.
+
+**Rolls that roll themselves** (shown with a small die on the news card):
+- **Fever:** a grit roll against 11. A pass means half the days ill; missing by 10 means grave, for those 12 and over only. Fever leaves no scars. The old daily chance of dying of fever is gone: death saves do that now.
+- **Blizzard:** one person outside rolls grit against 11 (12 in a hard winter) each day of it; a miss is frostbite.
+- **Storms at sea:** each ship throws against its loss chance × 20.
+
+**Wounds** (types.ts `Wound`; dice.ts `woundsDay`). Each wound heals over a number of days:
+
+| Wound | Heals in | Work |
+|---|---|---|
+| Graze | 4 days | half pace |
+| Wound | 16 days | off work |
+| Grave | 30 days | off work, with a daily death save |
+
+The daily death save rolls d20 against 10. Herbalists add +2 and healers or a healing house +4. Three passes and they're stable; three fails and they die. A natural 20 pulls them through at once.
+
+Herbalists heal 1.5× as fast, and healers 2×. Resting (or the bell) heals another 1.5× faster. A healed grave wound leaves a scar: 0.9× at work, +1 in a fight. A graze on a graze becomes a wound.
+
+The only people who roll at all are those 16 and over. Under-12s who would go grave are stable at once, so they never die of it.
+
+**Readiness at the council** (from year two, in the signs). For each danger the signs warn of (raiders on the way, warned animals, a dry summer's fire, the spring flood, a war), it shows what the dice will need and the odds with today's plan, as a bar. So more guards, dogs or wells show their worth before the season starts.
+
+**Balance, measured** (30 valleys, 30 years, the test player; before → after):
+
+| Measure | D3 | D4 |
+|---|---|---|
+| People | 156 | 153 |
+| Hungry days | 39 | 29 |
+| Villages lost | 1 | 2 |
+| Deaths from fever and fights | 64 | 79 |
+| Raids beaten | 67% | about 75% |
+
+A valley throws about 1.9 big rolls a year.
+
+**Saves** go to version 10, with an empty queue of throws.
+
+**Tests:** 160 pass (21 new in dice.test.ts).
 
 ## 25. Open questions for the next design rounds
 

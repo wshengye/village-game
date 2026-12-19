@@ -40,13 +40,16 @@ export function People({ f, verb }: { f: Family; verb: string }) {
         {able.map((p) => {
           const own = p.job;
           const away = !!p.schoolUntil, ill = p.ill > 0;
+          const hurt = S.woundWords(p);
+          // their own bonus in a fight, once there's anything to guard against
+          const fight = guardsOpen(s) && p.age >= 16 ? S.fightBonus(s, f, p) : null;
           return (
-            <button key={p.id} class={`chip ${own ? 'own' : ''} ${open === p.id ? 'open' : ''}`} aria-expanded={open === p.id}
+            <button key={p.id} class={`chip ${own ? 'own' : ''} ${open === p.id ? 'open' : ''} ${hurt ? 'hurt' : ''} ${S.dying(p) ? 'dying' : ''}`} aria-expanded={open === p.id}
               disabled={away} data-coach={`person:${f.id}:${p.name}`}
-              title={away ? 'Away at school' : 'Give them their own job this season'}
+              title={away ? 'Away at school' : `${fight !== null ? `${S.signed(fight)} in a fight. ` : ''}Give them their own job this season`}
               onClick={() => setOpen(open === p.id ? null : p.id)}>
-              <span class="chip-name">{p.name} <small>{p.age}</small></span>
-              {(own || ill || away) && <span class="chip-job">{away ? 'at school' : ill ? 'ill' : jobWords(s, f, own!, verb)}</span>}
+              <span class="chip-name">{p.name} <small>{p.age}</small>{fight !== null && <span class="chip-fight" aria-label={`${S.signed(fight)} in a fight`}>{S.signed(fight)}</span>}</span>
+              {(own || ill || away || hurt) && <span class="chip-job">{away ? 'at school' : hurt ?? (ill ? 'ill' : jobWords(s, f, own!, verb))}</span>}
             </button>
           );
         })}
@@ -78,9 +81,17 @@ function JobMenu({ f, p, verb, onDone }: { f: Family; p: Person; verb: string; o
     if (x === f || !x.order || x.order.kind === 'rest' || x.order.kind === 'help' || x.order.kind === 'guard') continue;
     items.push({ key: `h${x.id}`, label: `Help ${S.theFamily(x)}`, o: { kind: 'help', family: x.id } });
   }
-  items.push({ key: 'rest', label: 'Rest', o: { kind: 'rest' }, note: 'mends the ill' });
+  items.push({ key: 'rest', label: 'Rest', o: { kind: 'rest' }, note: 'mends the ill and the hurt' });
+  const parts = S.fightParts(s, f, p);
+  const hurt = S.woundWords(p);
   return (
     <div class="sub-orders job-menu" role="group" aria-label={`${p.name}’s job`}>
+      {(p.age >= 16 && guardsOpen(s)) || hurt ? (
+        <p class="job-fight">
+          {hurt && p.wound && <span class="job-hurt">{hurt.charAt(0).toUpperCase() + hurt.slice(1)}, by {p.wound.what}{S.dying(p) ? ` (death saves: ${S.saveDots(p)})` : ''}. </span>}
+          {p.age >= 16 && guardsOpen(s) && <>In a fight <b>{S.signed(S.sumParts(parts))}</b>{parts.length ? `: ${parts.map((x) => `${x.label} ${S.signed(x.n)}`).join(', ')}` : ''}.</>}
+        </p>
+      ) : null}
       {items.map((it) => (
         <button key={it.key} aria-pressed={it.o ? same(it.o) && !!p.job : !p.job} data-coach={`job:${p.name}:${it.key}`} onClick={() => set(it.o)}>
           {it.label}{it.note && <small>{it.note}</small>}

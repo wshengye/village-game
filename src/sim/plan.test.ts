@@ -63,19 +63,25 @@ describe('people’s own jobs', () => {
 });
 
 describe('guards', () => {
-  it('guards over the herd keep the wolves off it', () => {
+  it('guards over the herd add to the roll against the wolves, and keep them off it', () => {
     const run = (guards: number) => {
       const s = hamlet();
-      s.season = 3; s.phase = 'watch'; s.day = 5;
+      s.season = 3; s.phase = 'watch'; s.day = 5; s.weather[3] = 'normal';
       for (const f of s.families) for (const p of f.members) delete p.job;
       const people = s.families.flatMap((f) => f.members.filter((p) => p.age >= 16 && p.age < 60));
       for (const p of people.slice(0, guards)) p.job = { kind: 'guard', post: 'herd' };
       s.families.forEach((f) => { f.order = { kind: 'work' }; if (f.craft === 'hunt') f.craft = 'fish'; });
       s.events = [{ kind: 'wolves', day: 5, days: 5 }];
-      for (let d = 5; d < 10; d++) { s.day = d; eventsToday(s, true); }
-      return S.herdSize(s);
+      s.day = 5; eventsToday(s, true);
+      const bonus = S.sumParts(S.checkWaiting(s)!.parts);
+      S.rigDice([8]); // the same throw either way
+      S.throwCheck(s);
+      for (let d = 6; d < 10; d++) { s.day = d; eventsToday(s, true); }
+      return { herd: S.herdSize(s), bonus };
     };
-    expect(run(4)).toBeGreaterThan(run(0) + 1);
+    const guarded = run(4), open = run(0);
+    expect(guarded.bonus).toBeGreaterThanOrEqual(open.bonus + 5);
+    expect(guarded.herd).toBeGreaterThan(open.herd + 1);
   });
 
   it('every guard adds to the defence against raiders, those at the stores twice', () => {
@@ -90,19 +96,26 @@ describe('guards', () => {
 });
 
 describe('the rules for trouble', () => {
-  function flooded(rule: 'work' | 'inside' | 'banks') {
+  function flooded(rule: 'work' | 'inside' | 'banks', die: number) {
     const s = hamlet(9);
-    s.season = 0; s.rules.flood = rule;
+    s.season = 0; s.rules.flood = rule; s.weather[0] = 'normal';
     s.phase = 'watch';
     s.field = { sownHigh: 1, sownLow: 1, tended: 0, ripe: 0, harvested: 0, frosted: false, lost: 0, trampled: 0 };
     s.events = [{ kind: 'flood', day: 8, days: 4 }];
-    for (let d = 7; d <= 9; d++) { s.day = d; S.rulesDay(s, true); eventsToday(s, true); }
+    for (let d = 7; d <= 8; d++) { s.day = d; S.rulesDay(s, true); eventsToday(s, true); }
+    expect(S.checkWaiting(s)?.kind).toBe('flood');
+    S.rigDice([die]);
+    S.throwCheck(s);
     return s;
   }
-  it('raising the banks saves most of the seed in the low corner; carrying on loses it', () => {
-    expect(flooded('banks').field.sownLow).toBeCloseTo(0.75);
-    expect(flooded('work').field.sownLow).toBe(0);
-    expect(flooded('inside').field.sownLow).toBe(0);
+  it('the flood is a roll: raising the banks adds to it and saves most of the seed; carrying on loses most of it', () => {
+    // the same middling throw: on the banks only a little is lost, without them most of it
+    expect(flooded('banks', 10).field.sownLow).toBeCloseTo(1 - B.dice.flood.lost[1]);
+    expect(flooded('work', 10).field.sownLow).toBeCloseTo(1 - B.dice.flood.lost[2]);
+    expect(flooded('inside', 10).field.sownLow).toBeCloseTo(1 - B.dice.flood.lost[2]);
+    // a bad throw without the banks takes it all; a great one on the banks takes none
+    expect(flooded('work', 3).field.sownLow).toBe(0);
+    expect(flooded('banks', 19).field.sownLow).toBe(1);
   });
   it('bringing everyone in sets the bell on the two days the river rises, then back to work', () => {
     const s = hamlet(9);
