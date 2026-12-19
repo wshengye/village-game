@@ -208,7 +208,7 @@ const planning = (s: GameState) => s.phase === 'plan' && s.year > 1;
 export const TIPS: Step[] = [
   {
     id: 'hamlet', when: (s) => planning(s) && s.stage >= 1, target: ['stat:food'],
-    text: () => 'We’re a hamlet now, and our stores are bigger than a camp’s. Bigger stores spoil: damp and rats take a little every day, more in summer. A store pit or a granary keeps food better, and smokers and potters help. The season’s report shows what was lost.',
+    text: () => 'We’re a hamlet now, and our stores are bigger than a camp’s. Bigger stores spoil: damp and rats take a little every day, more in summer. A store pit or a granary keeps food better, and smokers and potters help. Food heaped up outside them goes fastest, and the bigger the heap the faster it goes. The season’s report shows what was lost.',
   },
   {
     id: 'animals', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'animals'), target: ['signs'],

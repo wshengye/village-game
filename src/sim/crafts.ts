@@ -247,19 +247,19 @@ export const CRAFTS: Record<Craft, CraftDef> = {
   // ── Steam ────────────────────────────────────────────────────────────────────
   engineer: {
     name: 'engineers', one: 'engineering', work: 'Build engines', place: 'the engine shop', age: 6, group: 'crafters',
-    does: 'make', makes: { tools: 0.6 }, uses: { ore: 0.3, coal: 0.2 }, rate: ALL, indoor: true, from: ['ironsmith', 'printer'], opens: 6,
+    does: 'make', makes: { tools: 0.6 }, uses: { ore: 0.3, coal: 0.4 }, // the balance pass: engines eat coal rate: ALL, indoor: true, from: ['ironsmith', 'printer'], opens: 6,
     effect: 'Steam engines: factories, deep mines and railways can run. Opens the Steam age. A college graduate from a smithing family can become one too.',
     hint: 'An ironsmith who has read the printers’ books on pumps and pistons…',
   },
   collier: {
     name: 'colliers', one: 'coal mining', work: 'Dig coal', place: 'the colliery', age: 6, group: 'crafters',
-    does: 'make', makes: { coal: 1 }, rate: ALL, workplace: 'colliery', bare: 0, indoor: true, from: ['miner', 'engineer'],
+    does: 'make', makes: { coal: 0.8 }, rate: ALL, // the balance pass: was 1, and coal piled up workplace: 'colliery', bare: 0, indoor: true, from: ['miner', 'engineer'],
     effect: 'Coal for the engines, the forges and the hearths.',
     hint: 'Miners with an engine to pump out the water could dig far deeper.',
   },
   millhand: {
     name: 'mill hands', one: 'mill work', work: 'Work the mill', place: 'the factory', age: 6, group: 'crafters',
-    does: 'make', makes: { cloth: 1.5 }, uses: { coal: 0.2 }, rate: ALL, workplace: 'factory', bare: 0, indoor: true, from: ['weaver', 'engineer'],
+    does: 'make', makes: { cloth: 1.5 }, uses: { coal: 0.5 }, // the balance pass: the mills burn coal (was 0.2) rate: ALL, workplace: 'factory', bare: 0, indoor: true, from: ['weaver', 'engineer'],
     effect: 'Cloth by the bale from the factory. It pays well, but the smoke and the crowding cost the town.',
     hint: 'Weavers and an engine to turn a hundred looms at once.',
   },

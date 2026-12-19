@@ -308,9 +308,12 @@ export function births(s: GameState): void {
   const lean = s.food < dailyFood(s) * B.birthLean.days ? B.birthLean.factor : 1;
   for (const f of s.families) {
     if (f.mood < 50) continue;
-    const mothers = f.members.filter((p) => p.sex === 'f' && p.age >= 18 && p.age <= 40 && p.spouse && f.members.some((m) => m.id === p.spouse));
+    const mothers = f.members.filter((p) => p.sex === 'f' && p.age >= 18 && p.age <= 40 && p.spouse && f.members.some((m) => m.id === p.spouse)
+      // room between babies: none while her youngest is still small
+      && !f.members.some((c) => c.parents?.[0] === p.id && c.age < B.births.gap));
     for (const mother of mothers) {
-      if (rand(s) >= B.birth * lean * (f.mood > 75 ? 1.5 : 1)) continue;
+      const older = mother.age > B.births.older ? B.births.olderFactor : 1;
+      if (rand(s) >= B.birth * lean * older * (f.mood > 75 ? B.births.happy : 1)) continue;
       const sex = rand(s) < 0.5 ? 'm' : 'f';
       const baby: Person = { id: s.nextId++, name: pickOf(s, NAMES[sex]), sex, age: 0, ill: 0, parents: [mother.id, mother.spouse!], temper: pickOf(s, TEMPERAMENT_IDS) };
       f.members.push(baby);

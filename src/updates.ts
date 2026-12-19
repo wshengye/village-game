@@ -5,6 +5,18 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 13,
+    date: '19 Dec',
+    title: 'A fairer balance',
+    lines: [
+      'Families have room between their babies now: no new baby while the youngest is under two, and fewer after 35. Mothers were having eleven children on average (one had 28); now it’s about four or five. Villages grow more steadily, and nobody went hungry in our test valleys.',
+      'Old age comes a little sooner: from 62 rather than 72, most people live into their seventies.',
+      'Food heaped up outside the store pits and granaries spoils faster the bigger the heap, so stores level off instead of piling up for ever. More granaries keep more. Winter matters again.',
+      'Good times fade faster than bad ones: a happy family drifts back towards content more quickly, so festivals, homes and good food keep mattering. Moods sat at 85–90; now they rest in the 70s for a well-run village.',
+      'Steam: the mills and engine shops burn more coal, and the pits dig a little less, so the colliery and the works need each other and coal no longer piles up.',
+    ],
+  },
+  {
     id: 12,
     date: '19 Dec',
     title: 'The chronicle and the family tree',

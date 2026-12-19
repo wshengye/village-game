@@ -310,8 +310,9 @@ describe('the shrine school', () => {
 
 describe('the test player through village life', () => {
   it('keeps every village going for 40 years; most reach the village stage; no child dies', () => {
+    // eight valleys (the balance pass, 19 Dec: about five in six are villages by year 40)
     let villages = 0;
-    for (const seed of [22, 1, 2]) {
+    for (const seed of Array.from({ length: 8 }, (_, v) => 1000 + v * 7)) {
       const s = S.newGame(seed, false);
       botSeasons(s, 160);
       expect(s.phase).not.toBe('over');
@@ -319,7 +320,7 @@ describe('the test player through village life', () => {
       if (s.stage >= 2) villages++;
       expect(s.past.filter((p) => p.died - p.born < B.childSafe).length).toBe(0);
     }
-    expect(villages).toBeGreaterThanOrEqual(2);
+    expect(villages).toBeGreaterThanOrEqual(6);
   }, 120000);
 });
 

@@ -65,9 +65,10 @@ export const BALANCE = {
 
   mood: {
     start: 60,
-    /** Mood drifts back toward this, a little each day. */
+    /** Mood drifts back toward this, a little each day; above it, `driftUp` (good times fade faster than bad ones). */
     rest: 60,
     drift: 0.012,
+    driftUp: 0.035,
     /** Per season, spread over the days. */
     crowded: -10, // sleeping in a longhouse shared with other families
     restOrder: 10, // a Rest order
@@ -106,7 +107,15 @@ export const BALANCE = {
   signs: { reliability: 0.6, further: 0.5, almanac: 0.1 },
 
   /** Births: a couple of 18–40 with mood of 50 or more, per season. */
-  birth: 0.12,
+  birth: 0.1,
+  /**
+   * Families have room between babies (the balance pass, 19 Dec 2026: mothers were having 11 children on
+   * average, up to 28). No new baby while the youngest is under `gap` years; happy families (mood over 75)
+   * are `happy` times as likely; after `older` it's `olderFactor` as likely. Comes to about 4–5 children.
+   */
+  births: { gap: 2, happy: 1.25, older: 35, olderFactor: 0.5 },
+  /** Old age: from `from` years old, the chance each year's end of dying peacefully: `base` + `perYear` for each year over. */
+  oldAge: { from: 62, base: 0.03, perYear: 0.012 },
   /** Children younger than this never die, whatever happens (hunger, cold, sickness, fire, raids). */
   childSafe: 12,
   /** Lean times: no babies in a season anyone went hungry, and fewer (× factor) while the stores hold under `days` days' eating. */
@@ -138,8 +147,10 @@ export const BALANCE = {
   /**
    * Food spoils in store: share lost per day, by season. Food inside store pits and granaries
    * (up to what they keep) spoils only `kept` as fast. Smokers, potters and salt slow it further.
+   * Food heaped up outside them spoils faster the bigger the heap (rats breed in it): × (1 + heap size ÷ `heap`).
+   * So a surplus levels off a few thousand above what the stores keep, and more granaries are worth building.
    */
-  spoil: { rate: [0.002, 0.004, 0.003, 0.0008], kept: 0.25, smoker: 0.1, smokerMax: 0.5, potter: 0.08, potterMax: 0.4, salt: 0.8, dairy: 0.85 },
+  spoil: { rate: [0.002, 0.004, 0.003, 0.0008], kept: 0.25, smoker: 0.1, smokerMax: 0.5, potter: 0.08, potterMax: 0.4, salt: 0.8, dairy: 0.85, heap: 1500 },
   herd: {
     /** Milk per animal per day, by season (goats and sheep alike). */
     milk: [0.35, 0.4, 0.33, 0.25],

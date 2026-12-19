@@ -553,7 +553,7 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
   const crowded = isCrowded(s);
   const heal = (presence(s, 'healer') > 0 ? 3 : presence(s, 'herbalist') > 0 ? 2 : 1) * (1 + specMax(s, 'heal'));
   for (const f of s.families) {
-    let m = (B.mood.rest - f.mood) * B.mood.drift;
+    let m = (B.mood.rest - f.mood) * (f.mood > B.mood.rest ? B.mood.driftUp : B.mood.drift);
     if (crowded && f.home === longhouse(s).id && !s.bell) m += B.mood.crowded / B.daysPerSeason;
     else if (overcrowded(f) && f.home !== longhouse(s).id) m += B.mood.crowded / 2 / B.daysPerSeason;
     const home = STRUCTURES[s.buildings.find((b) => b.id === f.home)?.kind ?? 'hut'];
@@ -846,7 +846,8 @@ export function startYear(s: GameState): void {
     for (const p of [...f.members]) {
       p.age++;
       if (p.schoolUntil && p.schoolUntil <= s.year + 1) backFromSchool(s, f, p);
-      if (p.age >= 72 && rand(s) < 0.1 + (p.age - 72) * 0.03) die(s, f, p, B.daysPerSeason - 1, `${p.name} died peacefully in the night, aged ${p.age}.`, 'of old age');
+      const O = B.oldAge;
+      if (p.age >= O.from && rand(s) < O.base + (p.age - O.from) * O.perYear) die(s, f, p, B.daysPerSeason - 1, `${p.name} died peacefully in the night, aged ${p.age}.`, 'of old age');
     }
   }
   if (yearOne(s)) s.chronicle.push({ year: 1, season: 3, text: 'The camp came through its first winter.' });

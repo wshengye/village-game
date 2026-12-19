@@ -372,7 +372,7 @@ export function spoilDay(s: GameState): void {
   const rate = B.spoil.rate[s.season];
   const kept = Math.min(s.food, storeRoom(s));
   const open = s.food - kept;
-  const lost = (open * rate + kept * rate * B.spoil.kept) * spoilMul(s);
+  const lost = (open * rate * (1 + open / B.spoil.heap) + kept * rate * B.spoil.kept) * spoilMul(s);
   addStock(s, 'food', -lost, 'spoiled');
 }
 

@@ -55,16 +55,17 @@ describe('new crafts from marriages', () => {
   });
 
   it('the test player finds new crafts and reaches the Plough age within thirty years in most valleys', () => {
+    // eight valleys (the balance pass, 19 Dec: about four in five reach the Plough age by year 30)
     let plough = 0;
-    for (const seed of [11, 33, 2]) {
+    for (const seed of Array.from({ length: 8 }, (_, v) => 1000 + v * 7)) {
       const s = S.newGame(seed, false);
       botSeasons(s, 120);
       expect(s.phase).not.toBe('over');
       expect(s.known.length).toBeGreaterThan(7);
       if (s.age >= 1) plough++;
     }
-    expect(plough).toBeGreaterThanOrEqual(2);
-  });
+    expect(plough).toBeGreaterThanOrEqual(5);
+  }, 120000);
 });
 
 describe('the fields', () => {

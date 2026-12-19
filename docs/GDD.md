@@ -690,7 +690,7 @@ These are first proposals too. The numbers are in the "Village life" part of `sr
 - **Festivals:** the whole village dances round the fire for the first two days.
 - **School:** youths at the school sit up at the shrine.
 
-**Pacing check.** The test player keeps six valleys going for 50 years with no child deaths. Four reach the village stage (years 14–39), and three reach the Bronze age (years 27–48). Fever, fires, raids, tolls, the school and a settled band all happen along the way. Long games still end up with too much food and moods of 80–90; that's for the balance pass after M7.
+**Pacing check.** The test player keeps six valleys going for 50 years with no child deaths. Four reach the village stage (years 14–39), and three reach the Bronze age (years 27–48). Fever, fires, raids, tolls, the school and a settled band all happen along the way. Long games still end up with too much food and moods of 80–90; that's for the balance pass after M7 (done, see 24.12).
 
 ### 24.3 M4 as built: the details I proposed
 
@@ -1279,6 +1279,36 @@ A settler family's children are taken to be the head couple's, and an elder to b
 - can't recover anyone who left before the update
 
 **Tests:** 192 pass (11 new in chronicle.test.ts, including two 30-year games where every link in the tree runs both ways).
+
+### 24.12 The year-two balance pass (19 Dec 2026)
+
+The pass planned since M3, once the build-out to Steam was done. Measured with the test player over 20 valleys and 40 years (26 valleys for the pacing checks). Every number is in balance.ts or crafts.ts, commented.
+
+| At year 40 | Before | After |
+|---|---|---|
+| People | 292 | 131 |
+| Food in store | 20,311 (86 days) | 9,393 (83 days) |
+| Average mood | 87 | 76 |
+| Born / died | 268 / 14 | 100 / 17 |
+| Hungry days a valley (40 years) | 55 | 0 |
+| Valleys lost | 1 of 20 | 0 of 20 |
+| Children of each mother (completed families) | 11.3 (up to 28) | 4.4 (up to 10) |
+| Plough age by year 30 / village by year 40 | 21 / 22 of 26 | 20 / 22 of 26 |
+
+**What changed:**
+
+- **Births** (`births`). No new baby while a mother's youngest is under 2. Happy families are ×1.25 as likely (was ×1.5), and mothers over 35 half as likely. The base chance is 0.1 a season (was 0.12).
+- **Old age** (`oldAge`). From 62, each year's end: 3% + 1.2% for each year over. It was from 72 at 10% + 3%.
+- **Heaped food spoils faster** (`spoil.heap`). Food outside the pits and granaries spoils × (1 + heap ÷ 1,500). A surplus levels off a few thousand above what the stores keep. The hamlet tip says so.
+- **Good moods fade faster** (`mood.driftUp`). Above 60, mood drifts back at 0.035 a day (below, 0.012 as before).
+- **Coal.** Colliers dig 0.8 a hand (was 1). Mill hands burn 0.5 (was 0.2) and engineers 0.4 (was 0.2). After seven Steam years coal sits around 400–750, where it used to reach 2,000.
+
+The long-game tests now each run eight valleys, not three. Pacing across 26 valleys was unchanged, but the three fixed valleys happened to be slow ones once the dice fell differently.
+
+**Still open:**
+
+- **Wood** piles up (about 11,000 by year 40) because woodcutters cut more than homes burn. It does no harm, but it's a number nobody watches.
+- **Coin** after a fleet: not measured here (the test player doesn't reach Sail and print in 40 years). Steam's costs (the colliery, terraces, relief trains, matching mill wages) give it somewhere to go.
 
 ## 25. Open questions for the next design rounds
 
