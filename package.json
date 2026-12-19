@@ -11,7 +11,9 @@
     "sprites": "\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\" -b --factory-startup -P blender/build_sprites.py --",
     "test": "vitest run",
     "tiles": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/tiles.py --",
-    "textures": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/finish.py --"
+    "textures": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/finish.py --",
+    "trees": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/trees.py --",
+    "tree-sheet": "BL=\"${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}\"; \"$BL\" -b --factory-startup -P unreal/finish_trees.py --"
   },
   "dependencies": {
     "preact": "^11.3.0",

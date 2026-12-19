@@ -29,4 +29,34 @@ It takes about a minute per ten tiles once the editor is open. When it's done it
 - The colours each texture may use: `COLOURS` in `finish.py`. Add a darker or lighter shade to let more of the
   light and shade through.
 
-`unreal/build/` is scratch output and isn't kept in git. The finished textures in `public/textures/` are.
+## Trees
+
+The trees (oak, birch, two pines and a bush, in four seasons) are made the same way, as sprites. The reeds
+stay hand-built: they are too thin to gain anything. The tree shapes, colours and light direction are read
+from `blender/build_sprites.py` (`sprite_spec.py`), so the new trees match the old ones' size, footing and
+palette, and sit with the villagers.
+
+| Step | Script | Runs in | Makes |
+| --- | --- | --- | --- |
+| 1 | `trees.py` | Blender's Python (`npm run trees`) | `unreal/build/trees/<tree>.glb`: trunk, branches and thousands of leaves |
+| 2 | `bake_trees.py` | the Unreal editor (inbox line below) | `unreal/build/tree_shots/<tree>.png`, plus a cut-out mask |
+| 3 | `finish_trees.py` | Blender (`npm run tree-sheet`) | `public/sprites/trees.png`, same layout as before |
+
+```python
+import runpy; runpy.run_path("/Users/wongshengye/village-game/unreal/bake_trees.py", run_name="__main__")
+```
+
+It takes about six minutes for all 20 trees. To photograph only some, pass
+`init_globals={"ONLY": ["pine", "broadleaf_a"]}` to `run_path`.
+
+**Things to tweak**
+- Leaves: `LEAF`, `LEAVES_PER_M2`, `LEAF_TILT` and `MIX` at the top of `trees.py` (bigger, flatter leaves make
+  smoother lobes; more tilt makes them speckled). Pines: `NEEDLE_TUFTS`, `NEEDLE_TILT`; snow: `SNOW_LINE`,
+  `SNOW_SCALLOP`, `SCALLOPS`.
+- The light: the top of `bake_trees.py`.
+- The pixels: the top of `finish_trees.py`: how full the edges are (`SOLID_SHARE`), how much of the dark gaps
+  between leaves stays (`DARK_LEAN`), light and shade (`CONTRAST`). `npm run tree-sheet -- --preview` only
+  writes the old-vs-new preview to `unreal/build/preview/trees_ab.png`.
+
+`unreal/build/` is scratch output and isn't kept in git. The finished textures in `public/textures/` and the
+tree sheet in `public/sprites/` are.

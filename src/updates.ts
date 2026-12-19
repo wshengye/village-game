@@ -5,6 +5,15 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 16,
+    date: '19 Dec',
+    title: 'New textures and trees, made in Unreal',
+    lines: [
+      'The thatch, wattle, daub, planks, shingles, slate, clay tiles, brick, stone and cobbles on every building, and the earth, turf and gravel underfoot, are new: each was built from real straws, stones and bricks in Unreal, lit by a low sun and shrunk to the game’s pixels. Thatch has courses, wattle a weave, roofs their rows of slates and shingles.',
+      'The trees are new too: oaks, birches, pines and bushes made of thousands of leaves, so their crowns have real leafy edges and light and shade. Autumn burns orange and red, and in winter snow lies in scalloped layers on the pines.',
+    ],
+  },
+  {
     id: 15,
     date: '19 Dec',
     title: 'Empty huts fill up',

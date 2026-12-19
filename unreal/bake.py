@@ -83,11 +83,12 @@ def spawn(cls, loc, rot=None, label=None):
 
 # ── The level and the tiles ─────────────────────────────────────────────────────────────────────────
 
-def open_level():
-    if assets.does_asset_exist(LEVEL):
-        levels.load_level(LEVEL)
+def open_level(level=None):
+    level = level or LEVEL
+    if assets.does_asset_exist(level):
+        levels.load_level(level)
     else:
-        levels.new_level(LEVEL)
+        levels.new_level(level)
     for a in actors.get_all_level_actors():
         try:
             if str(a.get_folder_path()).startswith(FOLDER):
@@ -96,15 +97,16 @@ def open_level():
             pass
 
 
-def import_tile(name):
+def import_tile(name, geo=None, dest=None):
+    geo, dest = geo or GEO, dest or TILES
     task = unreal.AssetImportTask()
-    task.set_editor_property("filename", os.path.join(GEO, f"{name}.glb"))
-    task.set_editor_property("destination_path", f"{TILES}/{name}")
+    task.set_editor_property("filename", os.path.join(geo, f"{name}.glb"))
+    task.set_editor_property("destination_path", f"{dest}/{name}")
     task.set_editor_property("automated", True)
     task.set_editor_property("replace_existing", True)
     task.set_editor_property("save", True)
     tools.import_asset_tasks([task])
-    for p in assets.list_assets(f"{TILES}/{name}", recursive=True):
+    for p in assets.list_assets(f"{dest}/{name}", recursive=True):
         a = unreal.load_asset(p)
         if isinstance(a, unreal.StaticMesh):
             return a
@@ -147,37 +149,42 @@ def dome_material():
     return m
 
 
-def studio():
-    az = math.radians(SUN_SIDEWAYS)
-    # the sun shines from the top of the texture (+X) down onto it
-    sun = spawn(unreal.DirectionalLight, unreal.Vector(100, 100, 600),
-                unreal.Rotator(roll=0, pitch=-float(SUN_ELEVATION), yaw=180.0 + SUN_SIDEWAYS), "Sun")
+def sun_light(pitch, yaw, lux, softness):
+    """A movable directional light pointing along (pitch, yaw)."""
+    sun = spawn(unreal.DirectionalLight, unreal.Vector(0, 0, 600), unreal.Rotator(roll=0, pitch=float(pitch), yaw=float(yaw)), "Sun")
     sun.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     lc = sun.light_component
-    lc.set_editor_property("intensity", float(SUN_LUX))
-    try_set(lc, "light_source_angle", float(SUN_SOFTNESS))
+    lc.set_editor_property("intensity", float(lux))
+    try_set(lc, "light_source_angle", float(softness))
     try_set(lc, "use_temperature", False)
     try_set(lc, "light_color", unreal.Color(255, 255, 255, 255))
+    return sun
 
-    dome = spawn(unreal.StaticMeshActor, unreal.Vector(100, 100, 0), None, "SkyDome")
+
+def sky_dome(lower_black=False):
+    """An even white sky all round: an unlit dome 2 km away that the sky light captures."""
+    dome = spawn(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), None, "SkyDome")
     dome.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Sphere"))
-    dome.set_actor_scale3d(unreal.Vector(4000, 4000, 4000))      # 2 km away, past the sky light's threshold
+    dome.set_actor_scale3d(unreal.Vector(4000, 4000, 4000))      # past the sky light's threshold
     dome.static_mesh_component.set_material(0, dome_material())
     dome.static_mesh_component.set_editor_property("cast_shadow", False)
-
-    sky = spawn(unreal.SkyLight, unreal.Vector(100, 100, 300), None, "SkyLight")
+    sky = spawn(unreal.SkyLight, unreal.Vector(0, 0, 300), None, "SkyLight")
     sky.root_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     sl = sky.light_component
     try_set(sl, "source_type", unreal.SkyLightSourceType.SLS_CAPTURED_SCENE)
     try_set(sl, "real_time_capture", False)
-    try_set(sl, "lower_hemisphere_is_black", False)
+    try_set(sl, "lower_hemisphere_is_black", lower_black)
     sl.set_editor_property("intensity", 1.0)
     try:
         sl.recapture_sky()
     except Exception as e:
         log("recapture:", e)
+    return sky
 
-    ppv = spawn(unreal.PostProcessVolume, unreal.Vector(100, 100, 100), None, "PlainLook")
+
+def plain_look():
+    """Fixed exposure, no film look, Lumen at its finest."""
+    ppv = spawn(unreal.PostProcessVolume, unreal.Vector(0, 0, 100), None, "PlainLook")
     ppv.set_editor_property("unbound", True)
     s = ppv.settings
     for k, v in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL),
@@ -192,7 +199,14 @@ def studio():
         if try_set(s, "override_" + k, True):
             try_set(s, k, v)
     ppv.set_editor_property("settings", s)
+    return ppv
 
+
+def studio():
+    # the sun shines from the top of the texture (+X) down onto it
+    sun_light(-SUN_ELEVATION, 180.0 + SUN_SIDEWAYS, SUN_LUX, SUN_SOFTNESS)
+    sky_dome()
+    plain_look()
     half = math.radians(FOV / 2)
     height = 100.0 * FRAME_TILES / math.tan(half) + 2.0
     cam = spawn(unreal.CineCameraActor, unreal.Vector(100, 100, height), unreal.Rotator(roll=0, pitch=-90.0, yaw=0.0), "TopCamera")

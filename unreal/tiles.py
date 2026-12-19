@@ -190,8 +190,9 @@ class Tile:
 
     # output ---------------------------------------------------------------------------------------
 
-    def write(self):
-        os.makedirs(OUT, exist_ok=True)
+    def write(self, out=None):
+        out = out or OUT
+        os.makedirs(out, exist_ok=True)
         blob = bytearray()
         views, accessors, prims, materials = [], [], [], []
 
@@ -218,7 +219,8 @@ class Tile:
             a = len(accessors) - 3
             prims.append({"attributes": {"POSITION": a, "NORMAL": a + 1}, "indices": a + 2, "material": mi})
             rgb, rough = self.mats[key]
-            materials.append({"name": f"{self.name}_{key}", "pbrMetallicRoughness": {
+            materials.append({"name": f"{self.name}_{key}", "doubleSided": key in getattr(self, "double", ()),
+                              "pbrMetallicRoughness": {
                 "baseColorFactor": [float(rgb[0]), float(rgb[1]), float(rgb[2]), 1.0],
                 "metallicFactor": 0.0, "roughnessFactor": float(rough)}})
         while len(blob) % 4:
@@ -229,7 +231,7 @@ class Tile:
                "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
         js = json.dumps(doc).encode()
         js += b" " * (-len(js) % 4)
-        path = os.path.join(OUT, f"{self.name}.glb")
+        path = os.path.join(out, f"{self.name}.glb")
         with open(path, "wb") as f:
             f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(blob)))
             f.write(struct.pack("<II", len(js), 0x4E4F534A)); f.write(js)

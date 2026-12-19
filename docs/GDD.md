@@ -1330,6 +1330,15 @@ Reported: "if I build a hut and then people come, they don't get allocated into 
 - **Couples come after families.** A married couple still lives with their parents, so a family sleeping in the longhouse takes an empty home before a couple does (as a newly built home always did). Couples still start out in an empty longhouse.
 - **The knock-on.** Before, the empty huts piled up and the couples took them, which quietly sped growth. In 24 test valleys over 25 years: 474 families at the end instead of 490, 17 of 24 villages instead of 20 (with the test player now keeping a spare home ready), and beans rotated in about two valleys in five instead of two in three, because villages come a year or two later and the soil has less time to tire. Rules left as they were.
 
+### 24.15 Unreal-made textures and trees (19 Dec 2026)
+
+Asked for: "could you improve the graphics using unreal?", then option 3 of 3: Unreal-made sprites and textures for the browser game. The game stays a light browser game; Unreal only makes its pictures.
+
+- **Textures** (21): each is a 2 m tile built from real pieces (straws, stones, bricks, laths), photographed from above in Unreal under a low sun, then shrunk to 48 × 48 px (24 px a metre) and snapped to a short list of palette colours per texture. Thin dark joints lean dark as they shrink, so the stones and courses don't blur together. The painted textures stay as the fallback, and `?painted` in the address shows them.
+- **Trees** (20 of 24 frames): built from the old sprite builder's own shapes (blobs, tiers, trunks) but covered in leaves, about 6 × 3 game pixels each, or needle tufts. They're photographed from the game's camera angle with the old sprites' light, cut out with a second, unlit photo, and snapped to each tree's own colour ramps plus one deeper shade for the gaps between leaves. They get the same 1 px outline rule as every sprite, and their feet on the same row. Snow on the pines is a scalloped blanket over each tier. The reeds stay hand-built.
+- **Not done:** villagers and animals. At 24 px a metre a person is about 40 px tall, so Unreal adds almost nothing a pixel artist's hand doesn't.
+- How to remake or tweak it all: `unreal/README.md`.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:
