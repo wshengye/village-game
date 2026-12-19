@@ -10,6 +10,7 @@ import { GOODS } from '../sim/ages';
 import type { Family, Order, Request, GameState, Good } from '../sim/types';
 import { Icon, Meter, Portrait, SEASON_TITLE, hands, useGame, plural } from './bits';
 import { TownPanel } from './Town';
+import { People, Rules, Larder, ownJobs } from './Plan';
 
 export function Council() {
   const g = useGame();
@@ -45,12 +46,14 @@ export function Council() {
           <h3>The families</h3>
           {s.families.map((f) => <FamilyCard key={f.id} f={f} />)}
         </section>
+        <Rules s={s} />
         {s.requests.length > 0 && (
           <section class="group-block">
             <h3>Requests {s.requests.some((r) => r.answer === null) && <span class="count">{s.requests.filter((r) => r.answer === null).length}</span>}</h3>
             {s.requests.map((r) => <RequestCard key={r.id} r={r} />)}
           </section>
         )}
+        {(s.stage >= 1 || S.herdSize(s) + s.herd.oxen >= 1) && <Larder s={s} />}
         {S.isTown(s) && <TownPanel s={s} />}
         {s.trader && <Trader s={s} />}
       </div>
@@ -165,7 +168,9 @@ function FamilyCard({ f }: { f: Family }) {
           ))}
         </div>
       )}
+      <People f={f} verb={craftVerb(s, f)} />
       <p class="outcome">{o ? outcome(s, f, fc) : <span class="warn">No order yet</span>}</p>
+      {ownJobs(s, f, craftVerb(s, f)) && <p class="outcome own-jobs">{ownJobs(s, f, craftVerb(s, f).toLowerCase())}</p>}
     </article>
   );
 }

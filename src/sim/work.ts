@@ -6,11 +6,11 @@ import { BALANCE as B } from './balance';
 import { CRAFTS, craftName, idleIn } from './crafts';
 import { STRUCTURES, isHome, structureName } from './structures';
 import { PLOTS, FIELD_SITES } from '../world';
-import type { Building, BuildingKind, Cost, Craft, Family, GameState, Good, Order } from './types';
+import type { Building, BuildingKind, Cost, Craft, Family, GameState, Good, Order, Person, Post } from './types';
 import {
-  familyHands, moodWork, skillMul, familyById, floodOn, lowShareOf, oddJobsKey, addStock, made, note, dailyWood,
+  moodWork, skillMul, familyById, floodOn, lowShareOf, oddJobsKey, addStock, made, note, dailyWood,
   stockOf, inLonghouse, residents, moodChange, theFamily, TheFamily, hasBuilt, standing, herdSize, herdRoom, toolBonus,
-  type Stock, fieldsCleared, hasCraft, presence, clamp, peopleCount,
+  type Stock, fieldsCleared, hasCraft, presence, clamp, peopleCount, crews, jobOf,
 } from './core';
 import { harvestHeldBack } from './town';
 import { foundWaitingCouples } from './families';
@@ -39,32 +39,32 @@ export function craftHasWork(s: GameState, craft: Craft, day = s.day): boolean {
 /** A craft with nothing to do for a whole season (farming in winter, gathering under the snow). */
 export const idleSeason = (craft: Craft, season: number) => idleIn(craft, season);
 
-/** Is there still work to do on this family's own order today? */
-export function orderHasWork(s: GameState, f: Family, day = s.day): boolean {
-  const o = f.order;
-  if (!o || o.kind === 'rest' || o.kind === 'help') return false;
+/** Is there still work to do on this order of the family's today (their own order unless another is given)? */
+export function orderHasWork(s: GameState, f: Family, day = s.day, o: Order | null = f.order): boolean {
+  if (!o || o.kind === 'rest' || o.kind === 'help' || o.kind === 'guard') return false;
   if (o.kind === 'build') return s.buildings.some((b) => b.id === o.building && !b.done);
   return craftHasWork(s, f.craft, day);
 }
 
 /**
- * What a family's working hands go toward today: their own order, or the family they help.
+ * What hands on this order go toward today: the family's own work, or the family they help.
  * When a job is finished (the hut stands, the harvest is in), they go back to their own craft.
  */
-export function workTarget(s: GameState, f: Family): Family | null {
-  if (!f.order || f.order.kind === 'rest') return null;
-  if (f.order.kind === 'help') {
-    const t = familyById(s, f.order.family);
-    if (t && t !== f && t.order && t.order.kind !== 'rest' && t.order.kind !== 'help' && orderHasWork(s, t)) return t;
-  } else if (f.order.kind === 'work' || orderHasWork(s, f)) return f;
+export function workTarget(s: GameState, f: Family, o: Order | null = f.order): Family | null {
+  if (!o || o.kind === 'rest' || o.kind === 'guard') return null;
+  if (o.kind === 'help') {
+    const t = familyById(s, o.family);
+    if (t && t !== f && t.order && t.order.kind !== 'rest' && t.order.kind !== 'help' && t.order.kind !== 'guard' && orderHasWork(s, t)) return t;
+  } else if (o.kind === 'work' || orderHasWork(s, f, s.day, o)) return f;
   return craftHasWork(s, f.craft) ? f : null;
 }
 
-/** The order a family is really working on today (their craft, once a build or a helping job is done). */
-export function effectiveOrder(s: GameState, f: Family): Order | null {
-  if (!f.order || f.order.kind === 'rest') return f.order;
-  if (f.order.kind === 'build' && !orderHasWork(s, f)) return { kind: 'work' };
-  return f.order;
+/** The order hands are really working on today (their craft, once a build or a helping job is done). */
+export function effectiveOrder(s: GameState, f: Family, o: Order | null = f.order): Order | null {
+  if (!o || o.kind === 'rest' || o.kind === 'guard') return o;
+  if (o.kind === 'build' && !orderHasWork(s, f, s.day, o)) return { kind: 'work' };
+  if (o.kind === 'help') return { kind: 'work' };
+  return o;
 }
 
 /** The building a family of builders gets on with when nothing's ordered: the oldest one waiting. */
@@ -72,17 +72,21 @@ export function autoProject(s: GameState): Building | undefined {
   return s.buildings.find((b) => !b.done && materialsReady(s, b));
 }
 
-/** What a family's hands are actually doing today, for drawing them. */
+/** What someone's hands are actually doing today, for drawing them. */
 export type Activity =
   | { kind: 'craft'; craft: Craft; family: string }
   | { kind: 'build'; building: Building }
+  | { kind: 'guard'; post: Post }
   | { kind: 'rest' }
   | { kind: 'odd' };
-export function activityOf(s: GameState, f: Family): Activity {
-  if (!f.order || f.order.kind === 'rest') return { kind: 'rest' };
-  const t = workTarget(s, f);
+/** What a family (or one of its people, with their own job) is doing today. */
+export function activityOf(s: GameState, f: Family, p?: Person): Activity {
+  const own = p ? jobOf(f, p) : f.order;
+  if (!own || own.kind === 'rest') return { kind: 'rest' };
+  if (own.kind === 'guard') return { kind: 'guard', post: own.post };
+  const t = workTarget(s, f, own);
   if (!t) return { kind: 'odd' };
-  const o = effectiveOrder(s, t);
+  const o = t === f ? effectiveOrder(s, f, own) : effectiveOrder(s, t);
   if (o?.kind === 'build') {
     const b = s.buildings.find((x) => x.id === o.building);
     if (b) return { kind: 'build', building: b };
@@ -104,32 +108,45 @@ export function activityOf(s: GameState, f: Family): Activity {
 
 export interface DayConditions { flood: boolean; dry: boolean; blizzard: boolean }
 
+/** Everything stops for these: everyone inside, on the banks, or at the fire. */
+export const allHandsAway = (s: GameState) => s.bell || s.active.includes('banks') || s.active.includes('fire');
+
 /** Everyone's work for the day. */
 export function dayWork(s: GameState, c: DayConditions): void {
-  const units = new Map<string, number>(); // family id → work units on that family's order
-  const add = (id: string, n: number) => units.set(id, (units.get(id) ?? 0) + n);
+  // work goes to a family and one of its orders: their craft, or a building
+  const units = new Map<string, { f: Family; o: Order; u: number }>();
+  const add = (f: Family, o: Order, n: number) => {
+    const k = `${f.id}|${o.kind === 'build' ? o.building : 'work'}`;
+    const e = units.get(k);
+    if (e) e.u += n; else units.set(k, { f, o, u: n });
+  };
   const tools = 1 + toolBonus(s);
+  const ration = B.rations[s.rations ?? 'full'].work;
   let hands = 0;
   for (const f of s.families) {
-    let h = familyHands(f) * moodWork(f);
-    if (s.bell || s.active.includes('banks')) h = 0;
-    if (h <= 0) continue;
-    const t = workTarget(s, f);
-    if (c.blizzard && !(t && CRAFTS[t.craft]?.indoor && effectiveOrder(s, t)?.kind === 'work')) h *= 0.3;
-    if (!t) {
-      if (f.order && f.order.kind !== 'rest') oddJobs(s, h);
-      continue;
+    for (const crew of crews(f)) {
+      let h = crew.hands * moodWork(f) * ration;
+      if (allHandsAway(s)) h = 0;
+      // hunters out after animals, or out on the path to meet raiders
+      if ((f.craft === 'hunt' || f.craft === 'warden') && (s.active.includes('chase') || s.active.includes('hunters'))) h = 0;
+      // the gates are shut: nobody goes out to the fields
+      if (s.active.includes('gates') && CRAFTS[f.craft]?.does === 'field') h = 0;
+      if (h <= 0 || crew.order?.kind === 'guard') continue;
+      const t = workTarget(s, f, crew.order);
+      if (c.blizzard && !(t && CRAFTS[t.craft]?.indoor && effectiveOrder(s, t, t === f ? crew.order : t.order)?.kind === 'work')) h *= 0.3;
+      if (!t) {
+        if (crew.order && crew.order.kind !== 'rest') oddJobs(s, h);
+        continue;
+      }
+      hands += h;
+      const own = t === f;
+      const share = own ? skillMul(f) : f.craft === t.craft ? skillMul(f) : B.helpShare;
+      const o = own ? effectiveOrder(s, f, crew.order) : effectiveOrder(s, t);
+      add(t, o ?? { kind: 'work' }, h * share * tools);
     }
-    hands += h;
-    const own = t === f;
-    const share = own ? skillMul(f) : f.craft === t.craft ? skillMul(f) : B.helpShare;
-    add(t.id, h * share * tools);
   }
   if (tools > 1) addStock(s, 'tools', -Math.min(s.goods.tools, hands) * B.toolWear, 'worn out');
-  for (const [id, u] of units) {
-    const f = familyById(s, id)!;
-    const o = effectiveOrder(s, f);
-    if (!o) continue;
+  for (const { f, o, u } of units.values()) {
     if (o.kind === 'build') {
       const b = s.buildings.find((x) => x.id === o.building);
       if (b && !b.done) build(s, f, u, b); else oddJobs(s, u);

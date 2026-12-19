@@ -128,6 +128,8 @@ export function botPlan(s: GameState): void {
   for (const t of s.trader ?? []) if (['dogs', 'sheep', 'goats', 'salt', 'nets'].includes(t.id) && S.canPay(s, t.cost) && (t.cost.food ?? 0) < s.food - eat * 45) S.toggleTrade(s, t.id);
   if (!S.affordable(s)) for (const t of s.trader ?? []) if (t.bought) S.toggleTrade(s, t.id);
   botTown(s);
+  botRules(s);
+  botGuards(s);
   // a match that could found a new craft, once a season
   if (S.canSuggestMatch(s) && comfortable(s)) {
     const m = S.matchCandidates(s).find((x) => x.craft && !s.known.includes(x.craft));
@@ -211,25 +213,32 @@ function botTown(s: GameState): void {
 }
 
 export function botWatch(s: GameState): void {
-  while (s.phase === 'watch') {
-    for (const m of S.stepDay(s)) {
-      if (m.tag === 'floodSoon' || m.tag === 'blizzardSoon' || m.tag === 'woodLow') {
-        if (m.tag === 'floodSoon' && s.age >= 1) S.useEmergency(s, 'banks');
-        else S.ringBell(s);
-      }
-      if ((m.tag === 'wolves' || m.tag === 'boars' || m.tag === 'bear') && S.canSendHunters(s)) S.sendHunters(s);
-      // raiders: meet them on the path if there are hunters, otherwise everyone inside when they're too many
-      if (m.tag === 'raidSoon') {
-        if (S.canMeetRaiders(s)) S.meetRaiders(s);
-        else if (S.defence(s) < (S.raidersAbout(s)?.size ?? 0) * 0.5) S.ringBell(s);
-      }
-      if (s.bell && (m.tag === 'raidBeaten' || m.tag === 'raided')) S.allClear(s);
-      if (m.tag === 'fire' && s.burning.length) S.useEmergency(s, 'fire');
-      if (s.bell && (m.tag === 'floodPeak' || m.tag === 'blizzardEnd')) S.allClear(s);
-      if (s.active.includes('banks') && m.tag === 'floodPeak') S.useEmergency(s, 'banks');
-    }
-    // nearly out of food: call in a ship, if there's a harbour
-    if (s.phase === 'watch' && s.food < S.dailyFood(s) * 5 && S.canCallShip(s)) S.useEmergency(s, 'ship');
+  while (s.phase === 'watch') S.stepDay(s);
+}
+
+/** The rules for trouble, set at the council: the careful choices, and meeting raiders when there are hunters to do it. */
+function botRules(s: GameState): void {
+  S.setRule(s, 'flood', s.age >= 1 ? 'banks' : 'inside');
+  S.setRule(s, 'blizzard', 'inside');
+  S.setRule(s, 'woodLow', 'longhouse');
+  S.setRule(s, 'animals', S.ruleChoiceOk(s, 'animals', 'hunt') ? 'hunt' : 'guards');
+  const raid = s.raiders.next;
+  S.setRule(s, 'raid', S.canMeetRaiders(s) ? 'meet' : raid && S.defence(s) < raid.size * 0.5 ? 'inside' : 'stand');
+  S.setRule(s, 'fire', 'all');
+  S.setRule(s, 'hungry', 'herd');
+  S.setRule(s, 'ship', 'call');
+}
+
+/** One guard where the signs say animals will come: someone from a big family, hunters first. */
+function botGuards(s: GameState): void {
+  for (const f of s.families) for (const p of f.members) delete p.job;
+  const post: Record<string, 'herd' | 'field' | 'stores'> = { wolves: 'herd', boars: 'field', bear: 'stores' };
+  for (const t of s.coming) {
+    const at = post[t.kind];
+    if (!t.warned || !at || (at === 'herd' && S.herdSize(s) < 3)) continue;
+    const fam = [...s.families].sort((a, b) => (b.craft === 'hunt' ? 1 : 0) - (a.craft === 'hunt' ? 1 : 0) || S.familyHands(b) - S.familyHands(a))[0];
+    const who = fam?.members.find((p) => p.age >= 16 && p.age < 60 && !p.job && S.handsOf(p) >= 1);
+    if (fam && who && S.familyHands(fam) >= 3) S.setJob(s, who.id, { kind: 'guard', post: at });
   }
 }
 

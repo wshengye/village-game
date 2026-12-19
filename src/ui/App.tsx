@@ -39,7 +39,7 @@ export function App() {
   );
 }
 
-/** Keyboard: Enter begins or carries on, Space pauses, 1–3 set the speed, B rings the bell, O opens the stores. */
+/** Keyboard: Enter begins or carries on, Space pauses, 1–3 set the speed. */
 function useKeys() {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -61,8 +61,6 @@ function useKeys() {
       if (e.key === '1') game.setSpeed(1);
       if (e.key === '2') game.setSpeed(2);
       if (e.key === '3') game.setSpeed(4);
-      if (e.key === 'b' || e.key === 'B') game.ring();
-      if (e.key === 'o' || e.key === 'O') game.openStores();
     };
     addEventListener('keydown', down);
     return () => removeEventListener('keydown', down);

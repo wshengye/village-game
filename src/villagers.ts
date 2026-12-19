@@ -16,6 +16,8 @@ export type Task =
   | 'council' | 'fire' | 'rest' | 'wander' | 'play'
   | 'chop' | 'fish' | 'field' | 'gather' | 'hunt' | 'build' | 'pit' | 'odd'
   | 'inside' | 'home'
+  /** On watch at a post (`plot`): walking slowly round it. */
+  | 'guard'
   /** Festival days: round and round the fire. At the shrine school: sitting at the keeper's feet (`plot` is the shrine). */
   | 'dance' | 'school';
 
@@ -158,6 +160,15 @@ export class Villagers {
         });
         return { key: `school${p.x}`, list: ring, jitter: 0 };
       }
+      case 'guard': {
+        const p = a.who.plot ?? { x: FIRE[0], z: FIRE[1], r: 3 };
+        const ring = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+          const ang = (k / 8) * Math.PI * 2, rr = p.r + 2.2;
+          const x = p.x + Math.cos(ang) * rr, z = p.z + Math.sin(ang) * rr;
+          return new THREE.Vector3(x, heightAt(x, z), z);
+        });
+        return { key: '', list: ring, jitter: 0.8 };
+      }
       case 'inside': return { key: '', list: [this.camp.longhouseStep], jitter: 0.6 };
       case 'home': return { key: '', list: [a.who.home ?? this.camp.longhouseStep], jitter: 0.3 };
     }
@@ -215,7 +226,7 @@ export class Villagers {
         if (dist < 0.15) {
           a.walking = false;
           a.hidden = a.goingIn;
-          a.timer = a.who.task === 'dance' ? 0 : (a.who.task === 'hunt' || a.who.task === 'play' || a.who.task === 'wander' ? 3 : 7) + this.r() * 9;
+          a.timer = a.who.task === 'dance' ? 0 : (a.who.task === 'hunt' || a.who.task === 'play' || a.who.task === 'wander' || a.who.task === 'guard' ? 3 : 7) + this.r() * 9;
         } else {
           step.set(dx / dist, dz / dist);
           for (const o of this.camp.obstacles) {

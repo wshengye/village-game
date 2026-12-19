@@ -93,7 +93,7 @@ describe('the hamlet’s new problems', () => {
     expect(hamlet.ledger.food?.spoiled ?? 0).toBeLessThan(0);
   });
 
-  it('hunters can drive off wolves that were seen coming', () => {
+  it('with the rule set, hunters go after wolves that were seen coming', () => {
     const s = S.newGame(6, false);
     botSeasons(s, 8); // into year three
     s.stage = 1;
@@ -103,13 +103,10 @@ describe('the hamlet’s new problems', () => {
     S.beginSeason(s);
     const wolves = s.events.find((e) => e.kind === 'wolves');
     expect(wolves).toBeTruthy();
-    let sent = false;
-    while (s.phase === 'watch') {
-      if (!sent && S.canSendHunters(s)) sent = S.sendHunters(s);
-      S.stepDay(s);
-    }
-    expect(sent).toBe(true);
+    expect(s.rules.animals).toBe('hunt'); // the bot's rule: send the hunters after them
+    while (s.phase === 'watch') S.stepDay(s);
     expect(s.log.some((m) => m.tag === 'hunters')).toBe(true);
+    expect(s.events.some((e) => e.kind === 'wolves')).toBe(false);
   });
 
   it('if the last woodcutters go, the council asks who will take up the axe', () => {

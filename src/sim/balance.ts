@@ -57,10 +57,8 @@ export const BALANCE = {
     coldSnap: 1.5,
   },
 
-  /** Emergency orders a season (Hearth age). */
+  /** Old saves: emergency orders a season (they're season rules now, set at the council). */
   emergencyUses: 2,
-  /** Open the stores: a hot meal for everyone. Costs this many days' food, lifts every family's mood. */
-  stores: { days: 2, mood: 10 },
 
   /** Hunger and cold also cost trust: the families blame whoever is in charge. Per day, scaled. */
   hardshipTrust: -0.6,
@@ -86,9 +84,9 @@ export const BALANCE = {
   sickness: {
     /** Days someone stays ill. Resting families recover twice as fast. */
     days: 8,
-    /** Chance someone working the low field is caught when the flood comes, if the bell isn't rung. */
+    /** Chance someone working the low field is caught when the flood comes, unless everyone was brought in. */
     flood: 0.7,
-    /** Chance a day of a blizzard catches someone working outside, if the bell isn't rung. */
+    /** Chance a day of a blizzard catches someone working outside, unless everyone was brought in. */
     blizzard: 0.35,
     /** Chance a day of cold or hunger makes an elder or child ill. */
     hardship: 0.12,
@@ -202,7 +200,7 @@ export const BALANCE = {
     crowdPer: 6, noWell: 1.5,
     /** Days ill. A day's chance of passing it on: to someone under the same roof, and to anyone else in the village. */
     days: 9, home: 0.1, village: 0.012,
-    /** Herbalists slow the spread (healers more); the bell packs everyone into the longhouse and speeds it. */
+    /** Herbalists slow the spread (healers more); everyone crowded into the longhouse speeds it. */
     herbs: 0.5, healers: 0.3, bell: 2,
     /** A day's chance of dying of it: elders (60 and over), and other grown-ups. Children under 12 never do. */
     elderDeath: 0.012, adultDeath: 0.0015,
@@ -344,7 +342,7 @@ export const BALANCE = {
    * ship to storms each season (spring, summer, autumn) is `coastLoss` / `farLoss`; Farholm's privateers
    * add `privateers` while relations are Wary or worse, and a pact with them takes off `pact`. The crew
    * always get home. A far voyage brings a master (+1 skill to a family) `master` of the time.
-   * "Call in a ship" (an emergency order, with a harbour) buys `relief.food` food for `relief.coin` coin
+   * "Call in a ship" (a rule, with a harbour) buys `relief.food` food for `relief.coin` coin
    * (× `relief.winter` in winter).
    */
   ships: {
@@ -365,6 +363,38 @@ export const BALANCE = {
   college: { seats: 6, years: 3, idea: 0.6 },
   /** Printers: the signs are right `signs` more often, settlers come `pull` × as often (they've read of River Bend), and a youth back from learning has `idea` more chance of an idea. */
   print: { signs: 0.05, pull: 1.15, idea: 0.1 },
+
+  // ── Plan ahead (the season is planned up front; nothing to press while it plays) ──
+  /**
+   * Guards: anyone 12 or over can be put on watch for the season at one post. Each guard's hand cuts the
+   * harm at that post by `animals` (herd: wolves; field: boars; stores: a bear), on top of hunters and
+   * wardens at work, up to the usual most (balance `animals.guardMax`). Hunters on guard count `hunter`,
+   * wardens `warden`. Every guard adds `raid` raiders' worth of defence (guards at the stores count double),
+   * and guards at the stores keep watch for fire (`fire` more chance a day that a fire is put out, up to
+   * `fireMax`) and rats (each hand spoils `rats` less of what rats would take, up to `ratsMax`).
+   */
+  guard: { animals: 0.12, hunter: 1.5, warden: 2, raid: 0.7, fire: 0.12, fireMax: 0.5, rats: 0.15, ratsMax: 0.6 },
+  /**
+   * Rations, set for the season: food eaten × `eat`, mood over the season `mood`, and work × `work`.
+   * Hearty rations stand in for the old "open the stores" hot meal.
+   */
+  rations: {
+    lean: { eat: 0.8, mood: -8, work: 0.95 },
+    full: { eat: 1, mood: 0, work: 1 },
+    hearty: { eat: 1.15, mood: 8, work: 1.03 },
+  },
+  /**
+   * Slaughtering animals for meat, planned at the council or by the "eat the herd" rule when the food runs
+   * out: food per goat, sheep and ox. The rule kills enough for `days` days' eating, goats first, and never
+   * the last ox while there's anything else. Tanners make `hide` cloth from each.
+   */
+  slaughter: { goat: 30, sheep: 35, ox: 120, days: 5, hide: 1 },
+  /** The hunters go after animals (a rule): the animals do one night's harm, then they're gone; the hunters' work stops for `days` days. A bear brings `bearMeat` food. */
+  chase: { days: 2, bearMeat: 40 },
+  /** Wood low in winter (a rule): everyone shares the longhouse fire once the woodpile holds less than `days` days' burning. */
+  woodLow: { days: 4 },
+  /** Calling in a ship (a rule, with a harbour): when the stores hold less than `days` days' eating, once a season. */
+  shipCall: { days: 5 },
 
   /** Stages: see ages.ts for what each needs. */
   hamlet: 25,

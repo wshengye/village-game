@@ -3,8 +3,7 @@
 
 import * as S from './sim/sim';
 import { BALANCE as B } from './sim/balance';
-import type { BuildingKind, Envoy, GameState, GiftId, Moment, Order } from './sim/types';
-import type { EmergencyId } from './sim/ages';
+import type { BuildingKind, Envoy, GameState, GiftId, Moment, Order, Ration, Rules } from './sim/types';
 import { UPDATES } from './updates';
 import { saveGame, loadGame, importGame } from './save';
 import type { View } from './view';
@@ -158,6 +157,12 @@ class Game {
     this.changed();
   }
 
+  /** Give one person their own job for the season (null: back with the family). */
+  job(personId: number, job: Order | null): void { if (this.s) { S.setJob(this.s, personId, job); this.changed(); } }
+  rule(id: keyof Rules, choice: string): void { if (this.s) { S.setRule(this.s, id, choice); this.changed(); } }
+  rations(r: Ration): void { if (this.s) { S.setRations(this.s, r); this.changed(); } }
+  slaughter(kind: 'goats' | 'sheep' | 'oxen', n: number): void { if (this.s) { S.setSlaughter(this.s, kind, n); this.changed(); } }
+
   answer(requestId: number, choice: string | null): void {
     if (!this.s) return;
     S.answer(this.s, requestId, choice);
@@ -203,30 +208,6 @@ class Game {
   setSpeed(n: 1 | 2 | 4): void { this.speed = n; this.paused = false; this.changed(); }
   togglePause(): void { if (this.s?.phase === 'watch') { this.paused = !this.paused; this.changed(); } }
 
-  ring(): void {
-    const s = this.s;
-    if (!s) return;
-    if (s.bell) S.allClear(s); else if (!S.ringBell(s)) return;
-    if (this.paused && this.stopReason()) this.paused = false;
-    this.changed();
-  }
-
-  openStores(): void {
-    if (this.s && S.openStores(this.s)) { this.toast(this.s.log[this.s.log.length - 1]); this.changed(); }
-  }
-
-  /** Any emergency order (the bell and the stores have their own buttons too). */
-  emergency(id: EmergencyId): void {
-    const s = this.s;
-    if (!s) return;
-    if (id === 'bell') { this.ring(); return; }
-    const before = s.log.length;
-    if (!S.useEmergency(s, id)) return;
-    for (const m of s.log.slice(before)) this.toast(m);
-    if (this.paused && this.stopReason()) this.paused = false;
-    this.changed();
-  }
-
   /** Suggest a match between two young people (once a season). */
   suggestMatch(m: S.MatchPair): void {
     if (!this.s) return;
@@ -268,7 +249,7 @@ class Game {
     const s = this.s;
     // old toasts fade on their own (the ones that stopped the watch stay until it runs again)
     const before = this.toasts.length;
-    this.toasts = this.toasts.filter((t) => this.now - t.born < (t.m.stop && this.paused ? 1e9 : t.m.tone === 'info' ? 5 : 9));
+    this.toasts = this.toasts.filter((t) => this.now - t.born < (t.m.stop && this.paused ? 1e9 : t.m.stop ? 12 : t.m.tone === 'info' ? 5 : 9));
     if (this.toasts.length !== before) this.changed();
     if (!s || s.phase !== 'watch' || this.paused) return;
     this.clock += dt * this.speed;
@@ -278,7 +259,8 @@ class Game {
     let stop = false;
     for (const m of ms) {
       if (m.weight >= 3 || m.tag) this.toast(m);
-      if (m.stop) { stop = true; this.view?.showMoment(m, s); }
+      // the plan does its work by itself: big moments bring the camera round, and only a new stage or age stops the clock
+      if (m.stop) { this.view?.showMoment(m, s); if (/^(age|stage)\d/.test(m.tag ?? '')) stop = true; }
     }
     if (stop) this.paused = true;
     if (s.phase !== 'watch') {

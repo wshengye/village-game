@@ -42,14 +42,43 @@ export interface Person {
   temper?: Temperament;
   /** Caught this season's fever (ill with it now, or over it and safe from it until the season ends). */
   fever?: boolean;
+  /** Their own job this season, when it isn't the family's order (on guard, building, helping, resting). Carries over. */
+  job?: Order;
 }
 
-/** One order per head per season. Orders carry over. */
+/** Where a guard stands watch: over the herd (wolves), the field (boars), or the stores and homes (bears, raiders, fire). */
+export type Post = 'herd' | 'field' | 'stores';
+
+/** One order per head per season, for the whole family; any one person can be given their own job instead. Orders carry over. */
 export type Order =
   | { kind: 'work' }
   | { kind: 'build'; building: number }
   | { kind: 'help'; family: string }
-  | { kind: 'rest' };
+  | { kind: 'rest' }
+  | { kind: 'guard'; post: Post };
+
+/** How much everyone eats this season. */
+export type Ration = 'lean' | 'full' | 'hearty';
+
+/** What everyone does when trouble comes, decided at the council (see RULES in rules.ts). */
+export interface Rules {
+  /** Spring floods: carry on working, bring everyone in, or raise the banks. */
+  flood: 'work' | 'inside' | 'banks';
+  /** Winter blizzards: carry on, or bring everyone in. */
+  blizzard: 'work' | 'inside';
+  /** The woodpile runs low in winter: keep every hearth lit, or share one fire in the longhouse. */
+  woodLow: 'hearths' | 'longhouse';
+  /** Wild animals come: leave them to the guards, or the hunters go after them. */
+  animals: 'guards' | 'hunt';
+  /** Raiders come: stand our ground, meet them on the path, hide inside, or close the gates. */
+  raid: 'stand' | 'meet' | 'inside' | 'gates';
+  /** A fire breaks out: all hands to it, or leave it to the bucket chain. */
+  fire: 'all' | 'chain';
+  /** The food runs out: go hungry, or slaughter animals from the herd. */
+  hungry: 'starve' | 'herd';
+  /** With a harbour: call in a ship when the food runs low, or don't. */
+  ship: 'no' | 'call';
+}
 
 export interface Family {
   id: string;
@@ -315,7 +344,9 @@ export interface GameState {
   trader: TradeOffer[] | null;
   promises: Promise[];
   perks: Perks;
+  /** Everyone is inside (the rules called them in). */
   bell: boolean;
+  /** Old saves only: emergency orders left (the rules took their place). */
   uses: number;
   /** Emergency orders active right now (banks raised, all hands to the fire, …). */
   active: string[];
@@ -390,6 +421,14 @@ export interface GameState {
   ships: number;
   shipPlan: boolean;
   voyages: { coast: number; far: number };
+
+  // ── Plan ahead ──
+  /** What everyone does when trouble comes. Carries over. */
+  rules: Rules;
+  /** How much everyone eats this season. Carries over. */
+  rations: Ration;
+  /** Animals to slaughter for meat when the season begins. */
+  slaughter: { goats: number; sheep: number; oxen: number };
 }
 
 /** What a joined town can work at. */

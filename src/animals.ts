@@ -48,7 +48,7 @@ export class Animals {
   private set: BillboardSet;
   private beasts = new Map<string, Beast>();
   private r = rng(777);
-  private common: THREE.Vector3;
+  readonly common: THREE.Vector3;
 
   constructor(private sheet: AnimalSheet) {
     this.set = new BillboardSet(sheet.tex, 64, { ppm: sheet.ppm, castShadow: true, nudge: 0.35 });

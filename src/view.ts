@@ -29,7 +29,7 @@ import { flameSheet, C, type Season } from './pixeltex';
 import { Crops } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
-import type { GameState, Person, Family, Building, Moment } from './sim/types';
+import type { GameState, Person, Family, Building, Moment, Post } from './sim/types';
 import { activityOf, floodOn, blizzardOn, dryOn, headOf, longhouse, raidersAbout } from './sim/sim';
 
 export interface Screen { x: number; y: number; on: boolean }
@@ -311,6 +311,21 @@ export class View {
     if (this.villagers) this.dressFor(0);
   }
 
+  /** Where guards keep watch: round the pens (or the common grazing), the first field, or the stores. */
+  private guardSpot(s: GameState): (post: Post) => { x: number; z: number; r: number } {
+    return (post) => {
+      if (post === 'herd') {
+        const pen = s.buildings.find((b) => b.kind === 'pen' && b.done && !b.ruined);
+        const p = pen ? plotOf(pen) : null;
+        const c = this.animals?.common;
+        return p ?? { x: c?.x ?? -6, z: c?.z ?? 14, r: 2.5 };
+      }
+      if (post === 'field') { const F = FIELD_SITES[0]; return { x: (F.x0 + F.x1) / 2, z: (F.z0 + F.z1) / 2, r: 5 }; }
+      const st = storesSpot(s);
+      return { x: st.x, z: st.z, r: 2.5 };
+    };
+  }
+
   /** Who is where, from the families' orders, the bell, sickness and the time of the season. */
   private peopleOf(s: GameState): Who[] {
     const out: Who[] = [];
@@ -331,7 +346,6 @@ export class View {
       const homeB = s.buildings.find((b) => b.id === f.home);
       const model = homeB ? this.town.modelOf(homeB.id) : undefined;
       const home = model ? model.doorstep : homeB && homeB.id !== lh ? this.camp.huts[homeB.site]?.doorstep : this.camp.longhouseStep;
-      const act = activityOf(s, f);
       const head = headOf(f);
       for (const p of f.members) {
         const who: Who = { id: p.id, variant: variantOf(p, f), task: 'fire', home, child: p.age < 12, elder: p.age >= 60 };
@@ -347,7 +361,7 @@ export class View {
         } else if (s.bell) who.task = 'inside';
         else if (p.age < 12) who.task = 'play';
         else if (p.age >= 60 && p.id % 2 === 0) who.task = 'fire';
-        else workTask(who, act, s, p);
+        else workTask(who, activityOf(s, f, p), s, p, this.guardSpot(s));
         out.push(who);
       }
     });
@@ -517,11 +531,12 @@ function plotOf(b: Building): { x: number; z: number; r: number } | null {
   return null;
 }
 
-function workTask(who: Who, act: ReturnType<typeof activityOf>, s: GameState, p: Person): void {
+function workTask(who: Who, act: ReturnType<typeof activityOf>, s: GameState, p: Person, guard: (post: Post) => { x: number; z: number; r: number }): void {
   // the banks are being raised: every spare hand is out on them
   if (s.active.includes('banks')) { const [x, z] = FLOODBANK[p.id % FLOODBANK.length]; who.task = 'build'; who.plot = { x, z, r: 1.5 }; return; }
   switch (act.kind) {
     case 'rest': who.task = 'rest'; return;
+    case 'guard': who.task = 'guard'; who.plot = guard(act.post); return;
     case 'odd': who.task = 'odd'; return;
     case 'build': {
       const b = act.building;

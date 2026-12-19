@@ -5,6 +5,18 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 7,
+    date: '20 Dec',
+    title: 'Plan ahead',
+    lines: [
+      'The emergency buttons are gone. At the council you now set what everyone does when trouble comes: when the river floods, a blizzard blows, the woodpile runs low, animals or raiders come, a fire breaks out or the food runs out. While the season plays, the village does as you ruled.',
+      'Tap anyone in a family to give them a job of their own for the season: guard the herd, the field or the stores, build, help another family, or rest. Guards keep wolves, boars and bears off, add to the defence against raiders, and watch for fire and rats.',
+      'Rations: lean to make the stores last, hearty to cheer everyone up.',
+      'With a herd, slaughter goats, sheep or oxen for meat, or rule that the herd is eaten if the food runs out.',
+      'Sharing the longhouse fire to save wood no longer stops all work: families sleep there and still go out by day.',
+    ],
+  },
+  {
     id: 6,
     date: '19 Dec',
     title: 'Sail and print',

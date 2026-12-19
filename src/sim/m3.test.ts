@@ -173,13 +173,30 @@ describe('fire', () => {
     expect(S.projects(s)).toContain(a);
   });
 
-  it('all hands to the fire saves it', () => {
-    const { s, a } = blaze();
-    expect(S.fightFires(s)).toBe(true);
+  it('with the rule "all hands to the fire" it is out by morning, at the cost of the day’s work', () => {
+    const s = village();
+    s.phase = 'watch'; s.day = 3;
+    s.rules.fire = 'all';
+    s.events = [{ kind: 'fire', day: 3, building: -1 }];
+    villageDay(s, true);
+    expect(s.burning.length).toBe(1);
+    expect(s.active).toContain('fire');
+    expect(S.allHandsAway(s)).toBe(true);
     s.day = 4; villageDay(s, true);
-    expect(a.ruined).toBeFalsy();
     expect(s.burning.length).toBe(0);
+    expect(s.buildings.some((b) => b.ruined)).toBe(false);
     expect(s.log.some((m) => m.tag === 'fireOut')).toBe(true);
+    expect(s.active).not.toContain('fire');
+  });
+
+  it('left to the bucket chain, work goes on while it burns', () => {
+    const s = village();
+    s.phase = 'watch'; s.day = 3;
+    s.rules.fire = 'chain';
+    s.events = [{ kind: 'fire', day: 3, building: -1 }];
+    villageDay(s, true);
+    expect(s.burning.length).toBe(1);
+    expect(S.allHandsAway(s)).toBe(false);
   });
 
   it('stone doesn’t burn, nor does the longhouse', () => {
@@ -209,10 +226,11 @@ describe('raiders', () => {
     expect(s.food).toBe(2000);
   });
 
-  it('a big band gets in and carries off food; with the bell rung nobody is hurt', () => {
+  it('a big band gets in and carries off food; shut inside (the rule), nobody is hurt', () => {
     const s = raid(20);
-    S.ringBell(s);
-    for (const d of [9, 10]) { s.day = d; villageDay(s, false); }
+    s.rules.raid = 'inside';
+    for (const d of [9, 10]) { s.day = d; S.rulesDay(s, false); villageDay(s, false); }
+    expect(s.bell).toBe(true);
     expect(s.log.some((m) => m.tag === 'raided')).toBe(true);
     expect(s.food).toBeLessThan(2000);
     expect(s.families.flatMap((f) => f.members).every((p) => p.ill === 0)).toBe(true);

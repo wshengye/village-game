@@ -5,7 +5,7 @@ import { BALANCE as B } from './balance';
 import { CRAFTS } from './crafts';
 import { STRUCTURES, isHome } from './structures';
 import { AGES } from './ages';
-import type { Building, Cost, Family, GameState, Good, Moment, Person, SeasonEvent, Stock } from './types';
+import type { Building, Cost, Family, GameState, Good, Moment, Order, Person, Post, SeasonEvent, Stock } from './types';
 import { lowShare } from '../world';
 
 // ── Random numbers (kept in the save, so a game replays the same way) ────────
@@ -165,8 +165,8 @@ export function dailyWood(s: GameState, day = s.day): number {
   }
   const lhFams = inLonghouse(s).length;
   const lh = lhFams >= 2 ? B.firewood.longhouse : lhFams === 1 ? 1 : 0;
-  if (s.bell) {
-    // the bell gathers everyone round the longhouse fire; families beyond its six stay in their own homes
+  if (s.bell || s.active.includes('huddle')) {
+    // everyone round the longhouse fire (inside from trouble, or sleeping there to save wood); families beyond its six stay in their own homes
     const outside = Math.max(0, s.families.length - 6);
     const avg = lived ? homes / lived : 1;
     return per * (B.firewood.longhouse + outside * avg) * mult;
@@ -182,7 +182,31 @@ export function clothCover(s: GameState): number {
 
 // ── Crafts at work: who is doing what, and what that does for everyone ──────
 
-/** Is this family working its own craft today (not building, helping, resting)? */
+/** What a person does this season: their own job, or else the family's order. */
+export const jobOf = (f: Family, p: Person): Order | null => p.job ?? f.order;
+const orderKey = (o: Order | null) => !o ? 'work' : o.kind === 'build' ? `build:${o.building}` : o.kind === 'help' ? `help:${o.family}` : o.kind === 'guard' ? `guard:${o.post}` : o.kind;
+
+/** A family's people who share one job this season, and their working hands. */
+export interface Crew { order: Order | null; hands: number; people: Person[] }
+/** A family's working people, grouped by what they're doing this season (the family's order first). */
+export function crews(f: Family): Crew[] {
+  const out = new Map<string, Crew>();
+  out.set(orderKey(f.order), { order: f.order, hands: 0, people: [] });
+  for (const p of f.members) {
+    const h = handsOf(p);
+    if (h <= 0) continue;
+    const o = jobOf(f, p), k = orderKey(o);
+    const c = out.get(k) ?? { order: o, hands: 0, people: [] };
+    c.hands += h; c.people.push(p);
+    out.set(k, c);
+  }
+  return [...out.values()];
+}
+/** Working hands of a family on their own craft this season (the family's order is "work", or people's own jobs are). */
+export function craftHands(f: Family): number {
+  return crews(f).reduce((a, c) => a + (!c.order || c.order.kind === 'work' ? c.hands : 0), 0);
+}
+/** Is the family as a whole working its own craft (its order)? */
 export function onOwnCraft(f: Family): boolean {
   return !f.order || f.order.kind === 'work';
 }
@@ -191,14 +215,25 @@ export function onOwnCraft(f: Family): boolean {
 export function presence(s: GameState, craft: string): number {
   if (s.bell) return 0;
   let h = 0;
-  for (const f of s.families) if (f.craft === craft && onOwnCraft(f)) h += familyHands(f) * moodWork(f);
+  for (const f of s.families) if (f.craft === craft) h += craftHands(f) * moodWork(f);
   return h;
 }
 
-/** Hands keeping animals off: hunters and wardens at work. Returns the share of the harm they prevent. */
-export function animalGuard(s: GameState): number {
+/** Guards on watch today, in guard's hands (hunters and wardens count for more), at one post or all of them. */
+export function guardHands(s: GameState, post?: Post): number {
+  if (s.bell) return 0;
+  let h = 0;
+  for (const f of s.families) {
+    const k = f.craft === 'warden' ? B.guard.warden : f.craft === 'hunt' ? B.guard.hunter : 1;
+    for (const c of crews(f)) if (c.order?.kind === 'guard' && (!post || c.order.post === post)) h += c.hands * moodWork(f) * k;
+  }
+  return h;
+}
+
+/** Hands keeping animals off at a post: hunters and wardens at work, and the guards there. Returns the share of the harm they prevent. */
+export function animalGuard(s: GameState, post?: Post): number {
   const h = presence(s, 'hunt') + presence(s, 'warden') * 1.5;
-  const g = clamp(h * B.animals.guard, 0, B.animals.guardMax);
+  const g = clamp(h * B.animals.guard + (post ? guardHands(s, post) * B.guard.animals : 0), 0, B.animals.guardMax);
   return 1 - (1 - g) * (s.perks.dogs ? 0.5 : 1);
 }
 

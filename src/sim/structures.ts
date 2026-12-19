@@ -37,7 +37,7 @@ export interface StructureDef {
 
 export const STRUCTURES: Record<BuildingKind, StructureDef> = {
   // ── Hearth ───────────────────────────────────────────────────────────────────
-  longhouse: { name: 'Longhouse', effect: 'Everyone’s first home, and the shelter when the bell rings.', age: 0, cost: {}, work: 0, plot: 'none', max: 1, homes: 6, warmth: 2, comfort: 0, keeps: 0 },
+  longhouse: { name: 'Longhouse', effect: 'Everyone’s first home, and the shelter when trouble comes.', age: 0, cost: {}, work: 0, plot: 'none', max: 1, homes: 6, warmth: 2, comfort: 0, keeps: 0 },
   hut: { name: 'Hut', effect: 'A home for one family: no more crowding in the longhouse.', age: 0, cost: { wood: 40 }, work: 60, plot: 'home', homes: 1, warmth: 1, comfort: 0, room: 2.2 },
   pit: { name: 'Store pit', effect: 'Keeps 300 food from rats and rot.', age: 0, cost: { wood: 12 }, work: 30, plot: 'big', max: 2, keeps: 300 },
   field: { name: 'New field', effect: 'Clear scrub for another field: more harvest, more hands needed.', age: 0, cost: {}, work: 50, plot: 'field' },

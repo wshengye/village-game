@@ -14,7 +14,7 @@ import type { Building, Family, GameState, Person, RaidPath, SeasonEvent, Threat
 import type { FamilySeed } from './content';
 import {
   rand, randInt, pickOf, clamp, note, moodChange, headOf, TheFamily, theFamily, dailyFood, longhouse, residents,
-  hasBuilt, standing, presence, hasCraft, addStock, fieldsCleared, herdSize, dryOn, peopleCount, familyById,
+  hasBuilt, standing, presence, hasCraft, addStock, fieldsCleared, herdSize, dryOn, peopleCount, familyById, guardHands,
 } from './core';
 import { guardsDefence, troubleOn } from './town';
 import { nationDefence } from './nation';
@@ -236,7 +236,7 @@ function tributeRequest(s: GameState): void {
     text: `The scouts: “The raiders ${RAID_FROM[t.from ?? 'pass']} are ${t.size} strong, and they’ve been watching our stores. They’d go away for ${toll} food.”`,
     options: [
       { id: 'approve', label: `Pay them off`, detail: 'They take it and go. Bands that are paid often enough may give up raiding.', cost: { food: toll } },
-      { id: 'refuse', label: 'Stand ready', detail: `They come this ${SEASON[s.season]}. Hunters and dogs hold them off; ringing the bell keeps everyone safe, but leaves the stores to them.` },
+      { id: 'refuse', label: 'Stand ready', detail: `They come this ${SEASON[s.season]}. Hunters, guards and dogs hold them off; the council’s rule for raiders decides whether we fight, meet them on the path or shut ourselves in.` },
     ],
   });
 }
@@ -403,7 +403,7 @@ function feverStarts(s: GameState): void {
   who.p.fever = true;
   note(s, {
     day: s.day, title: `Fever: ${who.p.name} ${who.f.name} has it`, tone: 'bad', weight: 8, stop: true, family: who.f.id, tag: 'fever',
-    why: `A hot, shaking fever. It passes to others under the same roof, and from family to family where people crowd together (the bell packs everyone into the longhouse). ${hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 'The herbalists will slow it.' : 'Herbalists would slow it.'} The young get over it; the old may not.`,
+    why: `A hot, shaking fever. It passes to others under the same roof, and from family to family where people crowd together (packing everyone into the longhouse spreads it faster). ${hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 'The herbalists will slow it.' : 'Herbalists would slow it.'} The young get over it; the old may not.`,
   });
 }
 
@@ -412,7 +412,7 @@ function feverDay(s: GameState, forecast: boolean): void {
   if (!sick.length) return;
   const F = B.fever;
   const herbs = hasCraft(s, 'healer') ? F.healers : hasCraft(s, 'herbalist') ? F.herbs : 1;
-  const packed = s.bell ? F.bell : 1;
+  const packed = s.bell || s.active.includes('huddle') ? F.bell : 1;
   const crowd = crowding(s);
   const caught: string[] = [];
   for (const { f, p } of everyone(s)) {
@@ -477,30 +477,25 @@ function fireStarts(s: GameState, e: Extract<SeasonEvent, { kind: 'fire' }>): vo
 
 function ignite(s: GameState, b: Building, how: 'start' | 'spread' | 'raid'): void {
   if (isBurning(s, b) || !canBurn(b)) return;
-  s.burning.push({ building: b.id, since: s.day });
-  const fight = s.age >= 1 && s.uses > 0;
+  // the season's rule: everyone drops their work and fights it, or the bucket chain does what it can
+  const all = s.rules?.fire !== 'chain';
+  s.burning.push({ building: b.id, since: s.day, fought: all || undefined });
+  if (all && !s.active.includes('fire')) s.active.push('fire');
   const name = whose(s, b);
+  const watch = guardHands(s, 'stores') > 0;
   note(s, {
     day: s.day, building: b.id, tone: 'bad', weight: 8, stop: how !== 'spread' || !s.log.some((m) => m.tag === 'fire' && m.day === s.day), tag: 'fire',
     title: how === 'spread' ? `The fire has jumped to ${name}` : how === 'raid' ? `The raiders set ${name} alight` : `Fire! ${name.charAt(0).toUpperCase()}${name.slice(1)} is burning`,
-    why: `${how === 'start' ? (dryOn(s) ? 'Dry thatch and a spark from the hearth. ' : 'A spark from the hearth caught the thatch. ') : ''}It will burn down by tomorrow night unless it’s put out, and it can jump to wooden buildings close by. ${fight ? '“All hands to the fire” would save it.' : 'The bucket chain is doing what it can.'}`,
+    why: `${how === 'start' ? (dryOn(s) ? 'Dry thatch and a spark from the hearth. ' : 'A spark from the hearth caught the thatch. ') : ''}${all
+      ? 'As the council ruled, everyone dropped their work and ran with buckets: it will be out by morning, but nothing else gets done today.'
+      : `The bucket chain is doing what it can${watch ? ', with the guards at the stores' : ''}. It will burn down by tomorrow night unless it’s put out, and it can jump to wooden buildings close by.`}`,
   });
-}
-
-/** All hands to the fire: everyone fights every fire burning now. They're out by the morning. */
-export function fightFires(s: GameState): boolean {
-  if (s.phase !== 'watch' || s.uses <= 0 || !s.burning.length || s.active.includes('fire')) return false;
-  s.uses--;
-  for (const x of s.burning) x.fought = true;
-  s.active.push('fire');
-  note(s, { day: s.day, title: 'All hands to the fire', why: 'Everyone drops what they’re doing and runs with buckets from the river and the wells.', tone: 'info', weight: 3, tag: 'fireFight' });
-  return true;
 }
 
 function fireDay(s: GameState, forecast: boolean): void {
   if (!s.burning.length) { s.active = s.active.filter((a) => a !== 'fire'); return; }
   const F = B.fire, d = s.day;
-  const putOut = Math.min(F.putOutMax, F.putOut + F.perWell * standing(s, 'well').length);
+  const putOut = Math.min(F.putOutMax, F.putOut + F.perWell * standing(s, 'well').length) + Math.min(B.guard.fireMax, guardHands(s, 'stores') * B.guard.fire);
   for (const fire of [...s.burning]) {
     const b = s.buildings.find((x) => x.id === fire.building);
     const out = () => { s.burning.splice(s.burning.indexOf(fire), 1); };
@@ -550,25 +545,30 @@ export function burnDown(s: GameState, b: Building): void {
 export function raidersAbout(s: GameState): Extract<SeasonEvent, { kind: 'raid' }> | undefined {
   return s.events.find((e): e is Extract<SeasonEvent, { kind: 'raid' }> => e.kind === 'raid' && s.day >= e.day - 1 && s.day <= e.day);
 }
-export const canMeetRaiders = (s: GameState) =>
-  s.phase === 'watch' && s.uses > 0 && !!raidersAbout(s) && !s.active.includes('hunters') && (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !troubleOn(s, 'guards');
-
-/** Send the hunters (and wardens) out to meet the raiders on the path. */
-export function meetRaiders(s: GameState): boolean {
-  if (!canMeetRaiders(s)) return false;
-  s.uses--;
-  s.bell = false;
-  s.active.push('hunters');
-  note(s, { day: s.day, title: 'The hunters went out to meet them', why: 'Spears, bows and every dog in the village, waiting where the path narrows.', tone: 'info', weight: 3, tag: 'hunters' });
-  return true;
-}
+/** Can the hunters and wardens go out to meet raiders on the path? */
+export const canMeetRaiders = (s: GameState) => (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !troubleOn(s, 'guards');
+/** Is there a palisade or wall whose gates could be shut? */
+export const walled = (s: GameState) => hasBuilt(s, 'palisade') || hasBuilt(s, 'wall');
 
 function raidersSighted(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>): void {
-  const can = canMeetRaiders(s);
+  const plan: Record<string, string> = {
+    stand: 'As the council ruled, the village will stand its ground.',
+    meet: 'As the council ruled, the hunters are going out to meet them on the path.',
+    inside: 'As the council ruled, everyone will shut themselves in and let them take what they like.',
+    gates: 'As the council ruled, the gates will be shut.',
+  };
   note(s, {
     day: s.day, title: `Raiders ${RAID_FROM[e.from]}!`, tone: 'bad', weight: 9, stop: true, tag: 'raidSoon',
-    why: `${e.size} of them, coming for the stores. They’ll be here tomorrow. Ring the bell and everyone is safe inside, but they’ll take what they like${can ? '; send the hunters and they’ll meet them on the path' : ''}. Or let the village stand its ground.`,
+    why: `${e.size} of them, coming for the stores. They’ll be here tomorrow. ${plan[raidRule(s)]}`,
   });
+}
+
+/** What the village does about raiders this season, as far as it can (no hunters, no meeting them; no wall, no gates). */
+export function raidRule(s: GameState): 'stand' | 'meet' | 'inside' | 'gates' {
+  const r = s.rules?.raid ?? 'stand';
+  if (r === 'meet' && !canMeetRaiders(s)) return 'stand';
+  if (r === 'gates' && !walled(s)) return 'stand';
+  return r;
 }
 
 /** How many raiders River Bend can hold off right now. */
@@ -576,7 +576,7 @@ export function defence(s: GameState): number {
   const R = B.raid;
   let d = presence(s, 'hunt') * R.hunter + presence(s, 'warden') * R.warden + (s.perks.dogs ? R.dogs : 0)
     + (hasBuilt(s, 'palisade') ? R.palisade : 0) + (hasBuilt(s, 'wall') ? R.wall : 0) + standing(s, 'watchtower').length * R.tower
-    + guardsDefence(s) + nationDefence(s);
+    + guardsDefence(s) + nationDefence(s) + guardHands(s) * B.guard.raid + guardHands(s, 'stores') * B.guard.raid;
   if (s.active.includes('hunters')) {
     const hands = s.families.filter((f) => f.craft === 'hunt' || f.craft === 'warden').reduce((a, f) => a + f.members.filter((p) => p.age >= 16 && p.age < 60 && p.ill === 0).length, 0);
     d += hands * R.sent;
@@ -588,14 +588,14 @@ export function defence(s: GameState): number {
 function raidersArrive(s: GameState, e: Extract<SeasonEvent, { kind: 'raid' }>, forecast: boolean): void {
   s.raiders.came++;
   const R = B.raid;
-  const walled = (hasBuilt(s, 'palisade') || hasBuilt(s, 'wall')) && s.active.includes('gates');
-  const ratio = walled ? 99 : defence(s) / e.size;
+  const shut = walled(s) && s.active.includes('gates');
+  const ratio = shut ? 99 : defence(s) / e.size;
   const tier = ratio >= 1 ? 0 : ratio >= 0.5 ? 1 : 2;
   if (tier === 0) {
     const hurt = !s.bell && !forecast && rand(s) < 0.2 ? hurtSome(s, 1) : [];
     note(s, {
       day: s.day, title: 'The raiders were driven off', tone: 'good', weight: 9, stop: true, tag: 'raidBeaten',
-      why: `${walled ? 'The gates held: they never got in.' : s.active.includes('hunters') ? 'The hunters met them on the path and they turned back.' : 'Hunters, dogs and the whole village stood their ground.'} ${hurt.length ? `${hurt.join(' and ')} was hurt.` : 'Nobody was hurt.'}`,
+      why: `${shut ? 'The gates held: they never got in.' : s.active.includes('hunters') ? 'The hunters met them on the path and they turned back.' : guardHands(s) > 0 ? 'The guards, the hunters and the whole village stood their ground.' : 'Hunters, dogs and the whole village stood their ground.'} ${hurt.length ? `${hurt.join(' and ')} was hurt.` : 'Nobody was hurt.'}`,
     });
     s.chronicle.push({ year: s.year, season: s.season, text: `Raiders ${RAID_FROM[e.from]} were driven off.` });
     return;

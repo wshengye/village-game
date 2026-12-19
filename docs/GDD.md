@@ -43,7 +43,7 @@ Every round is one season, in three steps.
 
 - The season plays out: 30 days at about 4 seconds a day. Speeds are pause, 1×, 2× and 4×.
 - Little pixel figures dig, chop, paddle, haul and gather by the fire. Weather rolls in, raiders and animals come along their paths, and events pop up as small labels ("the east granary is empty", "the Reeds' boat is back").
-- You have a small number of **emergency orders** (section 11) for when things go wrong. That's the only control during the season.
+- Nothing to press but pause and speed: the village follows the **rules for trouble** you set at the council (section 11). *(Until 20 Dec 2026 there were emergency buttons here.)*
 
 ### Results
 
@@ -284,7 +284,7 @@ Four groups of challenges, each brought in at a stage so nobody faces them all i
 
 ## 10. Threats
 
-Fighting stays small. You never control fighters directly: you prepare defences, and the emergency orders decide the moments that matter.
+Fighting stays small. You never control fighters directly: you prepare defences and guards, and the rules you set at the council decide what happens when they come.
 
 ### 10.1 Weather and nature
 
@@ -314,23 +314,28 @@ Animals come along visible paths from the forest and marsh, and a warning comes 
 - **Where and when:** raiders arrive along known paths (the north pass, the river, the marsh track), mostly in late summer and autumn, when stores are full.
 - **How big:** the band's size follows how rich your stores look. Wealth draws trouble.
 - **The warning:** scouts report a raiding camp at least one season ahead.
-- **During the watch:** they march up their path. Fences, gates, watchtowers, guards (wardens) and dogs slow and stop them, and the emergency orders (bell, gates, send the guards) can turn the moment.
+- **During the watch:** they march up their path. Fences, gates, watchtowers, guards (wardens) and dogs slow and stop them, and the council's rule (stand, meet them on the path, shut ourselves in, close the gates) decides the moment.
 - **Outcome:** driven off, took some stores, or burned a building. People are usually hurt rather than killed; deaths are rare.
 - **The peaceful way:** pay them off, or feed them in a famine year. Raiders who are treated well enough, often enough, may settle as a new family or a free village.
 
-## 11. Emergency orders
+## 11. Rules for trouble (planned ahead)
 
-During the watch you get a few **uses** per season. Each order has a cost, so using one is a real decision.
+*Changed in the depth round (20 Dec 2026): the emergency buttons during the watch are gone. The user found reacting mid-season "meh" and wanted the strategy made up front.*
 
-| Age | New orders | Uses per season |
+At the council you decide what everyone does **when** trouble comes. The rules carry over from season to season, and only the ones that matter this season are shown. While the season plays, the village follows them by itself; you watch, pause and change speed.
+
+| Rule | Choices | Opens |
 |---|---|---|
-| Hearth | **Ring the bell:** everyone gathers inside (safe from wolves, raiders and blizzards; work stops). **Open the stores:** anyone hungry eats from the common store (+mood, stores drop). | 2 |
-| Plough | **All hands to the fire:** everyone fights a fire. **Raise the banks:** everyone works the flood banks. | 2 |
-| Bronze | **Send the hunters:** to a spot on the map (animals, scouting). | 3 |
-| Iron | **Close the gates.** **Send the guards:** wardens go to a spot. | 3 |
-| Kingdoms | **Call the fire watch.** **Quarantine** a street to stop sickness spreading. **Light the beacons:** friendly villages send help. | 4 |
-| Sail and print | **Call in a ship:** emergency food from the coast, at a high price. | 4 |
-| Steam | **Stop the works:** factories halt (less smoke, no accidents, no output). **Relief train** to a town in trouble. | 5 |
+| When the river floods | carry on · bring everyone in (2 days no work) · raise the banks (2 days on the banks, flood takes a quarter) | spring; banks from the Plough age |
+| When a blizzard blows | carry on · bring everyone in while it blows | winter |
+| When the woodpile runs low | keep every hearth lit · share the longhouse fire (families sleep there, still work by day; crowded, fever spreads) | winter |
+| When wild animals come | leave it to the guards · send the hunters (gone after one night; hunters lose 2 days) | hamlet, year 2 on |
+| When raiders come | stand our ground · meet them on the path (hunters/wardens) · shut ourselves in · close the gates (palisade or wall) | village stage, or raiders seen |
+| When a fire breaks out | all hands (out by morning, a day's work lost) · the bucket chain | village stage, summer and autumn |
+| When the food runs out | tighten our belts · eat the herd | with a herd |
+| When the food runs low | make do · call in a ship | with a harbour |
+
+The Steam age's "stop the works" and "relief train" become plans in the same way (M7).
 
 ## 12. Rivals and free villages
 
@@ -532,7 +537,7 @@ Sprites are made by **rendering simple 3D models in Blender** at very low resolu
 
 ## 20. Audio
 
-Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling fire), work sounds that rise and fall with what the families are doing, a bell for the emergency order, and a short theme that grows with each age.
+Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling fire), work sounds that rise and fall with what the families are doing, a bell when everyone is called in, and a short theme that grows with each age.
 
 ## 21. Camera and controls
 
@@ -576,7 +581,10 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M3 | Village life (live, 19 Dec 2026; see 24.2) | moods and festivals, sickness, soil care, fire, raiders and defences, the Plough and Bronze ages, the shrine school |
 | M4 | Town and neighbours (live, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation (live, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
-| **M6** | Sail and print (built, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
+| M6 | Sail and print (live, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
+| **D1** | Plan ahead (built, 20 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
+| D2 | Roots | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
+| D3 | Lay out the town | choose each building's spot, with neighbour effects; the craft tree with hidden names |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
@@ -966,6 +974,24 @@ These are first proposals too. The numbers are in the "Sail and print" part of `
 - **Canals:** the test player dug canals to Ashby, Fenwick and Millbrook in most games.
 - **Towns:** these towns ended smaller than the same games without the sea (62–71 people instead of 99–172). That is because the shipwrights and printers don't farm. Deaths were no higher.
 - **For the balance pass after M7:** coin piles up once the fleet is running (up to 6,000). The railways and factories in M7 should give it somewhere to go.
+
+### 24.6 D1 Plan ahead as built: the details I proposed
+
+The user's round on 20 Dec 2026 (after playing M1–M6): every season should end with a choice; eat the herd when food is short; families earn special skills; more than one field; plan the town's layout; crafts as a surprise tree like Civilization's; and the strategy set up front ("split members to guard vs hunt") instead of reacting during the season. Decided in a multiple-choice round: **tap each person** to give them their own job; **pick the spot** for buildings from lit-up plots with neighbour effects; the **craft tree shows its shape with names hidden**; push each part once tested. Built in order: D1 Plan ahead, D2 Roots, D3 Lay out the town, then M7 Steam.
+
+**People's own jobs.** Each family card shows its people 12 and over as chips. Everyone follows the family's order unless you tap them and pick another job: their own craft, guard (the herd, the field or the stores), build a project, help another family, or rest. Jobs carry over like orders and clear themselves when what they point at is gone. Guards appear from the hamlet's second year, when animals can come.
+
+**Guards** (balance.ts `guard`): each guard's hand cuts the harm at its post by 12% (wolves at the herd, boars in the field, a bear at the stores), on top of hunters and wardens at work, up to the usual 70%. Hunters on guard count 1.5, wardens 2. Each guard adds 0.7 raiders' worth of defence (double at the stores). Guards at the stores add 12% a day (up to 50%) to the bucket chain's chance of putting a fire out, and cut what rats spoil by 15% each (up to 60%).
+
+**Rules** (rules.ts, section 11). A new game starts with the careful rules (bring everyone in, share the longhouse fire, leave animals to the guards, stand our ground, all hands to the fire, eat the herd, call a ship). A guided first year starts with flood, blizzard and woodpile undecided so Maud can teach them. Big moments still bring the camera round and stay on screen for 12 seconds, but only a new stage or age stops the clock.
+
+**Sharing the longhouse fire** used to stop all work for the rest of winter, and in test games that starved villages. Now families only sleep there: the longhouse fire's wood, the crowding mood and faster fever, but work goes on.
+
+**Rations** (`rations`): lean eats 0.8 (−8 mood over the season, work ×0.95), full 1, hearty 1.15 (+8 mood, work ×1.03). Hearty replaces "open the stores".
+
+**Slaughter** (`slaughter`): goat 30 food, sheep 35, ox 120; tanners get 1 cloth a hide. Plan it at the council (meat when the season begins), or let the "eat the herd" rule kill enough for 5 days' eating when the stores are empty (goats first, never the last ox while anything else is left). Losing the last ox loses the plough team.
+
+**Tests:** 109 pass (16 new in plan.test.ts). The test player keeps five valleys going 40 years with the rules (it used to ring the bell by hand).
 
 ## 25. Open questions for the next design rounds
 

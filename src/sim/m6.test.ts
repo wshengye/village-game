@@ -116,18 +116,20 @@ describe('the harbour', () => {
     expect(s.ships).toBe(2);
   });
 
-  it('in a famine a ship can be called in with food, dearer in winter', () => {
+  it('with the rule set, a ship is called in with food when the stores run low (once a season), dearer in winter', () => {
     const s = sea();
-    s.phase = 'watch'; s.uses = 2; s.food = 10;
-    expect(S.emergencies(s).find((e) => e.id === 'ship')?.can).toBe(true);
+    s.phase = 'watch'; s.food = 10; s.log = [];
+    s.rules.ship = 'call';
+    expect(S.rulesFor(s)).toContain('ship');
     const coin = s.goods.coin;
-    expect(S.useEmergency(s, 'ship')).toBe(true);
+    S.beforeEating(s, S.dailyFood(s));
     expect(s.food).toBe(10 + B.ships.relief.food);
     expect(s.goods.coin).toBe(coin - B.ships.relief.coin);
+    s.food = 10;
+    S.beforeEating(s, S.dailyFood(s));
+    expect(s.food).toBe(10); // one a season
     s.season = 3;
     expect(S.reliefCoin(s)).toBe(Math.round(B.ships.relief.coin * B.ships.relief.winter));
-    s.goods.coin = 10;
-    expect(S.canCallShip(s)).toBe(false);
   });
 });
 

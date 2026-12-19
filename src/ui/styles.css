@@ -509,3 +509,24 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
   .hud { right: 50px; }
   .coach-tip { width: calc(100vw - 20px); }
 }
+
+/* ── Plan ahead: people's own jobs, the rules, the larder ── */
+.people { margin-top: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { display: inline-grid; gap: 0; padding: 4px 9px; min-height: 30px; border-radius: 9px; font-size: 12.5px; text-align: left; line-height: 1.2; }
+.chip small { color: var(--muted); font-size: 11px; }
+.chip-job { font-size: 10.5px; color: var(--gold-2); }
+.chip.own { border-color: rgba(232, 182, 76, 0.55); background: rgba(232, 182, 76, 0.1); }
+.chip.open { border-color: var(--edge-strong); background: rgba(232, 182, 76, 0.2); }
+.chip:disabled .chip-job { color: var(--muted); }
+.job-menu { margin-top: 6px; }
+.own-jobs { color: var(--gold-2); }
+.rules .hint, .larder .hint { color: var(--text-2); font-size: 12.5px; margin: -4px 2px 8px; }
+.rule { margin: 0 0 10px; }
+.rule-name { display: block; font-weight: 600; font-size: 13px; margin: 0 2px 5px; }
+.rule .steps button { padding: 6px 4px; line-height: 1.2; min-height: 34px; text-align: center; }
+.rule .steps button:disabled { opacity: 0.4; }
+.rule-detail { font-size: 12px; color: var(--text-2); margin: 5px 2px 0; line-height: 1.4; }
+.herd-now { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 2px 6px; }
+.larder .voyages { margin-top: 4px; }
+.watchbar .plan-now { font-size: 12.5px; color: var(--text-2); padding-left: 12px; border-left: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; }

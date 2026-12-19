@@ -6,7 +6,7 @@ import { botPlan, botWatch, botYearEnd } from './bot';
 const W: Order = { kind: 'work' };
 const help = (family: string): Order => ({ kind: 'help', family });
 
-/** Play a season with the given orders, ringing the bell when trouble is coming. */
+/** Play a season with the given orders; `bell` sets the rules that bring everyone in when trouble comes. */
 function playSeason(s: GameState, orders: Record<string, Order | 'hut'>, opts: { bell?: boolean; yes?: boolean } = {}): void {
   for (const [id, o] of Object.entries(orders)) {
     if (!S.familyById(s, id)) continue;
@@ -14,13 +14,9 @@ function playSeason(s: GameState, orders: Record<string, Order | 'hut'>, opts: {
     else S.setOrder(s, id, o);
   }
   for (const r of s.requests) S.answer(s, r.id, opts.yes === false ? 'refuse' : 'approve');
+  if (opts.bell) { S.setRule(s, 'flood', 'inside'); S.setRule(s, 'blizzard', 'inside'); S.setRule(s, 'woodLow', 'longhouse'); }
   S.beginSeason(s);
-  while (s.phase === 'watch') {
-    for (const m of S.stepDay(s)) {
-      if (opts.bell && (m.tag === 'floodSoon' || m.tag === 'blizzardSoon' || m.tag === 'woodLow')) S.ringBell(s);
-      if (s.bell && (m.tag === 'floodPeak' || m.tag === 'blizzardEnd')) S.allClear(s);
-    }
-  }
+  while (s.phase === 'watch') S.stepDay(s);
 }
 
 function guidedYear(): GameState {
@@ -84,24 +80,26 @@ describe('year one, played as the guide suggests', () => {
   });
 });
 
-describe('the bell', () => {
-  it('keeps the field workers safe from the flood and saves wood', () => {
-    const rung = S.newGame(3);
-    playSeason(rung, { ashford: W, furrow: W, reed: W }, { bell: true });
-    expect(rung.log.some((m) => m.tag === 'caught')).toBe(false);
+describe('the rules for trouble', () => {
+  it('bringing everyone in keeps the field workers safe from the flood', () => {
+    const inside = S.newGame(3, false);
+    playSeason(inside, { ashford: W, furrow: W, reed: W }, { bell: true });
+    expect(inside.log.some((m) => m.tag === 'caught')).toBe(false);
+    expect(inside.log.some((m) => m.tag === 'bell')).toBe(true);
+  });
 
+  it('everyone inside burns less wood', () => {
     const s = S.newGame(3);
     S.setOrder(s, 'ashford', W); S.setOrder(s, 'furrow', W); S.setOrder(s, 'reed', W);
     S.beginSeason(s);
     const before = S.dailyWood(s);
-    S.ringBell(s);
+    s.bell = true;
     expect(S.dailyWood(s)).toBeLessThanOrEqual(before);
-    expect(s.uses).toBe(1);
-    S.allClear(s);
-    S.ringBell(s);
-    expect(s.uses).toBe(0);
-    S.allClear(s);
-    expect(S.ringBell(s)).toBe(false);
+  });
+
+  it('a guided first year starts with the rules undecided, so Maud can teach them', () => {
+    expect(S.newGame(3, true).rules.flood).toBe('work');
+    expect(S.newGame(3, false).rules.flood).toBe('inside');
   });
 });
 

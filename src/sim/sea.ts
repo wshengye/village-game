@@ -121,21 +121,9 @@ function harbourSeasonEnd(s: GameState): void {
   if (s.ships < v.coast + v.far) s.voyages = { coast: Math.min(v.coast, s.ships), far: Math.max(0, Math.min(v.far, s.ships - Math.min(v.coast, s.ships))) };
 }
 
-// ── Call in a ship (an emergency order) ──────────────────────────────────────
+// ── Call in a ship (a rule: see rules.ts) ────────────────────────────────────
 
 export const reliefCoin = (s: GameState) => Math.round(B.ships.relief.coin * (s.season === 3 ? B.ships.relief.winter : 1));
-export const canCallShip = (s: GameState) => s.phase === 'watch' && s.uses > 0 && harbourOpen(s) && s.goods.coin >= reliefCoin(s);
-
-export function callShip(s: GameState): boolean {
-  if (!canCallShip(s)) return false;
-  s.uses--;
-  const coin = reliefCoin(s);
-  addStock(s, 'coin', -coin, 'voyages');
-  addStock(s, 'food', B.ships.relief.food, 'voyages');
-  note(s, { day: s.day, title: 'A ship came in with food', why: `${B.ships.relief.food} food from the coast, for ${coin} coin.`, tone: 'good', weight: 5, tag: 'shipIn' });
-  return true;
-}
-
 // ── Canals ───────────────────────────────────────────────────────────────────
 
 export const canalsOpen = (s: GameState) => !!s.region && s.age >= B.canals.age;

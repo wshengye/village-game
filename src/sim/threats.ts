@@ -3,13 +3,11 @@
 
 import { BALANCE as B } from './balance';
 import { YEAR_ONE, MAUD } from './content';
-import { AGES } from './ages';
-import type { Family, GameState, Person, SeasonEvent, Threat, Warning, Weather } from './types';
+import type { Family, GameState, Person, Post, SeasonEvent, Threat, Warning, Weather } from './types';
 import {
   rand, randInt, pickOf, activeEvent, handsOf, note, addStock, storeRoom, spoilMul, herdSize, standing, animalGuard,
-  hasPit, moodChange, hasCraft, lowShareOf, clamp,
+  hasPit, moodChange, hasCraft, lowShareOf, clamp, jobOf, guardHands, presence,
 } from './core';
-import { troubleOn } from './town';
 import { workTarget } from './work';
 
 // ── Planning: what trouble is coming, and does anyone see the signs ──────────
@@ -92,11 +90,19 @@ export function fallIll(s: GameState, list: { f: Family; p: Person }[], days: nu
   return who;
 }
 
-/** Grown hands out working today (never children), for accidents. */
+/** Grown hands out working (or on guard) today, never children, for accidents. */
 function outside(s: GameState, crafts?: string[]): { f: Family; p: Person }[] {
   if (s.bell) return [];
-  return s.families.filter((f) => { const t = workTarget(s, f); return t && (!crafts || crafts.includes(t.craft)); })
-    .flatMap((f) => f.members.filter((p) => handsOf(p) >= 1 && p.age >= 16).map((p) => ({ f, p })));
+  const out: { f: Family; p: Person }[] = [];
+  for (const f of s.families) for (const p of f.members) {
+    if (handsOf(p) < 1 || p.age < 16) continue;
+    const o = jobOf(f, p);
+    if (!o || o.kind === 'rest') continue;
+    if (o.kind === 'guard') { if (!crafts) out.push({ f, p }); continue; }
+    const t = workTarget(s, f, o);
+    if (t && (!crafts || crafts.includes(t.craft))) out.push({ f, p });
+  }
+  return out;
 }
 
 /** The warnings the day before, the all-clear after, and what happens today. */
@@ -106,8 +112,8 @@ export function eventsToday(s: GameState, forecast: boolean): void {
   // ── Signs of what's coming tomorrow ──
   for (const e of s.events) {
     if (e.day !== d + 1) continue;
-    if (e.kind === 'flood') note(s, { day: d, title: 'The river is rising fast', why: `Meltwater is pouring down from the hills. By tomorrow the low corner of the field will be under water, and anyone working there will be in danger. Ringing the bell brings everyone in${s.age >= 1 ? '; raising the banks saves the seed' : ''}.`, tone: 'bad', weight: 7, stop: true, tag: 'floodSoon' });
-    if (e.kind === 'blizzard') note(s, { day: d, title: 'A blizzard is coming', why: 'Black clouds over the north hills and the wind rising. Tomorrow anyone caught outside could freeze. Ringing the bell brings everyone in.', tone: 'bad', weight: 7, stop: true, tag: 'blizzardSoon' });
+    if (e.kind === 'flood') note(s, { day: d, title: 'The river is rising fast', why: `Meltwater is pouring down from the hills. By tomorrow the low corner of the field will be under water, and anyone working there will be in danger.${({ work: ' The council ruled that work carries on.', inside: ' As the council ruled, everyone will come in.', banks: ' As the council ruled, everyone will be out on the banks.' } as Record<string, string>)[s.rules?.flood ?? 'work'] ?? ''}`, tone: 'bad', weight: 7, stop: true, tag: 'floodSoon' });
+    if (e.kind === 'blizzard') note(s, { day: d, title: 'A blizzard is coming', why: 'Black clouds over the north hills and the wind rising. Tomorrow anyone caught outside could freeze.' + (s.rules?.blizzard === 'inside' ? ' As the council ruled, everyone will stay in while it blows.' : ' The council ruled that work carries on.'), tone: 'bad', weight: 7, stop: true, tag: 'blizzardSoon' });
   }
   // ── The danger has passed ──
   for (const e of s.events) {
@@ -124,11 +130,9 @@ export function eventsToday(s: GameState, forecast: boolean): void {
         const banks = s.active.includes('banks');
         const lost = s.field.sownLow * L * (banks ? 0.25 : 1);
         s.field.sownLow *= banks ? 0.75 : 0;
-        const fieldWorkers = s.families.filter((f) => { const t = workTarget(s, f); return t?.craft === 'farm' && t.order?.kind === 'work'; });
+        const onField = outside(s, ['farm']);
         let caught: { f: Family; p: Person } | null = null;
-        if (!s.bell && !banks && !forecast && fieldWorkers.length && rand(s) < B.sickness.flood) {
-          caught = fallIll(s, fieldWorkers.flatMap((f) => f.members.filter((p) => handsOf(p) >= 1).map((p) => ({ f, p }))));
-        }
+        if (!s.bell && !banks && !forecast && onField.length && rand(s) < B.sickness.flood) caught = fallIll(s, onField);
         for (const f of s.families) if (f.craft === 'farm') moodChange(f, lost > 0.02 ? -4 : -1);
         note(s, {
           day: d, title: 'The river has flooded the field', tone: 'bad', weight: 8, tag: 'flood',
@@ -138,7 +142,7 @@ export function eventsToday(s: GameState, forecast: boolean): void {
               ? `Spring meltwater covered the low corner of the field and washed out the seed sown there (${Math.round(lost * 100)}% of the field). It will need sowing again when the water drops.`
               : 'Spring meltwater covered the low corner of the field. Nothing had been sown there yet.',
         });
-        if (caught) note(s, { day: d, title: `${caught.p.name} ${caught.f.name} was caught by the water`, why: 'Working the low ground when the flood came, they were swept off their feet and caught a chill. Ringing the bell brings everyone in.', tone: 'bad', weight: 6, family: caught.f.id, tag: 'caught' });
+        if (caught) note(s, { day: d, title: `${caught.p.name} ${caught.f.name} was caught by the water`, why: 'Working the low ground when the flood came, they were swept off their feet and caught a chill. A rule to bring everyone in when the river floods would have kept them safe.', tone: 'bad', weight: 6, family: caught.f.id, tag: 'caught' });
         break;
       }
       case 'dry':
@@ -156,7 +160,8 @@ export function eventsToday(s: GameState, forecast: boolean): void {
         break;
       }
       case 'rats': {
-        const share = (hasPit(s) ? B.rats.pit : B.rats.open) * (s.perks.dogs ? 0.5 : 1);
+        const watch = 1 - Math.min(B.guard.ratsMax, guardHands(s, 'stores') * B.guard.rats);
+        const share = (hasPit(s) ? B.rats.pit : B.rats.open) * (s.perks.dogs ? 0.5 : 1) * watch;
         const lost = Math.round(s.food * share);
         addStock(s, 'food', -lost, 'rats');
         const store = standing(s, 'granary').length ? 'granary' : 'store pit';
@@ -187,23 +192,23 @@ export function eventsToday(s: GameState, forecast: boolean): void {
         break;
       }
       case 'boars':
-        note(s, { day: d, title: 'Wild boars in the field', why: `A sounder of boars is rooting through the young crop at night. ${guardLine(s)}`, tone: 'bad', weight: 6, stop: true, tag: 'boars' });
+        note(s, { day: d, title: 'Wild boars in the field', why: `A sounder of boars is rooting through the young crop at night. ${guardLine(s, 'field')}`, tone: 'bad', weight: 6, stop: true, tag: 'boars' });
         break;
       case 'bear': {
-        const g = animalGuard(s);
+        const g = animalGuard(s, 'stores');
         const open = Math.max(0, s.food - storeRoom(s));
         const lost = Math.round(open * B.animals.bearTake * (1 - g));
         addStock(s, 'food', -lost, 'bear');
         note(s, {
           day: d, title: 'A bear in the stores', tone: 'bad', weight: 6, stop: true, tag: 'bear',
-          why: lost > 0 ? `It came in the night and got into the food kept outside the ${storeRoom(s) > 0 ? 'store pits and granaries' : 'stores'}: ${lost} food gone. ${guardLine(s)}` : 'It came in the night, but everything was safe in the stores and it went away hungry.',
+          why: lost > 0 ? `It came in the night and got into the food kept outside the ${storeRoom(s) > 0 ? 'store pits and granaries' : 'stores'}: ${lost} food gone. ${guardLine(s, 'stores')}` : 'It came in the night, but everything was safe in the stores and it went away hungry.',
         });
         const who = !forecast && rand(s) < 0.3 * (1 - g) ? fallIll(s, outside(s, ['wood', 'hunt', 'gather'])) : null;
         if (who) note(s, { day: d, title: `${who.p.name} ${who.f.name} met the bear`, why: 'Out in the woods at the wrong moment. Mauled, but they’ll live.', tone: 'bad', weight: 6, family: who.f.id, tag: 'mauled' });
         break;
       }
       case 'wolves':
-        note(s, { day: d, title: 'Wolves', why: `A pack has come down from the hills, hungry with the cold. ${herdSize(s) > 0 ? 'Penned animals are safe; the rest are at risk. ' : ''}${guardLine(s)}`, tone: 'bad', weight: 7, stop: true, tag: 'wolves' });
+        note(s, { day: d, title: 'Wolves', why: `A pack has come down from the hills, hungry with the cold. ${herdSize(s) > 0 ? 'Penned animals are safe; the rest are at risk. ' : ''}${guardLine(s, 'herd')}`, tone: 'bad', weight: 7, stop: true, tag: 'wolves' });
         break;
       default:
         break;
@@ -212,19 +217,24 @@ export function eventsToday(s: GameState, forecast: boolean): void {
   animalNights(s, forecast);
 }
 
-const guardLine = (s: GameState) => {
-  const g = Math.round(animalGuard(s) * 100);
-  const can = s.uses > 0 && (hasCraft(s, 'hunt') || hasCraft(s, 'warden'));
-  return `${g > 0 ? `Hunters${s.perks.dogs ? ' and dogs' : ''} out and about keep about ${g}% of the harm off.` : 'Nobody is keeping them off.'}${can ? ' Sending the hunters would drive them away.' : ''}`;
+const POST_WORD: Record<Post, string> = { herd: 'over the herd', field: 'in the field', stores: 'at the stores' };
+const guardLine = (s: GameState, post: Post) => {
+  const g = Math.round(animalGuard(s, post) * 100);
+  const posted = guardHands(s, post) > 0;
+  const who = [presence(s, 'hunt') + presence(s, 'warden') > 0 ? 'hunters out and about' : '', posted ? `guards ${POST_WORD[post]}` : '', s.perks.dogs ? 'dogs' : ''].filter(Boolean);
+  const chase = s.rules?.animals === 'hunt' && (hasCraft(s, 'hunt') || hasCraft(s, 'warden'));
+  const list = who.length > 1 ? `${who.slice(0, -1).join(', ')} and ${who[who.length - 1]}` : who[0] ?? '';
+  return `${g > 0 ? `${cap(list)} keep about ${g}% of the harm off.` : `Nobody is keeping them off: guards ${POST_WORD[post]} would.`}${chase ? ' The hunters will go after them.' : ''}`;
 };
+const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Each day the animals stay, they do a little more harm. */
 function animalNights(s: GameState, forecast: boolean): void {
-  const g = animalGuard(s);
   const boars = activeEvent(s, 'boars');
-  if (boars) s.field.trampled = clamp(s.field.trampled + (B.animals.boarsTake / boars.days) * (1 - g), 0, 0.6);
+  if (boars) s.field.trampled = clamp(s.field.trampled + (B.animals.boarsTake / boars.days) * (1 - animalGuard(s, 'field')), 0, 0.6);
   const wolves = activeEvent(s, 'wolves');
   if (!wolves) return;
+  const g = animalGuard(s, 'herd');
   const n = herdSize(s);
   const penned = Math.min(n, standing(s, 'pen').length * B.herd.perPen);
   const take = (n - penned) * (B.animals.wolvesTake / wolves.days) * (1 - g) * (s.perks.breed ? 0.5 : 1);
@@ -236,7 +246,7 @@ function animalNights(s: GameState, forecast: boolean): void {
   }
   if (!forecast && n <= 0 && rand(s) < 0.12 * (1 - g)) {
     const who = fallIll(s, outside(s));
-    if (who) note(s, { day: s.day, title: `${who.p.name} ${who.f.name} was bitten`, why: 'Wolves caught them alone on the path at dusk. The bell keeps everyone in.', tone: 'bad', weight: 6, family: who.f.id, tag: 'bitten' });
+    if (who) note(s, { day: s.day, title: `${who.p.name} ${who.f.name} was bitten`, why: 'Wolves caught them alone on the path at dusk. Guards, or the hunters sent after the pack, would have kept them off.', tone: 'bad', weight: 6, family: who.f.id, tag: 'bitten' });
   }
 }
 
@@ -250,23 +260,8 @@ export function spoilDay(s: GameState): void {
   addStock(s, 'food', -lost, 'spoiled');
 }
 
-/** Send the hunters: drive off the animals that are here (or coming tomorrow). */
+/** Animals here now (or coming tomorrow). */
 export function animalsAbout(s: GameState): SeasonEvent | undefined {
   return s.events.find((e) => (e.kind === 'wolves' || e.kind === 'boars' || e.kind === 'bear')
     && s.day >= e.day - 1 && s.day < e.day + ('days' in e ? e.days : 1));
 }
-export function canSendHunters(s: GameState): boolean {
-  return s.phase === 'watch' && s.uses > 0 && s.stage >= 1 && (hasCraft(s, 'hunt') || hasCraft(s, 'warden')) && !!animalsAbout(s) && !troubleOn(s, 'guards');
-}
-export function sendHunters(s: GameState): boolean {
-  const e = animalsAbout(s);
-  if (!e || !canSendHunters(s)) return false;
-  s.uses--;
-  s.events = s.events.filter((x) => x !== e);
-  const what = e.kind === 'wolves' ? 'wolves' : e.kind === 'boars' ? 'boars' : 'bear';
-  note(s, { day: s.day, title: `The hunters drove the ${what} off`, why: `${s.day < e.day ? 'They went out to meet them before they came.' : 'Spears and torches and a lot of shouting.'} They won’t be back this season.`, tone: 'good', weight: 5, tag: 'hunters' });
-  return true;
-}
-
-/** Emergency orders a season in this age. */
-export const usesFor = (s: GameState) => AGES[s.age]?.uses ?? B.emergencyUses;

@@ -25,7 +25,6 @@ const watch = (season: number) => (s: GameState) => y1(s) && s.phase === 'watch'
 const results = (season: number) => (s: GameState) => y1(s) && s.phase === 'results' && s.season === season;
 const orderOf = (s: GameState, id: string) => familyById(s, id)?.order ?? null;
 const answered = (kind: string) => (s: GameState) => !s.requests.some((r) => r.kind === kind && r.answer === null);
-const logged = (s: GameState, tag: string) => s.log.some((m: Moment) => m.tag === tag);
 /** Within a few days after a moment (so a bell rung later for something else doesn't bring the step back). */
 const soonAfter = (s: GameState, tag: string, days = 5) => {
   const m = s.log.find((x: Moment) => x.tag === tag);
@@ -63,6 +62,10 @@ export const STEPS: Step[] = [
     text: () => 'Now read the signs. The river is high with meltwater, so the low corner of the field may flood. We elders are right about six times in ten.',
   },
   {
+    id: 'rules-flood', when: plan(0), target: ['rule:flood:inside', 'rule:flood'], done: (s) => s.rules.flood === 'inside',
+    text: () => 'When the river comes up, there’s no time to argue, so we decide now. Here at the council you set what everyone does when trouble comes, and they’ll do it by themselves while the season plays. Rule that everyone comes in when the river floods: no work for two days, but nobody is swept away.',
+  },
+  {
     id: 'forecast', when: plan(0), target: ['forecast'],
     text: () => 'This is where your plan leads if the signs are right: what the stores will hold when spring ends. Change an order and it changes.',
   },
@@ -77,12 +80,8 @@ export const STEPS: Step[] = [
     text: () => 'Now the season plays out, a few seconds a day. Watch them work. Space pauses; you can speed things up here.',
   },
   {
-    id: 'flood', when: (s) => watch(0)(s) && logged(s, 'floodSoon') && !logged(s, 'flood'), target: ['bell'], done: (s) => s.bell, pause: true,
-    text: () => 'The river’s rising fast! By tomorrow the low corner of the field will be under water, and anyone working there could be swept off their feet. Ring the bell to call everyone in.',
-  },
-  {
-    id: 'all-clear', when: (s) => watch(0)(s) && s.bell && soonAfter(s, 'floodPeak'), target: ['bell'], done: (s) => !s.bell, pause: true,
-    text: () => 'The water has stopped rising. Sound the all-clear so everyone gets back to work. You get two emergency orders a season, so use them when they count.',
+    id: 'flood', when: (s) => watch(0)(s) && soonAfter(s, 'bell', 3), target: ['plan-now'],
+    text: () => 'There: the river rose, and everyone came in, just as you ruled. Nobody has to ring anything or run about. They’ll go back to work when it stops rising.',
   },
   {
     id: 'spring-report', when: results(0), target: ['moments'],
@@ -142,22 +141,24 @@ export const STEPS: Step[] = [
     text: () => 'Winter is the real test. Every home burns a load of wood a day or more, and nothing grows. Keep an eye on the woodpile.',
   },
   {
+    id: 'rules-winter', when: plan(3), target: ['rule:blizzard:inside', 'rule:blizzard'], done: (s) => s.rules.blizzard === 'inside',
+    text: () => 'The signs speak of blizzards. Anyone caught outside in one could freeze: rule that everyone stays in while it blows.',
+  },
+  {
+    id: 'rules-wood', when: plan(3), target: ['rule:woodLow:longhouse', 'rule:woodLow'], done: (s) => s.rules.woodLow === 'longhouse',
+    text: () => 'And if the woodpile runs low, every family can sleep round one fire in the longhouse. It’s crowded, but it burns far less than every hearth at once. Rule it so, in case.',
+  },
+  {
     id: 'furrow-winter', when: plan(3), target: ['help:furrow:reed', 'order:furrow:help'], done: (s) => orderOf(s, 'furrow')?.kind !== 'work',
     text: () => 'There’s nothing to farm in winter. Send the Furrows to help the Reeds fish through the ice, or to help cut wood.',
   },
   {
-    id: 'blizzard', when: (s) => watch(3)(s) && logged(s, 'blizzardSoon') && !logged(s, 'blizzard'), target: ['bell'], done: (s) => s.bell, pause: true,
-    text: () => 'Black clouds over the north hills: a blizzard is coming. Anyone caught outside could freeze. Ring the bell.',
+    id: 'blizzard', when: (s) => watch(3)(s) && soonAfter(s, 'bell', 2), target: ['plan-now'],
+    text: () => 'The blizzard came and everyone stayed in, as you ruled. No frozen fingers.',
   },
   {
-    id: 'blizzard-clear', when: (s) => watch(3)(s) && s.bell && soonAfter(s, 'blizzardEnd') && !logged(s, 'woodLow'), target: ['bell'], done: (s) => !s.bell, pause: true,
-    text: () => 'The blizzard has blown itself out. Sound the all-clear.',
-  },
-  {
-    id: 'wood-low', when: (s) => watch(3)(s) && logged(s, 'woodLow'), target: ['bell', 'stat:wood'], done: (s) => s.bell || s.uses === 0, pause: true,
-    text: (s) => (s.uses > 0
-      ? 'The woodpile is nearly gone. Ring the bell and everyone shares one fire in the longhouse, which burns far less than every hearth at once. Leave it ringing until spring.'
-      : 'The woodpile is nearly gone, and you’ve used your emergency orders. We’ll huddle and hope. Next winter, cut more wood in autumn.'),
+    id: 'huddle', when: (s) => watch(3)(s) && soonAfter(s, 'huddle', 3), target: ['plan-now', 'stat:wood'],
+    text: () => 'The woodpile ran low, so every family is sleeping round the longhouse fire, as you ruled. It’s crowded and grumpy, but one fire burns far less than every hearth. Next winter, cut more wood in autumn.',
   },
   {
     id: 'maud-ill', when: (s) => watch(3)(s) && s.log.some((m) => m.tag === 'ill'), pause: true,
@@ -211,7 +212,11 @@ export const TIPS: Step[] = [
   },
   {
     id: 'animals', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'animals'), target: ['signs'],
-    text: () => 'Wild animals are about this season. Pens keep the herd safe from wolves; hunters, wardens or dogs out and about keep the harm down. When the animals come, you can send the hunters to drive them off. That’s one of the season’s emergency orders.',
+    text: () => 'Wild animals are about this season. Tap someone in a family to give them a job of their own: put them on guard at the herd, the field or the stores, wherever the signs point. Pens keep the herd safe from wolves, and a rule can send the hunters after whatever comes.',
+  },
+  {
+    id: 'larder', when: (s) => planning(s) && s.herd.goats + s.herd.sheep + s.herd.oxen >= 3, target: ['larder'],
+    text: () => 'We have a herd now. In a hungry season you can slaughter animals for meat, or rule that the herd is eaten if the food runs out. Rations can be set here too: lean to make the stores last, hearty to cheer everyone up.',
   },
   {
     id: 'newcraft', when: (s) => planning(s) && s.known.some((c) => !!CRAFTS[c]?.from), target: ['book'],
@@ -231,15 +236,15 @@ export const TIPS: Step[] = [
   },
   {
     id: 'raiders', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'raiders'), target: ['signs'],
-    text: () => 'The scouts have found raiders, and they come for full stores. When they’re close you can pay them to go away, or stand ready: hunters and dogs hold them off, and the hunters can go out to meet them on the path. Ring the bell and everyone is safe inside, but the stores are theirs.',
+    text: () => 'The scouts have found raiders, and they come for full stores. You can pay them to go away, or decide now what we do when they come: stand our ground with hunters, guards and dogs, send the hunters out to meet them on the path, or shut ourselves in and let them take what they like.',
   },
   {
     id: 'fever', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'fever'), target: ['signs'],
-    text: () => 'There’s fever about. It passes under one roof, and from family to family where people crowd together; the bell packs everyone into the longhouse and spreads it faster. Herbalists slow it, wells keep the water clean, and the young always pull through.',
+    text: () => 'There’s fever about. It passes under one roof, and from family to family where people crowd together; crowding everyone into the longhouse spreads it faster. Herbalists slow it, wells keep the water clean, and the young always pull through.',
   },
   {
     id: 'fire', when: (s) => planning(s) && s.warnings.some((w) => w.kind === 'fire'), target: ['signs'],
-    text: () => 'A dry summer: watch for fire. A burning building is lost by the next night, and the flames jump to wooden buildings close by. “All hands to the fire” saves it, wells help the bucket chain, and stone doesn’t burn.',
+    text: () => 'A dry summer: watch for fire. A burning building is lost by the next night, and the flames jump to wooden buildings close by. Rule “all hands to the fire” and it’s saved at the cost of a day’s work; wells and guards at the stores help the bucket chain, and stone doesn’t burn.',
   },
   {
     id: 'soil', when: (s) => planning(s) && s.stage >= 2 && s.soil < 0.92, target: ['stat:soil'],
@@ -275,7 +280,7 @@ export const TIPS: Step[] = [
   },
   {
     id: 'harbour', when: (s) => planning(s) && harbourOpen(s), target: ['harbour'],
-    text: () => 'The harbour is open. Shipwrights build ships; each season send them out with wares or cloth. Coastal trade is safe; a far voyage pays more but storms take ships. In a famine, call in a ship with food.',
+    text: () => 'The harbour is open. Shipwrights build ships; each season send them out with wares or cloth. Coastal trade is safe; a far voyage pays more but storms take ships. A rule can call in a ship with food when the stores run low.',
   },
   {
     id: 'canal', when: (s) => planning(s) && canalsOpen(s) && !!s.region?.roads.some((id) => CANAL_OK(id)), target: ['region'],
