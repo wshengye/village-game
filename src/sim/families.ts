@@ -12,6 +12,7 @@ import {
   moodChange, trustChange, hasCraft, dailyFood, peopleCount, findPerson, residents,
 } from './core';
 import { settlerPull } from './region';
+import { familyEnded, linkKin, pastOf, registerFamily } from './chronicle';
 
 export const req = (s: GameState, r: Omit<Request, 'id' | 'answer'>): Request => {
   const full: Request = { ...r, id: s.nextId++, answer: null };
@@ -80,6 +81,7 @@ export function settlerRequest(s: GameState, seed: FamilySeed, text: string): vo
 
 export function joinFamily(s: GameState, seed: FamilySeed): Family {
   const f = seedFamily(seed, () => s.nextId++, s.year);
+  linkKin(s, seed, f);
   f.home = longhouse(s).id;
   f.order = { kind: 'work' };
   f.trust = 55;
@@ -121,6 +123,7 @@ export function marriageProposal(s: GameState, force = false): void {
 
 export function marry(s: GameState, a: Person, fa: Family, b: Person, fb: Family): void {
   a.spouse = b.id; b.spouse = a.id;
+  s.weddings = (s.weddings ?? 0) + 1;
   s.couples.push({ a: a.id, b: b.id, fromA: fa.id, fromB: fb.id });
   s.chronicle.push({ year: s.year, season: s.season, text: `${a.name} ${fa.name} married ${b.name} ${fb.name}.` });
 }
@@ -164,6 +167,7 @@ export function foundWaitingCouples(s: GameState): void {
     const inLH = home.kind === 'longhouse';
     if (!inLH && !residents(s, home).length) home.owner = nf.id;
     s.families.push(nf);
+    registerFamily(s, nf);
     note(s, {
       day: s.day, title: `${a.name} and ${b.name} set up home`, tone: 'good', weight: 6, family: nf.id, tag: 'founded',
       why: inLH ? `The couple founded a family of their own, ${theFamily(nf)}. They sleep in the longhouse until there’s a home for them.` : `A free home meant the couple could found a family of their own: ${theFamily(nf)}.`,
@@ -406,11 +410,11 @@ function setHead(s: GameState, f: Family, heir: Person, why: string): void {
 
 // ── Death and departure ──────────────────────────────────────────────────────
 
-export function die(s: GameState, f: Family, p: Person, d: number, why: string): void {
+export function die(s: GameState, f: Family, p: Person, d: number, why: string, cause?: string): void {
   // A design rule: young children never die, whatever happens. Every cause of death goes through here.
   if (p.age < B.childSafe) return;
   f.members.splice(f.members.indexOf(p), 1);
-  s.past.push({ id: p.id, name: p.name, sex: p.sex, family: f.id, born: s.year - p.age, died: s.year, parents: p.parents, spouse: p.spouse });
+  s.past.push({ ...pastOf(s, f, p), ...(cause ? { cause } : {}) });
   for (const x of s.families) for (const m of x.members) if (m.spouse === p.id) delete m.spouse;
   s.couples = s.couples.filter((c) => c.a !== p.id && c.b !== p.id);
   for (const x of s.families) moodChange(x, x === f ? -15 : -4);
@@ -440,6 +444,7 @@ function takeInOrphans(s: GameState, f: Family, d: number): void {
 export function familyGone(s: GameState, f: Family, how: string): void {
   s.families.splice(s.families.indexOf(f), 1);
   s.gone.push(f.id);
+  familyEnded(s, f, how);
   for (const b of s.buildings) if (b.owner === f.id) b.owner = residents(s, b)[0]?.id ?? null;
   for (const x of s.families) if (x.order?.kind === 'help' && x.order.family === f.id) x.order = { kind: 'work' };
   s.couples = s.couples.filter((c) => c.fromA !== f.id && c.fromB !== f.id);

@@ -22,6 +22,7 @@ import { fallIll } from './threats';
 import { VILLAGES } from './neighbours';
 import { NATION_US, rivalById } from './region';
 import { averageSoil } from './fields';
+import { leftValley } from './chronicle';
 
 export interface ChoiceOption {
   id: string;
@@ -65,6 +66,7 @@ function toTheMills(s: GameState, count: number): string[] {
     if (!free.length) break;
     const { f, p } = pickOf(s, free);
     f.members.splice(f.members.indexOf(p), 1);
+    leftValley(s, f, p, 'the Cindermoor mills');
     out.push(`${p.name} ${f.name}`);
   }
   return out;
@@ -480,7 +482,7 @@ export function applyChoice(s: GameState): void {
   const o = CHOICES[ch.id]?.options.find((x) => x.id === ch.picked);
   if (!o || (o.ok && !o.ok(s))) return;
   const line = o.apply(s);
-  s.chronicle.push({ year: s.year, season: s.season, text: line });
+  s.chronicle.push({ year: s.year, season: s.season, text: line, kind: 'choice' });
 }
 
 /** A winter dance makes a match likely at the year's end. */

@@ -594,8 +594,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | D2 | Roots (live, 19 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
 | D3 | Lay out the town (live, 19 Dec 2026; see 24.8) | choose each building's spot, with neighbour effects; lanes; the craft tree with hidden names and a reveal |
 | D4 | Dice and wounds (live, 19 Dec 2026; see 24.9) | d20 throws for raids, battles, fire, floods and animals; one fight bonus each; grazes, wounds, grave wounds, death saves and scars |
-| **M7a** | Steam (live, 19 Dec 2026; see 24.10) | coal in the hearths, smoke and still smoky spells, stop the works, relief trains, the railway, Cindermoor the factory power |
-| M7b | Chronicle and family tree | a readable chronicle with records, and a family tree you can walk from the three founding families, for the never-ending game |
+| M7a | Steam (live, 19 Dec 2026; see 24.10) | coal in the hearths, smoke and still smoky spells, stop the works, relief trains, the railway, Cindermoor the factory power |
+| **M7b** | Chronicle and family tree (live, 19 Dec 2026; see 24.11) | a readable chronicle with records, and a family tree you can walk from the three founding families, for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
 
@@ -1212,6 +1212,73 @@ So one factory and a railway sit around 20–28: a grumble. Three factories clim
 **Saves** go to version 11 (smoke 0, and the new rules at their defaults).
 
 **Tests:** 181 pass (21 new in steam.test.ts).
+
+### 24.11 M7b The chronicle and the family tree as built: the details I proposed
+
+The second half of M7: River Bend's long memory, for a game with no end screen. The code is chronicle.ts; the book is src/ui/Chronicle.tsx. Nothing in it changes how the game plays.
+
+**One book, three parts.** "Chronicle" opens it from the council (from year 2), the menu, the year's end and the game-over screen. Each family card has a "Family tree" link.
+
+- **The years.** One chapter for each age, from the year River Bend entered it, with what the age brought as an epigraph. It opens on the latest chapter and on the **turning points**: new ages and stages, firsts, families joining, founded and gone, raids, fires, wars and the nation. **Every line** adds weddings, deaths, new heads, the year's gifts and the season-end choices. Each year shows the people and families at its end.
+- **Records.**
+  - A chart of the people at each year's end, with the ages as bands behind it. Hover or tap a year for its numbers, or open it as a table.
+  - Tallies: born in the valley, weddings, died, left for good, families in all.
+  - The records below. Tap the ones that name someone to see them in the tree.
+  - The firsts.
+- **The family tree.** It starts at the three founding families, each with how many of its descendants are living. Below that is one person at a time, which you walk by tapping:
+  - their parents above, and their husband or wife beside them
+  - their brothers and sisters, and their children below
+  - how they died or where they went
+  - how many children, grandchildren and living descendants they have
+
+  The dead are drawn in grey. "Go to a family" jumps to any family's head.
+
+**The records:**
+
+| Record | How it's kept |
+|---|---|
+| Most people, most families, the biggest family | checked at every season's end |
+| The biggest harvest (food from the fields in a season) | same |
+| The fullest treasury, the hungriest season, the coldest season | same |
+| The longest life, the most children (a couple) | worked out from everyone who has lived |
+| The longest line | the most generations from the oldest known ancestor |
+
+**The founders' kin** (content.ts). The founders arrive with their relationships, and five relatives who died before they came:
+
+- **The Ashfords:** Bram is Old Hal's son, and his mother Gerda died of a winter fever 9 years before. Cole and Pip are Bram and Elin's.
+- **The Furrows:** Tam and Liss are Wen and Ada's. Nell is their granddaughter; her parents Garth and Mae died of the coughing sickness 3 years before.
+- **The Reeds:** Oswin is the son of Maud and Aldo (lost on the river, 16 years before). Rosa and Ivo are the children of Oswin and Hild (a fever, 5 years before).
+
+A settler family's children are taken to be the head couple's, and an elder to be the head's parent, unless the family's entry says otherwise.
+
+**Everyone kept.**
+
+- The dead keep how they died: "of old age", "of cold and hunger", "of the fever", "in the flood", "of wounds from the raiders".
+- New: people who leave are kept with where they went:
+  - young people going to the Cindermoor mills
+  - marrying into a neighbour
+  - every member of a family that leaves
+- A register keeps every family River Bend has had, with the year it came or was founded, and when and how it ended.
+- A row is kept at each year's end for the chart. Weddings are counted.
+
+**Fixes that came with it:**
+
+- Portraits used the old sprite sheet height, so everyone but the first row was cut off wrong (old people showed someone's legs).
+- Enter started the season behind an open panel. Escape now closes panels.
+
+**For the balance pass** (seen in the tree):
+
+- The test player's valleys have far too many children. In one 60-year game a couple had 23 children; 606 people were born against 36 deaths, and the village reached 643 people.
+- Births need a limit for each mother (or spacing between births), and more people should die of old age.
+
+**Saves** go to version 12. An older save:
+
+- builds the register from the families there are and the chronicle's lines about those gone
+- finds the founders by name, among the living and the dead, links their kin and adds the remembered dead
+- counts the weddings from the chronicle, and starts the records and the yearly rows from now
+- can't recover anyone who left before the update
+
+**Tests:** 192 pass (11 new in chronicle.test.ts, including two 30-year games where every link in the tree runs both ways).
 
 ## 25. Open questions for the next design rounds
 

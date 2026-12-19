@@ -204,6 +204,8 @@ const ICONS: Record<string, string[]> = {
   herd: ['............', '.b......b...', '..b....b....', '...xxxx.....', '..xxkxxxxxx.', '.xxxxxxxxxxx', '..xxxxxxxxxx', '...xxxxxxxx.', '...b.b..b.b.', '...b.b..b.b.', '............', '............'],
   book: ['............', '..rrrrrrrr..', '.rWWWWWWWr..', '.rWkkkkWWr..', '.rWWWWWWWr..', '.rWkkkWWWr..', '.rWWWWWWWr..', '.rWkkkkkWr..', '.rrrrrrrrr..', '..bbbbbbbbb.', '............', '............'],
   map: ['............', '.ttt.sss.ttt', '.tGt.sss.tvt', '.tGG.svs.vvt', '.tGt.vvs.tvt', '.tvv.svs.ttt', '.ttv.sss.tGt', '.tGt.sGs.tGt', '.ttt.sss.ttt', '............', '............', '............'],
+  scroll: ['............', '..oooooooo..', '.otttttttto.', '..ssssssss..', '..skkkkkks..', '..ssssssss..', '..skkkkSss..', '..ssssssss..', '..skkkkkks..', '.otttttttto.', '..oooooooo..', '............'],
+  kin: ['............', '....gggg....', '....gWWg....', '....gggg....', '......b.....', '..bbbbbbbb..', '..b..b...b..', '.ggg.ggg.ggg', '.gWg.gWg.gWg', '.ggg.ggg.ggg', '............', '............'],
   rings: ['............', '............', '..ggg..ggg..', '.g...gg...g.', 'g...g..g...g', 'g...g..g...g', 'g...g..g...g', '.g...gg...g.', '..ggg..ggg..', '............', '............', '............'],
   spear: ['..........SS', '.........SWS', '........SSS.', '.......bS...', '......bb....', '.....bb.....', '....bb......', '...bb.......', '..bb........', '.bb.........', 'bb..........', '............'],
   spade: ['.....bbb....', '......b.....', '......b.....', '......b.....', '......b.....', '....SSSSS...', '....SWSSS...', '....SSSSS...', '....SSSSS...', '.....SSS....', '......S.....', '............'],
@@ -248,7 +250,8 @@ export function Portrait({ person, variant, scale = 2, ring }: { person?: Person
   const style = {
     width: `${crop.w * scale}px`, height: `${crop.h * scale}px`,
     backgroundImage: `url(${import.meta.env.BASE_URL}sprites/villagers.png)`,
-    backgroundSize: `${256 * scale}px ${1152 * scale}px`,
+    // the Hearth sheet: 9 variants (the 8 villagers, then the raider) × 3 directions, 48px rows
+    backgroundSize: `${256 * scale}px ${1296 * scale}px`,
     backgroundPosition: `-${crop.x * scale}px -${(row * 48 + crop.y) * scale}px`,
     '--ring': ring ?? 'transparent',
   } as Record<string, string>;

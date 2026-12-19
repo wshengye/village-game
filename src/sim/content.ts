@@ -17,41 +17,58 @@ export const TEMPERAMENTS: Record<Temperament, string> = {
   Restless: 'wants new land and new work',
 };
 
-type Seed = Omit<Person, 'id' | 'ill'> & { head?: boolean; spouseOfHead?: boolean };
+/** One person in a family on its way in. `mother` and `father` name others in the seed, or its remembered dead. */
+type Seed = Omit<Person, 'id' | 'ill'> & { head?: boolean; spouseOfHead?: boolean; mother?: string; father?: string };
+/** Kin who died before the family came, kept for the family tree. `died` is how many years before they came. */
+export interface Remembered { name: string; sex: 'm' | 'f'; age: number; died: number; /** "of a fever", "lost on the river" */ cause: string; spouseOf?: string; mother?: string; father?: string }
 export const TEMPERAMENT_IDS = Object.keys(TEMPERAMENTS) as Temperament[];
 export interface FamilySeed {
   id: string; name: string; craft: Craft; skill: number; temperament: Temperament; colour: string; people: Seed[];
+  remembered?: Remembered[];
 }
 
-/** The three founding families. 14 people. */
+/**
+ * The three founding families. 14 people, and the kin they lost before they came (for the family tree):
+ * Bram Ashford's mother Gerda; the Furrows' eldest son Garth and his wife Mae, whose daughter Nell they raise;
+ * and the Reeds' Aldo (Maud's husband) and Hild (Oswin's wife).
+ */
 export const FOUNDERS: FamilySeed[] = [
   {
     id: 'ashford', name: 'Ashford', craft: 'wood', skill: 3, temperament: 'Steady', colour: '#d9702e',
     people: [
-      { name: 'Bram', sex: 'm', age: 41, head: true },
+      { name: 'Bram', sex: 'm', age: 41, head: true, mother: 'Gerda', father: 'Old Hal' },
       { name: 'Elin', sex: 'f', age: 39, spouseOfHead: true },
-      { name: 'Cole', sex: 'm', age: 17 },
+      { name: 'Cole', sex: 'm', age: 17, mother: 'Elin', father: 'Bram' },
       { name: 'Old Hal', sex: 'm', age: 67 },
-      { name: 'Pip', sex: 'm', age: 8 },
+      { name: 'Pip', sex: 'm', age: 8, mother: 'Elin', father: 'Bram' },
     ],
+    remembered: [{ name: 'Gerda', sex: 'f', age: 58, died: 9, cause: 'of a winter fever', spouseOf: 'Old Hal' }],
   },
   {
     id: 'furrow', name: 'Furrow', craft: 'farm', skill: 3, temperament: 'Ambitious', colour: '#c9b04a',
     people: [
       { name: 'Wen', sex: 'm', age: 62, head: true },
       { name: 'Ada', sex: 'f', age: 57, spouseOfHead: true },
-      { name: 'Tam', sex: 'm', age: 19 },
-      { name: 'Liss', sex: 'f', age: 13 },
-      { name: 'Nell', sex: 'f', age: 6 },
+      { name: 'Tam', sex: 'm', age: 19, mother: 'Ada', father: 'Wen' },
+      { name: 'Liss', sex: 'f', age: 13, mother: 'Ada', father: 'Wen' },
+      { name: 'Nell', sex: 'f', age: 6, mother: 'Mae', father: 'Garth' },
+    ],
+    remembered: [
+      { name: 'Garth', sex: 'm', age: 31, died: 3, cause: 'of the coughing sickness', mother: 'Ada', father: 'Wen' },
+      { name: 'Mae', sex: 'f', age: 28, died: 3, cause: 'of the coughing sickness', spouseOf: 'Garth' },
     ],
   },
   {
     id: 'reed', name: 'Reed', craft: 'fish', skill: 3, temperament: 'Generous', colour: '#5b97c4',
     people: [
-      { name: 'Oswin', sex: 'm', age: 38, head: true },
+      { name: 'Oswin', sex: 'm', age: 38, head: true, mother: 'Maud', father: 'Aldo' },
       { name: 'Maud', sex: 'f', age: 71 },
-      { name: 'Rosa', sex: 'f', age: 18 },
-      { name: 'Ivo', sex: 'm', age: 15 },
+      { name: 'Rosa', sex: 'f', age: 18, mother: 'Hild', father: 'Oswin' },
+      { name: 'Ivo', sex: 'm', age: 15, mother: 'Hild', father: 'Oswin' },
+    ],
+    remembered: [
+      { name: 'Aldo', sex: 'm', age: 57, died: 16, cause: 'lost on the river', spouseOf: 'Maud' },
+      { name: 'Hild', sex: 'f', age: 33, died: 5, cause: 'of a fever', spouseOf: 'Oswin' },
     ],
   },
 ];

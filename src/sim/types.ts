@@ -29,7 +29,7 @@ export interface Person {
   ill: number;
   /** Their husband or wife, if married. */
   spouse?: number;
-  /** Mother and father, when born in the valley (for the family tree). */
+  /** Mother and father (for the family tree). 0 means not known: someone who came from outside. */
   parents?: [number, number];
   /** The family they were born into, if not this one. */
   bornTo?: string;
@@ -417,17 +417,47 @@ export interface Herd {
   oxen: number;
 }
 
-/** Someone who has died, kept for the family tree and the chronicle. */
+/** Someone who has died or left the valley, kept for the family tree and the chronicle. */
 export interface PastPerson {
   id: number;
   name: string;
   sex: 'm' | 'f';
   family: string;
   born: number;
+  /** The year they died, or left. Before the valley (remembered kin of the founders) it's 0 or less. */
   died: number;
+  /** How old they were then. */
+  age?: number;
   parents?: [number, number];
   spouse?: number;
+  /** The family they were born into, if not `family`. */
+  bornTo?: string;
+  /** How they died, to follow "died aged 70,": "of old age", "of wounds from the raiders", "lost on the river". */
+  cause?: string;
+  /** They didn't die here: they left River Bend, for this place ("the Cindermoor mills", "Thornford"). */
+  left?: string;
 }
+
+/** Every family that has ever been part of River Bend, kept after it's gone (chronicle.ts). */
+export interface FamilyEntry {
+  name: string;
+  colour: string;
+  craft?: Craft;
+  /** The year it came or was founded, and the year it ended. */
+  from: number;
+  to?: number;
+  /** How it ended: "died out", "went over to Thornford", "live on in the Mercers". */
+  how?: string;
+  /** One of the three families who came over the hills in year one. */
+  founder?: boolean;
+}
+
+/** One of River Bend's records: how much, when, and who or what (chronicle.ts). */
+export interface RecordEntry { n: number; year: number; season: SeasonIndex; what?: string }
+export type RecordId = 'people' | 'families' | 'harvest' | 'coin' | 'hungry' | 'cold' | 'bigFamily';
+
+/** River Bend at the end of each year, for the chronicle's chart and its year headings. */
+export interface YearRow { year: number; people: number; families: number; age: number; stage: number; food: number; coin: number }
 
 export interface GameState {
   version: number;
@@ -489,7 +519,8 @@ export interface GameState {
   giftChosen: GiftId | null;
   /** Couples waiting for a free home to found their own family. */
   couples: { a: number; b: number; fromA: string; fromB: string }[];
-  chronicle: { year: number; season: SeasonIndex; text: string }[];
+  /** One line for each thing worth remembering. `kind` marks a season-end choice's line (chronicle.ts sorts the rest by their words). */
+  chronicle: { year: number; season: SeasonIndex; text: string; kind?: 'choice' }[];
   /** Big rolls waiting for the player to throw them (dice.ts), oldest first. */
   checks: Check[];
   nextCheck: number;
@@ -565,6 +596,18 @@ export interface GameState {
   // ── Steam ──
   /** The smoke over the town, 0–100 (steam.ts): from the works and the coal fires; it sours moods, spreads sickness and tires the soil. */
   smoke: number;
+
+  // ── The chronicle and the family tree (chronicle.ts) ──
+  /** Every family there has ever been, by id. */
+  register: Record<string, FamilyEntry>;
+  /** River Bend's records. */
+  records: Partial<Record<RecordId, RecordEntry>>;
+  /** Each year's end, from when the chronicle began keeping them. */
+  years: YearRow[];
+  /** Weddings in River Bend, all told. */
+  weddings: number;
+  /** The people who came over the hills in year one. */
+  founders: number[];
 }
 
 /** What a joined town can work at. */

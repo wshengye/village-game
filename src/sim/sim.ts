@@ -32,6 +32,7 @@ import { woundsDay, rollSaves, rollLine, savesText } from './dice';
 import { throwAll } from './checks';
 import { seaPlan, seaBegin, seaSeasonEnd, seaCosts, printing } from './sea';
 import { burnCoal, steamDay, steamEvents, steamSeasonEnd, steamWarnings } from './steam';
+import { keepRecords, keepYear, leftValley, linkKin, migrateChronicle } from './chronicle';
 import { GROUP_IDS } from './neighbours';
 import { rollThreats, threatWarnings, scheduleEvents, eventsToday, fallIll, spoilDay } from './threats';
 import { DEFAULT_RULES, rulesDay, beforeEating, rulesBegin, rationsDay, rationEat, tidyPlan } from './rules';
@@ -55,6 +56,7 @@ export * from './tree';
 export * from './dice';
 export * from './checks';
 export * from './steam';
+export * from './chronicle';
 export {
   defence, defenceParts, raidParts, raidDc, fireParts, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -75,7 +77,7 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
@@ -98,6 +100,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     rations: 'full', slaughter: { goats: 0, sheep: 0, oxen: 0 },
     choice: null, choicesSeen: {}, boons: [],
     smoke: 0,
+    register: {}, records: {}, years: [], weddings: 0, founders: [],
   };
   const id = () => s.nextId++;
   s.buildings.push({ id: id(), kind: 'longhouse', site: -1, work: 0, paid: {}, done: true, owner: null });
@@ -109,6 +112,9 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     s.families.push(f);
     learnCraft(s, f.craft);
   }
+  // the founders and the kin they remember (after all three, so everyone's ids stay as they were)
+  s.founders = s.families.flatMap((f) => f.members.map((p) => p.id));
+  FOUNDERS.forEach((seedF, i) => linkKin(s, seedF, s.families[i], true));
   s.revealed = [...s.known];
   s.weather = [...YEAR_ONE.weather];
   s.chronicle.push({ year: 1, season: 0, text: 'Three families came over the hills to the river bend: the Ashfords, the Furrows and the Reeds.' });
@@ -583,7 +589,7 @@ function elderDeaths(s: GameState, d: number): void {
   if (!hard) return;
   const herbs = presence(s, 'herbalist') > 0 || presence(s, 'healer') > 0 ? 0.5 : 1;
   for (const f of [...s.families]) for (const p of [...f.members]) {
-    if (p.ill > 0 && p.age >= 60 && rand(s) < B.sickness.elderDeath * herbs) die(s, f, p, d, 'The cold and hunger were too much for them.');
+    if (p.ill > 0 && p.age >= 60 && rand(s) < B.sickness.elderDeath * herbs) die(s, f, p, d, 'The cold and hunger were too much for them.', 'of cold and hunger');
   }
 }
 
@@ -619,12 +625,14 @@ function endSeason(s: GameState): void {
       const to = goesOver(s, f);
       note(s, { day: last, title: to ? `${TheFamily(f)} went over to ${to}` : `${TheFamily(f)} have left`, why: `Unhappy (mood ${Math.round(f.mood)}) and no longer trusting you (trust ${Math.round(f.trust)}), they packed up and ${to ? `went to ${to}, where life looked better,` : 'walked away,'} and took their ${craftOne(f.craft)} with them.`, tone: 'bad', weight: 10, family: f.id });
       if (f.home !== longhouse(s).id) { const h = s.buildings.find((b) => b.id === f.home); if (h && h.owner === f.id) h.owner = null; }
+      for (const p of f.members) leftValley(s, f, p, to ?? 'the road');
       familyGone(s, f, to ? `went over to ${to}` : 'left River Bend');
     }
   }
   births(s);
   checkStage(s);
   checkAge(s);
+  keepRecords(s);
   s.report = makeReport(s);
   s.phase = s.families.length ? 'results' : 'over';
   if (s.phase === 'results') offerChoice(s);
@@ -838,10 +846,11 @@ export function startYear(s: GameState): void {
     for (const p of [...f.members]) {
       p.age++;
       if (p.schoolUntil && p.schoolUntil <= s.year + 1) backFromSchool(s, f, p);
-      if (p.age >= 72 && rand(s) < 0.1 + (p.age - 72) * 0.03) die(s, f, p, B.daysPerSeason - 1, `${p.name} died peacefully in the night, aged ${p.age}.`);
+      if (p.age >= 72 && rand(s) < 0.1 + (p.age - 72) * 0.03) die(s, f, p, B.daysPerSeason - 1, `${p.name} died peacefully in the night, aged ${p.age}.`, 'of old age');
     }
   }
   if (yearOne(s)) s.chronicle.push({ year: 1, season: 3, text: 'The camp came through its first winter.' });
+  keepYear(s);
   s.year++;
   s.season = 0;
   s.weather = drawWeather(s);
@@ -977,6 +986,11 @@ export function migrate(raw: any): GameState | null {
     // steam: no smoke yet, and the careful rules for coal, still spells and relief trains
     s.smoke = 0;
     s.rules = { ...DEFAULT_RULES, ...s.rules };
+  }
+  if (s.version < 12) {
+    s.version = 12;
+    // the chronicle and the family tree: the register, the founders' kin, the weddings so far, the records from now
+    migrateChronicle(s as GameState, FOUNDERS);
   }
   return s as GameState;
 }

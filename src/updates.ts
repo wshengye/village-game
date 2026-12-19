@@ -5,6 +5,19 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 12,
+    date: '19 Dec',
+    title: 'The chronicle and the family tree',
+    lines: [
+      'River Bend now keeps a chronicle you can read: “Chronicle” at the council, in the menu, or at the year’s end. It comes in chapters, one for each age, and opens on the turning points: new ages, firsts, families coming and going, raids, fires and wars. “Every line” shows the weddings, deaths and season choices too.',
+      'Records: a chart of River Bend’s people year by year with the ages marked, everyone born, wed, dead and gone, and the bests: the most people, the biggest harvest, the hungriest season, the longest life, the most children, the longest line. And the firsts, from the first winter on.',
+      'The family tree, from the three founding families down. Tap anyone to walk to their parents, husband or wife, brothers and sisters and children. The dead are drawn in grey, with how they died; those who left say where they went. Each family’s card has a “Family tree” link.',
+      'The founders have their own kin now: Bram Ashford is Old Hal’s son, the Furrows are raising their granddaughter Nell, and Maud and Oswin Reed remember the husband and wife they lost before they came.',
+      'From now on River Bend remembers everyone who leaves: for the mills, by marrying into a neighbour, or with a family that moves away.',
+      'Fixed: old people’s portraits were cut off on the family cards. And Escape now closes an open panel, and Enter no longer starts the season behind one.',
+    ],
+  },
+  {
     id: 11,
     date: '19 Dec',
     title: 'Steam',

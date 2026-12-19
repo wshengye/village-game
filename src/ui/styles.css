@@ -857,3 +857,135 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 .smoke-bar .tick.thick { background: rgba(255, 147, 110, 0.6); }
 .smoke-sign small { color: var(--text-2); font-size: 12px; line-height: 1.4; display: block; }
 .smoke-sign .hint { margin-top: 8px; }
+
+/* ── The chronicle: the years, the records and the family tree ───────────────
+   A book inside the glass: serif for what's written down, gold for years and names, family colours on
+   the tree, the dead drawn in grey. */
+.sheet-modal.wide:has(.book-tabs) { width: min(920px, 100%); }
+.book-tabs { display: flex; gap: 4px; padding: 3px; margin: -4px 0 16px; border-radius: 10px; background: rgba(243, 234, 215, 0.05); border: 1px solid var(--edge); width: fit-content; max-width: 100%; }
+.book-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 5px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 13.5px; }
+.book-tabs button[aria-selected="true"] { background: rgba(232, 182, 76, 0.16); color: var(--gold-2); box-shadow: inset 0 0 0 1px rgba(232, 182, 76, 0.4); }
+.chronicle-sheet .quiet, .years .quiet, .records .quiet, .kin .quiet { color: var(--muted); font: italic 15px/1.5 var(--serif); }
+
+/* the years */
+.chapters { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; scrollbar-width: thin; }
+.chapters button { flex: none; display: grid; gap: 1px; text-align: left; padding: 7px 12px 6px; min-height: 0; border-radius: 9px; }
+.chapters button b { font: 600 14px var(--serif); color: var(--text); }
+.chapters button span { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chapters button[aria-selected="true"] { border-color: var(--edge-strong); background: rgba(232, 182, 76, 0.12); }
+.chapters button[aria-selected="true"] b { color: var(--gold-2); }
+.chapter-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 12px; margin-bottom: 6px; border-bottom: 1px solid var(--edge); }
+.sheet-modal .chapter-head h3 { font: 600 24px/1.15 var(--serif); color: var(--text); margin: 3px 0 4px; }
+.epigraph { margin: 0; max-width: 46ch; font: italic 14.5px/1.45 var(--serif); color: var(--text-2); }
+.seg { flex: none; display: inline-flex; padding: 2px; border-radius: 8px; border: 1px solid var(--edge); }
+.seg button { min-height: 28px; padding: 3px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 12.5px; }
+.seg button[aria-checked="true"] { background: rgba(232, 182, 76, 0.16); color: var(--gold-2); box-shadow: none; }
+.year-list { list-style: none; margin: 0; padding: 0; }
+.year { display: grid; grid-template-columns: 112px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgba(232, 196, 132, 0.1); }
+.year:last-child { border-bottom: 0; }
+.year-mark { display: grid; align-content: start; gap: 3px; }
+.year-n { font: 600 16px var(--serif); color: var(--gold-2); font-variant-numeric: oldstyle-nums; }
+.year-sum { display: grid; font-size: 11.5px; line-height: 1.35; color: var(--muted); }
+.year-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.line { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: baseline; font: 15.5px/1.45 var(--serif); color: var(--text); text-wrap: pretty; }
+.line .season { font: 600 10px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.line.k-age .text, .line.k-stage .text { color: var(--gold-2); font-weight: 600; }
+.line.k-age .text { font-size: 17px; }
+.line.k-trouble .text, .line.k-war .text { color: #f4b49b; }
+.line.k-leave .text { color: var(--text-2); }
+.line.k-death .text, .line.k-head .text, .line.k-gift .text, .line.k-choice .text, .line.k-plain .text { color: var(--text-2); font-size: 14.5px; }
+.line.k-death .text { font-style: italic; }
+
+/* records */
+.people-chart { position: relative; margin: 0 0 14px; padding: 12px 14px 8px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(243, 234, 215, 0.03); }
+.people-chart figcaption { font: 600 14px var(--serif); color: var(--text); margin-bottom: 4px; }
+.people-chart svg { display: block; touch-action: pan-y; }
+.people-chart .band rect { fill: rgba(243, 234, 215, 0.02); }
+.people-chart .band.odd rect { fill: rgba(243, 234, 215, 0.055); }
+.people-chart .band text { font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; fill: var(--muted); }
+.people-chart .grid line { stroke: rgba(243, 234, 215, 0.1); stroke-width: 1; }
+.people-chart .grid text, .people-chart .axis { font: 11px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.people-chart .area { fill: rgba(232, 182, 76, 0.14); }
+.people-chart .line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.people-chart .hover line { stroke: rgba(243, 234, 215, 0.4); stroke-width: 1; }
+.people-chart .hover circle { fill: var(--gold-2); stroke: var(--panel-solid); stroke-width: 2; }
+.chart-tip { position: absolute; top: 34px; transform: translateX(-50%); display: grid; gap: 1px; padding: 6px 10px; border-radius: 8px; background: var(--panel-solid); border: 1px solid var(--edge-strong); box-shadow: var(--shadow); font-size: 12px; color: var(--text-2); pointer-events: none; white-space: nowrap; }
+.chart-tip b { font: 600 13px var(--serif); color: var(--gold-2); }
+.chart-table summary { cursor: pointer; font-size: 12px; color: var(--muted); margin-top: 4px; width: fit-content; }
+.chart-table table { margin-top: 6px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.chart-table th, .chart-table td { text-align: right; padding: 2px 10px; }
+.chart-table th { color: var(--muted); font-weight: 600; }
+.tallies { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0 0 6px; }
+.tallies div { padding: 9px 11px; border-radius: 9px; background: rgba(243, 234, 215, 0.04); }
+.tallies dt { font-size: 11.5px; color: var(--muted); }
+.tallies dd { margin: 2px 0 0; font: 600 22px var(--serif); color: var(--text); font-variant-numeric: lining-nums tabular-nums; }
+.record-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.record { display: grid; gap: 2px; align-content: start; text-align: left; padding: 10px 12px; min-height: 0; border-radius: 9px; border: 1px solid var(--edge); background: rgba(243, 234, 215, 0.03); font: inherit; }
+button.record:hover:not(:disabled) { border-color: var(--edge-strong); }
+.record-label { font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold-2); }
+.record-n { font: 600 16.5px/1.25 var(--serif); color: var(--text); }
+.record-when { font-size: 12px; color: var(--muted); }
+.firsts { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; columns: 2; column-gap: 24px; }
+.firsts li { break-inside: avoid; font: 14.5px/1.4 var(--serif); color: var(--text); padding: 2px 0; }
+.first-year { display: inline-block; min-width: 58px; font: 600 11px var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* the family tree */
+.founders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.founder { display: grid; gap: 2px; text-align: left; padding: 9px 12px 9px 14px; min-height: 0; border-radius: 9px; position: relative; overflow: hidden; }
+.founder::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--fam); }
+.founder-name { font: 600 15px var(--serif); color: var(--text); }
+.founder-who { font-size: 12px; color: var(--text-2); }
+.founder-n { font-size: 12px; color: var(--gold-2); }
+.kin-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 12px 0 4px; min-height: 32px; }
+.kin-find { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.kin-find select { max-width: 230px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--edge); background: var(--panel-solid); color: var(--text); font: 13px var(--sans); }
+.kin-walk { display: grid; justify-items: center; padding: 14px 8px 6px; border-radius: 12px; background: radial-gradient(ellipse at 50% 40%, rgba(232, 182, 76, 0.06), transparent 70%); }
+.kin-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
+.kin-row.kids { position: relative; padding-top: 12px; border-top: 1px solid rgba(232, 196, 132, 0.3); max-width: 100%; }
+.kin-stem { width: 1px; height: 18px; background: rgba(232, 196, 132, 0.4); }
+.kin-none { margin: 0; font: italic 14px var(--serif); color: var(--muted); padding: 6px 0; }
+.kin-card { display: inline-flex; align-items: center; gap: 9px; padding: 6px 12px 6px 7px; min-height: 0; border-radius: 10px; border: 1px solid var(--edge); border-left: 3px solid var(--fam); background: rgba(28, 22, 36, 0.92); text-align: left; font: inherit; color: var(--text); }
+button.kin-card:hover:not(:disabled) { border-color: var(--edge-strong); border-left-color: var(--fam); background: rgba(40, 32, 50, 0.95); }
+.kin-card .portrait { flex: none; border-radius: 6px; }
+.kin-card.gone .portrait { filter: grayscale(0.6) brightness(0.85); }
+.kin-card.gone .kin-name { color: var(--text-2); }
+.kin-text { display: grid; gap: 1px; }
+.kin-name { font: 600 14px var(--serif); white-space: nowrap; }
+.kin-surname { font-weight: 400; color: var(--text-2); }
+.kin-life, .kin-more { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kin-more { color: var(--gold-2); opacity: 0.85; }
+.kin-card.big { padding: 9px 16px 9px 9px; border-color: var(--edge-strong); border-left-width: 4px; box-shadow: 0 0 0 3px rgba(232, 182, 76, 0.1), var(--shadow); }
+.kin-card.big .kin-name { font-size: 19px; }
+.kin-card.big .kin-life { font-size: 12.5px; }
+.kin-tie { display: inline-grid; place-items: center; opacity: 0.85; }
+.kin-about { display: grid; justify-items: center; gap: 4px; margin-top: 8px; text-align: center; max-width: 60ch; }
+.kin-about p { margin: 0; }
+.kin-fate { font: 15px/1.4 var(--serif); color: var(--text); }
+.kin-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.kin-tags:empty { display: none; }
+.kin-sum { font-size: 13px; color: var(--gold-2); }
+.kin-also, .kin-sibs { font-size: 13px; color: var(--text-2); }
+.kin-also button.link, .kin-sibs button.link { font-size: 13px; color: var(--text); text-decoration-color: rgba(243, 234, 215, 0.35); }
+.family-tree-link { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; vertical-align: middle; }
+.read-chronicle { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 6px; }
+
+@media (max-width: 760px) {
+  .book-tabs { width: 100%; }
+  .book-tabs button { flex: 1; justify-content: center; padding: 5px 6px; font-size: 12.5px; gap: 5px; }
+  .chapter-head { flex-direction: column; align-items: stretch; }
+  .seg { align-self: flex-start; }
+  .year { grid-template-columns: 1fr; gap: 6px; }
+  .year-mark { display: flex; align-items: baseline; gap: 10px; }
+  .year-sum { display: inline; font-size: 11px; }
+  .year-sum span + span::before { content: '· '; }
+  .line { grid-template-columns: 30px 1fr; font-size: 15px; }
+  .tallies { grid-template-columns: repeat(3, 1fr); }
+  .tallies dd { font-size: 19px; }
+  .firsts { columns: 1; }
+  .founders { grid-template-columns: 1fr; }
+  .founder { padding: 7px 12px 7px 14px; }
+  .kin-nav { flex-wrap: wrap; }
+  .kin-find select { max-width: 190px; }
+  .kin-row.couple { flex-direction: column; gap: 4px; }
+  .kin-card.big .kin-name { font-size: 17px; }
+}

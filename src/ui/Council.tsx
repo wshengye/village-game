@@ -43,6 +43,7 @@ export function Council() {
             <button class="ghost small" data-coach="book" onClick={() => g.openModal('book')}><Icon name="book" size={18} /> Craft tree</button>
             <button class="ghost small" data-coach="match" disabled={!S.canSuggestMatch(s)} title={S.canSuggestMatch(s) ? 'Suggest who should marry whom' : 'One suggestion a season'} onClick={() => g.openModal('match')}><Icon name="rings" size={18} /> Suggest a match</button>
             {s.region && <button class="ghost small" data-coach="region" onClick={() => g.openModal('region')}><Icon name="map" size={18} /> Region map{S.envoysLeft(s) > 0 ? <span class="count">{S.envoysLeft(s)}</span> : null}</button>}
+            {s.year > 1 && <button class="ghost small" data-coach="chronicle" onClick={() => g.openChronicle('years')}><Icon name="scroll" size={18} /> Chronicle</button>}
           </div>
         )}
         <section class="group-block">
@@ -143,7 +144,10 @@ function FamilyCard({ f }: { f: Family }) {
         {f.promisedHut && <span class="note">Promised the next {s.year === 1 ? 'hut' : 'home'}</span>}
       </p>
       {g.focus === f.id && (
-        <p class="members">{f.members.map((p) => `${p.name} ${p.age}${p.ill ? ' (ill)' : ''}`).join(' · ')}</p>
+        <p class="members">
+          {f.members.map((p) => `${p.name} ${p.age}${p.ill ? ' (ill)' : ''}`).join(' · ')}
+          {s.year > 1 && <button class="link family-tree-link" onClick={() => g.openChronicle('tree', f.headId)}><Icon name="kin" size={16} /> Family tree</button>}
+        </p>
       )}
       <div class="orders" role="radiogroup" aria-label={`Order for ${S.theFamily(f)}`}>
         <button role="radio" aria-checked={kind === 'work'} data-coach={`order:${f.id}:work`} onClick={() => pick({ kind: 'work' })}>{craftVerb(s, f)}</button>

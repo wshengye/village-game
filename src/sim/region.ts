@@ -13,6 +13,7 @@ import {
 import { req, settlerRequest, settlerSeed } from './families';
 import { chiefWay, dealTerms, heldYield, makeTreaty, townHelped, treatiesOpen, treatyWith } from './nation';
 import { hasCanal } from './sea';
+import { leftValley } from './chronicle';
 
 const seasonNo = (s: { year: number; season: number }) => s.year * 4 + s.season;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -279,6 +280,8 @@ function marryOut(s: GameState, e: Envoy, where: string, done: () => void): void
   if (!found || found.p.spouse || found.p.id === found.f.headId) return;
   const { f, p } = found;
   f.members.splice(f.members.indexOf(p), 1);
+  leftValley(s, f, p, where);
+  s.weddings = (s.weddings ?? 0) + 1;
   const sex = p.sex === 'm' ? 'f' : 'm';
   const them: Person = { id: s.nextId++, name: pickOf(s, NAMES[sex]), sex, age: 17 + randInt(s, 8), ill: 0, temper: pickOf(s, TEMPERAMENT_IDS), bornTo: e.to };
   f.members.push(them);

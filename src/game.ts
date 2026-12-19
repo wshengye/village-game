@@ -27,8 +27,11 @@ class Game {
   sheetOpen = true;
   /** A quick fade to black between seasons. */
   fading = false;
-  /** A panel open over the council: the craft book or the matchmaker. */
-  modal: 'book' | 'match' | 'region' | null = null;
+  /** A panel open over the council: the craft book, the matchmaker, the region map or the chronicle. */
+  modal: 'book' | 'match' | 'region' | 'chronicle' | null = null;
+  /** The chronicle's open part, and who the family tree is showing. */
+  bookTab: 'years' | 'records' | 'tree' = 'years';
+  kinFocus: number | null = null;
   /** The craft to show picked when the craft tree opens. */
   treeFocus: string | null = null;
   /** A project being placed: the valley lights up its free spots until you're happy with one. */
@@ -304,7 +307,15 @@ class Game {
     this.changed();
   }
 
-  openModal(m: 'book' | 'match' | 'region' | null): void {
+  /** Open the chronicle at one of its parts (and the family tree at someone). */
+  openChronicle(tab: 'years' | 'records' | 'tree' = 'years', person?: number): void {
+    this.bookTab = tab;
+    if (person !== undefined) this.kinFocus = person;
+    this.modal = 'chronicle';
+    this.changed();
+  }
+
+  openModal(m: 'book' | 'match' | 'region' | 'chronicle' | null): void {
     if (this.modal === 'book' && m !== 'book') this.treeFocus = null;
     this.modal = m;
     if (m !== 'match') this.matchResult = null;

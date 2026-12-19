@@ -15,6 +15,7 @@ import { CraftTree, Reveal } from './CraftTree';
 import { RegionMap } from './Region';
 import { Placing } from './Layout';
 import { DiceTray } from './Dice';
+import { Chronicle } from './Chronicle';
 
 export function App() {
   const g = useGame();
@@ -36,6 +37,7 @@ export function App() {
       {s?.phase === 'results' && <Results />}
       {s?.phase === 'yearEnd' && <YearEnd />}
       {s?.phase === 'over' && <Over />}
+      {s && g.modal === 'chronicle' && s.phase !== 'watch' && <Chronicle />}
       {s && <Menu />}
       {s && g.placing === null && g.modal === null && !g.news.length && (s.phase === 'plan' || s.phase === 'results' || s.phase === 'yearEnd') && S.nextReveal(s) && <Reveal />}
       {g.news.length > 0 && <News />}
@@ -52,7 +54,12 @@ function useKeys() {
       const s = game.s;
       if (!s || e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      // a panel open over the screen (the craft tree, the map, the chronicle): Escape closes it, and Enter waits
+      if (game.modal !== null) {
+        if (e.key === 'Escape') { game.openModal(null); e.preventDefault(); }
+        return;
+      }
       const step = currentStep(s);
       if (e.key === 'Enter') {
         if ((e.target as HTMLElement)?.tagName === 'BUTTON') return; // let the focused button do its job
@@ -135,6 +142,7 @@ function Menu() {
         <button class="ghost small" onClick={() => { g.view.rig.turn(-2); }}>Turn left <kbd>Q</kbd></button>
         <button class="ghost small" onClick={() => { g.view.rig.turn(2); }}>Turn right <kbd>E</kbd></button>
         <button class="ghost small" onClick={() => { tilt = !tilt; g.view.setTilt(tilt); }}>Tilt-shift blur on/off</button>
+        {g.s && g.s.phase !== 'watch' && <button class="ghost small" onClick={() => { if (open.current) open.current.open = false; g.openChronicle('years'); }}>The chronicle</button>}
         <button class="ghost small" onClick={() => { if (g.s) void import('../save').then((m) => m.exportGame(g.s!)); }}>Save to a file</button>
         {g.s && !g.s.tutorial.on && g.s.year === 1 && <button class="ghost small" onClick={() => { g.s!.tutorial.on = true; g.changed(); }}>Turn Maud’s guide back on</button>}
         <button class="ghost small" onClick={() => { if (open.current) open.current.open = false; g.toTitle(); }}>Save and go to the title</button>

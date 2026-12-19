@@ -110,6 +110,7 @@ export function YearEnd() {
           {thisYear.map((c, i) => <li key={i}>{c.text}</li>)}
           <li>{S.peopleCount(s)} people in {s.families.length} families. {Math.round(s.food)} food and {Math.round(s.wood)} wood in the stores.</li>
         </ul>
+        {s.year > 1 && <button class="ghost small read-chronicle" onClick={() => g.openChronicle('years')}><Icon name="scroll" size={18} /> Read the chronicle</button>}
         <h3>The year’s gift <small>choose one</small></h3>
         <div class="gifts" data-coach="gifts" role="radiogroup">
           {s.gifts?.map((x) => (
@@ -185,6 +186,7 @@ export function Over() {
         <h2>The camp is empty</h2>
         <p>Every family has gone. The fire burns down by the river bend, and the valley waits for someone else.</p>
         <div class="modal-foot">
+          <button class="ghost" onClick={() => g.openChronicle('years')}>Read the chronicle</button>
           <button class="primary" onClick={() => g.newGame(false)}>Settle again</button>
           <button class="ghost" onClick={() => g.toTitle()}>To the title</button>
         </div>

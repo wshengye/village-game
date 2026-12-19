@@ -10,6 +10,7 @@ import { BALANCE as B } from './balance';
 import { CRAFTS } from './crafts';
 import { SPECIALITIES } from './specialities';
 import type { Check, Family, GameState, Moment, Person, Post, RollLine, RollPart, SaveRoll, WoundLevel } from './types';
+import { causeOf } from './chronicle';
 import { clamp, clothCover, handsOf, hasBuilt, jobOf, note, presence, randInt } from './core';
 import { die } from './families';
 
@@ -190,7 +191,7 @@ export function woundsDay(s: GameState, forecast: boolean): void {
       else if (n + bonus >= D.dc) w.pass = (w.pass ?? 0) + 1;
       else w.fail = (w.fail ?? 0) + 1;
       if ((w.fail ?? 0) >= 3 && p.age >= B.childSafe) {
-        die(s, f, p, s.day, `Gravely hurt by ${w.what}, they made their last death save (rolled ${n}) and didn’t pull through.`);
+        die(s, f, p, s.day, `Gravely hurt by ${w.what}, they made their last death save (rolled ${n}) and didn’t pull through.`, causeOf(w.what));
         continue;
       }
       if ((w.pass ?? 0) >= 3 || (w.fail ?? 0) >= 3) {
