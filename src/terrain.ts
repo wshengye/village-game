@@ -14,6 +14,8 @@ export interface Terrain {
   setSeason(season: Season, snow: number): void;
   /** Paint a field site as turned soil (cleared) or back to what grew there. */
   setField(index: number, cleared: boolean): void;
+  /** Paint worn lanes (pairs of points) over grass and meadow; the old ones grow back. */
+  setLanes(lanes: [number, number, number, number][]): void;
 }
 
 export function buildTerrain(): Terrain {
@@ -107,6 +109,7 @@ vec3 groundTile(float idx, vec2 local) {
   const atlases = new Map<Season, THREE.Texture>();
   const original = cover.slice();
   const fieldOn = FIELD_SITES.map((_, i) => i === 0);
+  const laned = new Set<number>();
   return {
     mesh, heightTex, uniforms,
     setField(index, cleared) {
@@ -116,6 +119,26 @@ vec3 groundTile(float idx, vec2 local) {
       for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
         const x = ix - LAND / 2 + 0.5, z = iz - LAND / 2 + 0.5;
         if (x > F.x0 && x < F.x1 && z > F.z0 && z < F.z1) cover[iz * N + ix] = cleared ? Ground.Field : original[iz * N + ix];
+      }
+      coverTex.needsUpdate = true;
+    },
+    setLanes(lanes) {
+      for (const i of laned) if (cover[i] === Ground.Path) cover[i] = original[i];
+      laned.clear();
+      for (const [ax, az, bx, bz] of lanes) {
+        const len = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.ceil(len / 0.35));
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+          // a lane about a metre and a half wide: the cell under it and its neighbours across
+          for (const [ox, oz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
+            const ix = Math.floor(x + ox + LAND / 2), iz = Math.floor(z + oz + LAND / 2);
+            if (ix < 0 || iz < 0 || ix >= N || iz >= N) continue;
+            const i = iz * N + ix, c = cover[i];
+            if (c !== Ground.Grass && c !== Ground.Meadow && c !== Ground.Marsh) continue;
+            cover[i] = Ground.Path;
+            laned.add(i);
+          }
+        }
       }
       coverTex.needsUpdate = true;
     },

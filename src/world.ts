@@ -290,3 +290,34 @@ export function plants(): Plant[] {
   }
   return out;
 }
+
+// ── Lanes ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Worn lanes between the buildings: each one, nearest the fire first, gets a lane from its door
+ * to the nearest path or lane already there (so the lanes branch like a real village's). Lanes
+ * don't cross the river; the ground painter leaves fields and banks alone.
+ */
+export function lanesFor(spots: { x: number; z: number; r: number }[]): [number, number, number, number][] {
+  const segs: [number, number, number, number][] = [...PATHS];
+  const out: [number, number, number, number][] = [];
+  const sorted = [...spots].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  for (const p of sorted) {
+    let best = 1e9, bx = 0, bz = 0;
+    for (const [ax, az, cx, cz] of segs) {
+      const [d, t] = segDist(p.x, p.z, ax, az, cx, cz);
+      if (d < best) { best = d; bx = ax + (cx - ax) * t; bz = az + (cz - az) * t; }
+    }
+    if (best < p.r + 1.2 || best > 40) continue;
+    // start at the building's edge, facing the lane it joins
+    const ux = (bx - p.x) / best, uz = (bz - p.z) / best;
+    const sx = p.x + ux * p.r * 0.85, sz = p.z + uz * p.r * 0.85;
+    let wet = false;
+    for (let k = 0; k <= 12 && !wet; k++) { const t = k / 12; if (riverDist(sx + (bx - sx) * t, sz + (bz - sz) * t) < RIVER_HALF + 0.6) wet = true; }
+    if (wet) continue;
+    const lane: [number, number, number, number] = [sx, sz, bx, bz];
+    out.push(lane);
+    segs.push(lane);
+  }
+  return out;
+}

@@ -23,7 +23,7 @@ import { Particles, type Weather as Fx } from './particles';
 import { buildPost } from './post';
 import { CameraRig } from './camera';
 import { SEASONS, timeAt, namedTime } from './look';
-import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE } from './world';
+import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE, lanesFor } from './world';
 import { STRUCTURES } from './sim/structures';
 import { flameSheet, C, type Season } from './pixeltex';
 import { Crops, type FieldView } from './crops';
@@ -41,6 +41,7 @@ export class View {
   private sun = new THREE.DirectionalLight(0xffffff, 2);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   private terrain: Terrain;
+  private laneKey = '';
   private water: ReturnType<typeof buildWater>;
   readonly camp: Camp;
   private fireLight = new THREE.PointLight(0xffa050, 30, 30, 1.7);
@@ -158,6 +159,11 @@ export class View {
     return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, on: v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 };
   }
 
+  /** Where a spot on the ground lands on screen. */
+  groundOf(x: number, z: number, up = 0): Screen {
+    return this.screenOf(new THREE.Vector3(x, heightAt(x, z) + up, z));
+  }
+
   /** Where a person's head is on screen, if they're out and about. */
   headOf(id: number): Screen | null {
     const p = this.villagers?.positionOf(id);
@@ -231,6 +237,14 @@ export class View {
       this.camp.fields[i].set(!b ? { stage: 'none' } : b.done ? { stage: 'done' } : { stage: 'frame', progress: b.work / 50 });
       this.terrain.setField(i, !!b?.done);
     });
+    // worn lanes to everything begun or standing (only redrawn when a building comes or goes)
+    const laneSpots = s.buildings.filter((b) => (b.done || b.work > 0) && b.kind !== 'longhouse' && b.kind !== 'field').map((b) => {
+      const plot = STRUCTURES[b.kind]?.plot;
+      const p = plot === 'home' || plot === 'big' || plot === 'centre' || plot === 'river' || plot === 'hill' ? PLOTS[plot][b.site] : undefined;
+      return p ? { x: p.x, z: p.z, r: p.r } : null;
+    }).filter((p): p is { x: number; z: number; r: number } => !!p);
+    const laneKey = laneSpots.map((p) => `${p.x},${p.z}`).sort().join(';');
+    if (laneKey !== this.laneKey) { this.laneKey = laneKey; this.terrain.setLanes(lanesFor(laneSpots)); }
     // everything past the camp, from the building kit: lit and smoking when lived in or at work
     this.town.sync(s);
     let extra = 0;

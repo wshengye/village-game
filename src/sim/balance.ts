@@ -205,6 +205,18 @@ export const BALANCE = {
     /** A day's chance of dying of it: elders (60 and over), and other grown-ups. Children under 12 never do. */
     elderDeath: 0.012, adultDeath: 0.0015,
   },
+  neighbours: {
+    /** How far (metres) a building's neighbours count: a home feels the wells, shrine and smithies this close. */
+    reach: 10,
+    /** Mood a season for a home near each of these… */
+    good: { well: 1, shrine: 2, market: 1, greathall: 1, healinghouse: 1, library: 1, college: 1 } as Record<string, number>,
+    /** …and lost a season near each of these (noise, smoke, smell). */
+    bad: { smithy: 1, kiln: 1, pen: 1, quarry: 1, factory: 2, colliery: 2 } as Record<string, number>,
+    /** Most a home's neighbours can add or take, a season. */
+    max: 3,
+    /** Share of a field's harvest work saved by a store pit or granary within `storeReach` metres of its edge. */
+    storeHarvest: 0.25, storeReach: 8,
+  },
   fire: {
     /** Chance a fire breaks out: in summer (much likelier in a dry one) and autumn. */
     summer: 0.1, dry: 0.4, autumn: 0.05,

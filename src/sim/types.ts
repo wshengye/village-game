@@ -390,6 +390,8 @@ export interface GameState {
   herd: Herd;
   /** Crafts the village has had: the craft book. */
   known: Craft[];
+  /** Crafts whose finding the player has been shown (the craft tree's fanfare); the rest are still to reveal. */
+  revealed: Craft[];
   /** This year's weather, drawn at the start of spring. Hidden: the player sees only the signs. */
   weather: Weather[];
   events: SeasonEvent[];

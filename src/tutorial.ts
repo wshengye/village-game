@@ -3,7 +3,7 @@
 // Steps follow the year-one story in docs/GDD.md §17. Edit the words freely.
 
 import type { GameState, Moment } from './sim/types';
-import { familyById, pendingCosts, canSuggestMatch, matchCandidates, decreesOpen, harbourOpen, canalsOpen, CANAL_OK } from './sim/sim';
+import { familyById, pendingCosts, canSuggestMatch, matchCandidates, decreesOpen, harbourOpen, canalsOpen, CANAL_OK, nextReveal, placeable, freeSites } from './sim/sim';
 import { CRAFTS } from './sim/crafts';
 
 export interface Step {
@@ -223,6 +223,10 @@ export const TIPS: Step[] = [
     text: () => 'A family good at its craft (skill 3), and again as masters (skill 5), grows a speciality. The head offers two ways to go: more of their own work, or something for the whole village. Whichever you choose stays with the family.',
   },
   {
+    id: 'moveit', when: (s) => planning(s) && s.year > 1 && s.families.some((f) => { const o = f.order; if (o?.kind !== 'build') return false; const b = s.buildings.find((x) => x.id === o.building); return !!b && b.work === 0 && !b.done && placeable(b.kind) && freeSites(s, b.kind, b).length > 1; }), target: ['moveit'],
+    text: () => 'Where a building goes matters. A home near a well, the shrine or the market is happier; near a smithy, a kiln or the pens, noisier. Wooden roofs packed close let a fire jump between them, and a store by the fields brings the harvest in faster. Until work starts, you can move it.',
+  },
+  {
     id: 'choice', when: (s) => s.phase === 'results' && !!s.choice && s.year > 1, target: ['choice'],
     text: () => 'Every season ends with a choice. Each way helps something and may cost something else, and it happens as the next season begins. What it sets going shows under the signs at the council.',
   },
@@ -231,8 +235,8 @@ export const TIPS: Step[] = [
     text: () => 'We have a herd now. In a hungry season you can slaughter animals for meat, or rule that the herd is eaten if the food runs out. Rations can be set here too: lean to make the stores last, hearty to cheer everyone up.',
   },
   {
-    id: 'newcraft', when: (s) => planning(s) && s.known.some((c) => !!CRAFTS[c]?.from), target: ['book'],
-    text: () => 'Something new in River Bend! Every craft we find goes in the craft book, with the elders’ hints of the pairings still to find. New crafts open new buildings, and the right one opens a new age.',
+    id: 'newcraft', when: (s) => planning(s) && s.known.some((c) => !!CRAFTS[c]?.from) && !nextReveal(s), target: ['book'],
+    text: () => 'Something new in River Bend! The craft tree shows every craft we could find, joined to the two crafts a marriage brings together. Names stay hidden until we find them; the elders have hints for the near ones. The right craft opens a new age.',
   },
   {
     id: 'match', when: (s) => planning(s) && canSuggestMatch(s) && matchCandidates(s).length > 0, target: ['match'],

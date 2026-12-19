@@ -583,8 +583,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M5 | Capital and nation (live, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print (live, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
 | D1 | Plan ahead (live, 20 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
-| **D2** | Roots (built, 20 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
-| D3 | Lay out the town | choose each building's spot, with neighbour effects; the craft tree with hidden names |
+| D2 | Roots (live, 20 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
+| **D3** | Lay out the town (built, 20 Dec 2026; see 24.8) | choose each building's spot, with neighbour effects; lanes; the craft tree with hidden names and a reveal |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
 Audio, cloud saves and a phone layout pass run alongside from M1.
@@ -1016,6 +1016,44 @@ The frost now loses what's left of the grain, beans and flax, but the turnips wa
 **Also fixed:** the last member of a family who marries out takes the family with them (it used to leave an empty family behind).
 
 **Tests:** 127 pass (18 new in roots.test.ts).
+
+### 24.8 D3 Lay out the town as built: the details I proposed
+
+**Choosing the spot** (layout.ts, ui/Layout.tsx). Every building that stands on a spot of its own (homes, big buildings, the green, the bank, the hills, fields) can be placed by hand. From year two, starting one hides the council and lights up every free spot for its kind in the valley; the camera pulls back a step and slides over. The chosen spot glows gold; tap another to move the stakes there, then "Build it here". Until work starts, "Choose where it goes" on the family's card opens it again. Lines and one-off works (flood bank, palisade, wall, railway, bridge) keep their fixed course. The first year keeps to the camp (the tutorial's huts go where they always did), and the test player still takes the first free spot.
+
+**Neighbours** (balance `neighbours`). Within 10 m of a home:
+
+| Near | Mood a season |
+|---|---|
+| shrine | +2 |
+| well, market, great hall, healing house, library, college | +1 |
+| smithy, kiln, animal pen, quarry | −1 |
+| factory, colliery | −2 |
+
+A home's neighbours add or take at most 3 a season. Fire already jumps between wooden buildings within 9 m; the spot markers now count those roofs (three or more and the marker shows a flame). A store pit or granary within 8 m of a field's edge saves a quarter of that field's harvest work. The first store pit by the longhouse is just too far from the river field to count; the drained southern fields have big spots right beside them. Each lit spot shows its effect before you choose (mood for a home; "3 homes close by: mood −1 a season for each" for a smithy; "a quicker harvest for 2 fields" for a granary).
+
+**Lanes** (world.ts `lanesFor`, terrain `setLanes`). Each building begun or standing gets a worn lane from its door to the nearest path or lane already there, nearest the fire first, so the lanes branch like a real village's. Lanes never cross the river, and are painted only over grass, meadow and marsh (never fields or banks).
+
+**The craft tree** (tree.ts, ui/CraftTree.tsx; replaces the craft book). Every craft sits in a column one to the right of its later parent and never left of its own age's band, so the lines run left to right and the seven ages read as bands (nine columns in all). Rows follow the parents' rows to keep lines from crossing. Each craft is one of:
+
+- practised (gold, with who practises it);
+- written down (found once, nobody practises it now);
+- within reach (both parent crafts practised and its age near: dashed gold lines that march);
+- one step short;
+- unknown.
+
+Names show only once found. The first crafts and those that arrive over the hills (miners) are always named. A star marks the crafts that open an age. Tap one for what's known:
+- its effect and what it lets you build, once found;
+- otherwise the elders' hint and which marriage would find it;
+- "Suggest a match" for one within reach.
+
+The matchmaker now says "something new?" instead of naming an unfound craft. Age-openers say "one that opens a new age".
+
+**The reveal.** The first time a craft is found (taken up after a marriage or a master's breakthrough, written down, or brought by an arriving family), a card turns over from "?" to its name at the next council, results or year's end. Behind it, gold rays. It shows who took it up, what it does, any age it opens, what it lets you build and how many "?" lead on from it. With reduced motion, the card simply shows. Saves go to version 9, and every craft an older save knew counts as already revealed.
+
+**Balance, measured** (10 valleys, 30 years, the test player, who takes the first free spot): no change from D2 (131 people, 75 hungry days on average). Neighbours matter when you place things on purpose.
+
+**Tests:** 139 pass (12 new in layout.test.ts).
 
 ## 25. Open questions for the next design rounds
 

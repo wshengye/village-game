@@ -8,7 +8,7 @@ import { HUT_SITES, PLOTS, FIRE, FLOODBANK, BRIDGE, RIVER } from './world';
 import { STRUCTURES } from './sim/structures';
 import type { Building, GameState } from './sim/types';
 
-interface Placed { model: BuildingModel; key: string; building: Building }
+interface Placed { model: BuildingModel; key: string; building: Building; site: number }
 
 /** Buildings the camp draws itself. */
 /** The camp draws the longhouse, the fields, the huts and the first store pit itself (ruins come from the building kit). */
@@ -25,12 +25,14 @@ export class Town {
       if (campDraws(b) || !STRUCTURES[b.kind]) continue;
       seen.add(b.id);
       let p = this.placed.get(b.id);
+      // a project moved to another spot before it was started: draw it afresh there
+      if (p && p.site !== b.site) { this.group.remove(p.model.group); this.placed.delete(b.id); p = undefined; }
       if (!p) {
         const at = siteFor(b);
         if (!at) continue;
         const model = makeBuilding(b.kind as BuildingKind, at);
         this.group.add(model.group);
-        p = { model, key: '', building: b };
+        p = { model, key: '', building: b, site: b.site };
         this.placed.set(b.id, p);
       }
       p.building = b;

@@ -29,6 +29,11 @@ class Game {
   fading = false;
   /** A panel open over the council: the craft book or the matchmaker. */
   modal: 'book' | 'match' | 'region' | null = null;
+  /** The craft to show picked when the craft tree opens. */
+  treeFocus: string | null = null;
+  /** A project being placed: the valley lights up its free spots until you're happy with one. */
+  placing: number | null = null;
+  private zoomBefore = 0;
   /** The place picked on the region map. */
   place: string | null = null;
   /** What happened when you last suggested a match. */
@@ -152,8 +157,45 @@ class Game {
   build(familyId: string, kind: BuildingKind, buildingId?: number): void {
     if (!this.s) return;
     let b = buildingId !== undefined ? this.s.buildings.find((x) => x.id === buildingId) : undefined;
+    const fresh = !b;
     if (!b) b = S.newProject(this.s, kind) ?? undefined;
     if (b) S.setOrder(this.s, familyId, { kind: 'build', building: b.id });
+    // from the second year, a new building asks where it should go (the first year keeps to the camp)
+    if (b && fresh && this.s.year > 1 && S.placeable(b.kind) && S.freeSites(this.s, b.kind, b).length > 1) { this.startPlacing(b.id); return; }
+    this.changed();
+  }
+
+  /** Light up the free spots for a project that hasn't been started, and slide over to it. */
+  startPlacing(id: number): void {
+    const s = this.s;
+    const b = s?.buildings.find((x) => x.id === id);
+    if (!s || !b || b.work > 0 || b.done) return;
+    this.placing = id;
+    this.sheetOpen = false;
+    this.modal = null;
+    const rig = this.view.rig;
+    this.zoomBefore = rig.zoom;
+    rig.zoomBy(-1);
+    const at = S.siteSpot(b.kind, b.site);
+    if (at) rig.glideTo(at.x, at.z);
+    this.changed();
+  }
+
+  /** Put the project being placed on this spot. */
+  placeAt(site: number): void {
+    const s = this.s;
+    if (!s || this.placing === null) return;
+    const b = s.buildings.find((x) => x.id === this.placing);
+    if (!b || !S.moveProject(s, b.id, site)) return;
+    this.changed();
+  }
+
+  /** Happy with the spot: back to the council. */
+  donePlacing(): void {
+    if (this.placing === null) return;
+    this.placing = null;
+    this.sheetOpen = true;
+    if (this.zoomBefore) this.view.rig.zoomBy(this.zoomBefore - this.view.rig.zoom);
     this.changed();
   }
 
@@ -195,7 +237,7 @@ class Game {
   begin(): void {
     const s = this.s;
     if (!s || s.phase !== 'plan' || !S.affordable(s)) return;
-    this.modal = null; this.matchResult = null;
+    this.modal = null; this.matchResult = null; this.placing = null;
     S.beginSeason(s);
     this.clock = 0;
     this.paused = false;
@@ -218,12 +260,23 @@ class Game {
   }
 
   openModal(m: 'book' | 'match' | 'region' | null): void {
+    if (this.modal === 'book' && m !== 'book') this.treeFocus = null;
     this.modal = m;
     if (m !== 'match') this.matchResult = null;
     this.changed();
   }
 
   dismissNews(): void { this.news = []; this.changed(); }
+
+  /** The reveal of a new craft has been seen; open the craft tree at it if asked. */
+  revealSeen(openTree: boolean): void {
+    const s = this.s;
+    const id = s && S.nextReveal(s);
+    if (!s || !id) return;
+    S.markRevealed(s, id);
+    if (openTree && s.phase === 'plan') { this.treeFocus = id; this.modal = 'book'; }
+    this.changed();
+  }
 
   /** The watch paused itself for something: what (to show), if anything. */
   stopReason(): Moment | null {

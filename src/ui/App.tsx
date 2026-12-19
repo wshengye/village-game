@@ -10,8 +10,10 @@ import { Council } from './Council';
 import { WatchBar, Toasts } from './Watch';
 import { Results, YearEnd, Title, Over } from './Report';
 import { Coach } from './Coach';
-import { CraftBook, Matchmaker, News } from './Families';
+import { Matchmaker, News } from './Families';
+import { CraftTree, Reveal } from './CraftTree';
 import { RegionMap } from './Region';
+import { Placing } from './Layout';
 
 export function App() {
   const g = useGame();
@@ -21,9 +23,10 @@ export function App() {
     <>
       {!s && <Title />}
       {s && <Hud />}
-      {s?.phase === 'plan' && <Tags />}
-      {s?.phase === 'plan' && <Council />}
-      {s?.phase === 'plan' && g.modal === 'book' && <CraftBook />}
+      {s?.phase === 'plan' && g.placing === null && <Tags />}
+      {s?.phase === 'plan' && g.placing === null && <Council />}
+      {s?.phase === 'plan' && g.placing !== null && <Placing />}
+      {s?.phase === 'plan' && g.modal === 'book' && <CraftTree />}
       {s?.phase === 'plan' && g.modal === 'match' && <Matchmaker />}
       {s?.phase === 'plan' && g.modal === 'region' && s.region && <RegionMap />}
       {s?.phase === 'watch' && <WatchBar />}
@@ -32,6 +35,7 @@ export function App() {
       {s?.phase === 'yearEnd' && <YearEnd />}
       {s?.phase === 'over' && <Over />}
       {s && <Menu />}
+      {s && g.placing === null && g.modal === null && !g.news.length && (s.phase === 'plan' || s.phase === 'results' || s.phase === 'yearEnd') && S.nextReveal(s) && <Reveal />}
       {g.news.length > 0 && <News />}
       <Coach />
       <div class={`fade ${g.fading ? 'on' : ''}`} aria-hidden="true" />
@@ -51,7 +55,8 @@ function useKeys() {
       if (e.key === 'Enter') {
         if ((e.target as HTMLElement)?.tagName === 'BUTTON') return; // let the focused button do its job
         if (step && !step.done) { game.seen(step.id); e.preventDefault(); return; }
-        if (s.phase === 'plan') game.begin();
+        if (s.phase === 'plan' && game.placing !== null) game.donePlacing();
+        else if (s.phase === 'plan') game.begin();
         else if (s.phase === 'results') game.next();
         else if (s.phase === 'yearEnd') game.startYear();
         e.preventDefault();

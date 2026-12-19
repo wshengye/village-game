@@ -24,6 +24,7 @@ import { dayWork, herdDay, idleSeason, buildShare } from './work';
 import { syncPlots, sowPlan, ripen, fieldsAfterHarvest, manureFields, hasFodder } from './fields';
 import { specialityRequests, specialityAnswer, specMoodLift, specMax, hasTier } from './specialities';
 import { offerChoice, applyChoice, tidyBoons, choiceWaiting, matchInTheAir } from './choices';
+import { neighboursSeasonEnd } from './layout';
 import { isTown, openMarket, groupRequests, groupAnswer, townBegin, townSeasonEnd, townOpens, marketCosts, troubleOn } from './town';
 import { openRegion, regionRequests, regionWarnings, helpAnswer, sendEnvoys, regionSeasonEnd, envoyCosts, goesOver, newRivals, tollPaid, joinedTowns } from './region';
 import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, chiefAnswer, ultimatumAnswer, nationPeople } from './nation';
@@ -46,6 +47,8 @@ export * from './rules';
 export * from './fields';
 export * from './specialities';
 export * from './choices';
+export * from './layout';
+export * from './tree';
 export {
   defence, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -55,7 +58,7 @@ export {
 } from './families';
 export {
   activityOf, allHandsAway, orderHasWork, craftHasWork, newProject, projects, buildOptions, homeKind, costLeft, buildShare, rebuild,
-  autoProject, materialsReady, type Activity, type BuildOption,
+  autoProject, materialsReady, freePlot, siteFree, plotCount, type Activity, type BuildOption,
 } from './work';
 export { animalsAbout } from './threats';
 
@@ -66,14 +69,14 @@ function emptyField(): Field {
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
   const s: GameState = {
     version: SAVE_VERSION, seed, rng: seed, year: 1, season: 0, phase: 'plan', day: 0,
     food: B.start.food, wood: B.start.wood, goods: noGoods(), age: 0, stage: 0,
-    families: [], buildings: [], field: emptyField(), fieldArea: 1, plots: [{ site: 0, soil: 1, crop: 'grain', fresh: true }], soil: 1, herd: { goats: 0, sheep: 0, oxen: 0 }, known: [],
+    families: [], buildings: [], field: emptyField(), fieldArea: 1, plots: [{ site: 0, soil: 1, crop: 'grain', fresh: true }], soil: 1, herd: { goats: 0, sheep: 0, oxen: 0 }, known: [], revealed: [],
     weather: [], events: [], warnings: [], requests: [], trader: null, promises: [],
     perks: { ox: false, axes: false, nets: false, goats: false, seed: false, dogs: false, almanac: false, festival: null, salt: false, breed: false },
     bell: false, uses: B.emergencyUses, active: [], log: [], ledger: {}, made: {}, moodAtStart: {},
@@ -99,6 +102,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     s.families.push(f);
     learnCraft(s, f.craft);
   }
+  s.revealed = [...s.known];
   s.weather = [...YEAR_ONE.weather];
   s.chronicle.push({ year: 1, season: 0, text: 'Three families came over the hills to the river bend: the Ashfords, the Furrows and the Reeds.' });
   planSeason(s);
@@ -583,6 +587,7 @@ function endSeason(s: GameState): void {
   villageSeasonEnd(s);
   const lift = specMoodLift(s);
   if (lift > 0) for (const f of s.families) moodChange(f, lift);
+  neighboursSeasonEnd(s);
   townSeasonEnd(s);
   nationSeasonEnd(s);
   seaSeasonEnd(s);
@@ -934,6 +939,11 @@ export function migrate(raw: any): GameState | null {
     s.requests = (s.requests ?? []).filter((r: Request) => r.kind !== 'fallow');
     // this year's field, if it's already sown: say what's in it
     if (s.field && s.season > 0) s.field.sown = s.plots.map((p: { site: number }) => ({ site: p.site, crop: 'grain', fresh: false }));
+  }
+  if (s.version < 9) {
+    s.version = 9;
+    // every craft found so far has had its moment
+    s.revealed = [...(s.known ?? [])];
   }
   return s as GameState;
 }

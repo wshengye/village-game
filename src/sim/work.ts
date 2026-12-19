@@ -444,7 +444,7 @@ function moveIn(s: GameState, b: Building, builder: Family): void {
 // ── Projects: what can be built where ────────────────────────────────────────
 
 /** The plots a kind of building could use, and which are taken. */
-function plotList(kind: BuildingKind): { r: number }[] {
+function plotList(kind: BuildingKind): { r: number; x?: number; z?: number }[] {
   const p = STRUCTURES[kind]?.plot;
   if (p === 'field') return FIELD_SITES.map(() => ({ r: 99 }));
   if (p === 'home' || p === 'big' || p === 'centre' || p === 'river' || p === 'hill') return PLOTS[p];
@@ -456,18 +456,32 @@ const NEEDS_ROOM: Partial<Record<BuildingKind, number>> = { pit: 1.2 };
 export function freePlot(s: GameState, kind: BuildingKind): number {
   const st = STRUCTURES[kind];
   if (!st) return -1;
-  const sameKind = (b: Building) => STRUCTURES[b.kind]?.plot === st.plot;
-  const used = new Set(s.buildings.filter(sameKind).map((b) => b.site));
-  if (st.plot === 'field') used.add(0);
-  const need = NEEDS_ROOM[kind] ?? (st.plot === 'big' ? 2.5 : 0);
+  const n = plotCount(kind);
+  for (let i = 0; i < n; i++) if (siteFree(s, kind, i)) return i;
+  return -1;
+}
+/** How many sites a kind of building has to choose from. */
+export function plotCount(kind: BuildingKind): number {
+  const st = STRUCTURES[kind];
+  if (!st || st.plot === 'line' || st.plot === 'none') return 0;
+  return plotList(kind).length;
+}
+/** Could this kind of building go on this site now? `ignore`: a project being moved, whose own spot doesn't count. */
+export function siteFree(s: GameState, kind: BuildingKind, i: number, ignore?: Building): boolean {
+  const st = STRUCTURES[kind];
+  if (!st) return false;
+  const p = plotList(kind)[i];
+  if (!p) return false;
+  if (st.plot === 'field' && i === 0) return false;
+  const others = s.buildings.filter((b) => b !== ignore && STRUCTURES[b.kind]?.plot === st.plot);
+  if (others.some((b) => b.site === i)) return false;
   if (st.plot === 'home') {
-    // a home needs its own room clear of the homes beside it (a little overlap of the eaves is fine)
-    const homes = s.buildings.filter((b) => STRUCTURES[b.kind]?.plot === 'home'); // ruins too: they'll be rebuilt
+    // a home needs its own room clear of the homes beside it (a little overlap of the eaves is fine; ruins count: they'll be rebuilt)
     const room = (k: BuildingKind) => STRUCTURES[k]?.room ?? 2.2;
-    return PLOTS.home.findIndex((p, i) => !used.has(i)
-      && homes.every((b) => { const q = PLOTS.home[b.site]; return !q || Math.hypot(q.x - p.x, q.z - p.z) >= room(kind) + room(b.kind) - HOME_SQUEEZE; }));
+    return others.every((b) => { const q = PLOTS.home[b.site]; return !q || Math.hypot(q.x - p.x!, q.z - p.z!) >= room(kind) + room(b.kind) - HOME_SQUEEZE; });
   }
-  return plotList(kind).findIndex((p, i) => !used.has(i) && p.r >= need);
+  const need = NEEDS_ROOM[kind] ?? (st.plot === 'big' ? 2.5 : 0);
+  return p.r >= need;
 }
 /** How far neighbouring homes' room may overlap (metres): their eaves and yards, not their walls. */
 const HOME_SQUEEZE = 1.2;

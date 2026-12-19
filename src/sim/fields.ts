@@ -18,6 +18,7 @@ import { lowShare } from '../world';
 import { specMax } from './specialities';
 import { boonMul } from './choices';
 import { harvestHeldBack } from './town';
+import { storesHarvestShare } from './layout';
 
 export interface CropDef {
   name: string;
@@ -177,7 +178,8 @@ export function ripen(s: GameState): void {
   fd.ripe = y.food;
   fd.ripeCloth = y.cloth;
   fd.hardy = y.hardy;
-  fd.harvestWork = B.field.harvestWork * workArea(s) * (s.age >= 1 ? B.plough.work : 1) * Math.max(0.05, sownShare(s));
+  // a store close to the fields saves carrying the harvest home
+  fd.harvestWork = B.field.harvestWork * workArea(s) * (s.age >= 1 ? B.plough.work : 1) * Math.max(0.05, sownShare(s)) * storesHarvestShare(s);
 }
 
 /** The first frost: what's still in the field is lost, except turnips, which wait. Returns what was lost. */

@@ -5,6 +5,18 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 9,
+    date: '20 Dec',
+    title: 'Lay out the town',
+    lines: [
+      'You choose where each new building goes. From the second year, starting one lights up every free spot in the valley: tap one to put it there. Until work starts you can still move it with “Choose where it goes” on the family’s card.',
+      'Where it goes matters. A home near a well, the shrine or the market is happier every season; near a smithy, a kiln, the pens or a quarry it’s noisier. Wooden roofs packed close let a fire jump between them. A store pit or granary right by a field brings its harvest in faster. Each spot shows what it would mean before you choose.',
+      'Lanes wear in between the buildings as River Bend grows, so the town’s streets follow how you laid it out.',
+      'The craft book is now the craft tree: every craft from the Hearth age to Steam, joined to the two crafts a marriage brings together. The shape is there from the start, but a craft’s name stays hidden until River Bend finds it. The elders have hints for the near ones, and the matchmaker no longer gives the game away.',
+      'When a new craft is found, its card turns over.',
+    ],
+  },
+  {
     id: 8,
     date: '20 Dec',
     title: 'Roots',

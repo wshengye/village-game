@@ -38,7 +38,7 @@ export function Council() {
         <Signs s={s} />
         {s.year > 1 && (
           <div class="council-tools">
-            <button class="ghost small" data-coach="book" onClick={() => g.openModal('book')}><Icon name="book" size={18} /> Craft book</button>
+            <button class="ghost small" data-coach="book" onClick={() => g.openModal('book')}><Icon name="book" size={18} /> Craft tree</button>
             <button class="ghost small" data-coach="match" disabled={!S.canSuggestMatch(s)} title={S.canSuggestMatch(s) ? 'Suggest who should marry whom' : 'One suggestion a season'} onClick={() => g.openModal('match')}><Icon name="rings" size={18} /> Suggest a match</button>
             {s.region && <button class="ghost small" data-coach="region" onClick={() => g.openModal('region')}><Icon name="map" size={18} /> Region map{S.envoysLeft(s) > 0 ? <span class="count">{S.envoysLeft(s)}</span> : null}</button>}
           </div>
@@ -163,6 +163,7 @@ function FamilyCard({ f }: { f: Family }) {
           ))}
         </div>
       )}
+      {o?.kind === 'build' && <MoveIt s={s} id={o.building} />}
       {o?.kind === 'help' && (
         <div class="sub-orders">
           {others.map((x) => (
@@ -310,5 +311,22 @@ function Forecast() {
         Begin {SEASON_TITLE[s.season].toLowerCase()} <kbd>Enter</kbd>
       </button>
     </footer>
+  );
+}
+
+/** A project nobody has started on can still be moved to another spot. */
+function MoveIt({ s, id }: { s: GameState; id: number }) {
+  const g = useGame();
+  const b = s.buildings.find((x) => x.id === id);
+  if (!b || b.work > 0 || b.done || !S.placeable(b.kind)) return null;
+  const n = S.freeSites(s, b.kind, b).length;
+  if (n < 2) return null;
+  const look = S.siteLooks(s, b.kind, b).find((l) => l.site === b.site);
+  const mood = isHome(b.kind) && look?.mood ? ` · mood ${look.mood > 0 ? '+' : '−'}${Math.abs(look.mood)} there` : '';
+  return (
+    <p class="move-it">
+      <button class="ghost small" data-coach="moveit" onClick={() => g.startPlacing(b.id)}><Icon name="map" size={16} /> Choose where it goes</button>
+      <span class="hint">{n} free spots{mood}</span>
+    </p>
   );
 }
