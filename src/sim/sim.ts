@@ -18,7 +18,7 @@ import {
 import {
   req, hutRequest, settlerRequest, settlerSeed, joinFamily, marriageProposal, marriageAnswer, foundWaitingCouples,
   takeUpCraft, learnCraft, births, practiceAndBreakthroughs, heirRequests, heirAnswer, die, familyGone, randomRequests,
-  overcrowded, lifelineRequests,
+  overcrowded, lifelineRequests, houseTheWaiting,
 } from './families';
 import { dayWork, herdDay, idleSeason, buildShare } from './work';
 import { syncPlots, sowPlan, ripen, fieldsAfterHarvest, manureFields, hasFodder } from './fields';
@@ -498,6 +498,9 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
   villageDay(s, forecast);
   steamDay(s, forecast);
   const flood = floodOn(s, d), blizzard = blizzardOn(s, d), dry = dryOn(s, d);
+
+  // anyone still in the longhouse takes a home standing empty (one left by a family that died out or moved away)
+  houseTheWaiting(s);
 
   // ── Work ──
   dayWork(s, { flood, dry, blizzard });

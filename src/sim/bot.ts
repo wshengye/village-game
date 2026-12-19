@@ -66,7 +66,8 @@ export function botPlan(s: GameState): void {
     // (the first family keeps cutting when the woodpile is thin)
     const spare = s.wood > winterWood(s) * 0.5 || cutters.indexOf(f) > 0;
     if (f.craft === 'wood' && (s.season === 0 || (s.season === 1 && !woodShort(s))) && spare && (builders.size === 0 || s.wood > 120 * builders.size)) {
-      // ruins first, then homes when anyone sleeps in the longhouse, a store pit as the camp grows, the shrine,
+      // ruins first, then a home when anyone sleeps in the longhouse or none stands ready for the next family,
+      // a store pit as the camp grows, the shrine,
       // another field when the farmers have hands to sow it, a granary when the food piles up, pens for a herd,
       // then workplaces for the crafts that need them, and wells against fire and fever
       const fields = S.fieldsCleared(s);
@@ -75,7 +76,7 @@ export function botPlan(s: GameState): void {
       const wells = S.standing(s, 'well').length + projects.filter((x) => x.kind === 'well').length;
       const pick: (() => ReturnType<typeof want>)[] = [
         () => projects.find((x) => x.ruined && !taken.has(x.id)) ?? null,
-        () => ((crowded || s.couples.length) && s.wood > 45 ? want(S.homeKind(s), true) : null),
+        () => ((crowded || s.couples.length || !S.freeHome(s)) && s.wood > 45 ? want(S.homeKind(s), true) : null),
         () => (people >= 18 && !S.hasPit(s) ? want('pit') : null),
         () => (s.age >= 1 && s.stage >= 1 && !S.hasBuilt(s, 'shrine') && people > 50 && s.wood > 60 ? want('shrine') : null),
         () => (needField ? want('field') : null),

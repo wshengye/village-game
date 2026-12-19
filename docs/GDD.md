@@ -1322,6 +1322,14 @@ Asked for: "I should be able to click a hut and see who owns it." Also fixed: pi
 - A pulsing gold ring marks the building in the valley. Open ground, Escape or the × closes it. It stays up through the season and closes at its end.
 - **The scroll fix:** the council only scrolls to a family when you pick one in the valley (a name tag, or "In the council" on the card), not after every change.
 
+### 24.14 Empty homes fill up (19 Dec 2026)
+
+Reported: "if I build a hut and then people come, they don't get allocated into the hut." Families only ever moved in at the moment a home was finished; settlers, families back from an outpost and families burned out all went to the longhouse and stayed there beside empty huts.
+
+- **The rule** (`houseTheWaiting`, families.ts): whenever a family sleeps in the longhouse and a home stands empty, they move in: a family back into its own home first (rebuilt after a fire), then whoever was promised a hut, then whoever has waited longest. It runs as a family arrives, when any building is finished, and every day.
+- **Couples come after families.** A married couple still lives with their parents, so a family sleeping in the longhouse takes an empty home before a couple does (as a newly built home always did). Couples still start out in an empty longhouse.
+- **The knock-on.** Before, the empty huts piled up and the couples took them, which quietly sped growth. In 24 test valleys over 25 years: 474 families at the end instead of 490, 17 of 24 villages instead of 20 (with the test player now keeping a spare home ready), and beans rotated in about two valleys in five instead of two in three, because villages come a year or two later and the soil has less time to tire. Rules left as they were.
+
 ## 25. Open questions for the next design rounds
 
 1. **The name.** Five candidate working titles. A quick web search on 18 Dec 2026 found no existing game with any of these exact names:

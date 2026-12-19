@@ -4,7 +4,7 @@
 import { BALANCE as B } from './balance';
 import { specOf } from './specialities';
 import { CRAFTS, pairing, craftName, craftOne, cap } from './crafts';
-import { STRUCTURES, HOME_BY_AGE } from './structures';
+import { STRUCTURES, HOME_BY_AGE, structureName } from './structures';
 import { SETTLERS, SURNAMES, FAMILY_COLOURS, NAMES, TEMPERAMENTS, TEMPERAMENT_IDS, seedFamily, type FamilySeed } from './content';
 import type { Choice, Craft, Family, GameState, Person, Request } from './types';
 import {
@@ -69,11 +69,12 @@ export function settlerSeed(s: GameState): FamilySeed {
 export function settlerRequest(s: GameState, seed: FamilySeed, text: string): void {
   const mouths = seed.people.reduce((a, p) => a + (p.age < B.eat.childUnder ? B.eat.child : 1), 0);
   const isNew = !hasCraft(s, seed.craft);
+  const room = freeHome(s);
   req(s, {
     from: null, who: seed.people.find((p) => p.head)?.name ?? seed.name, kind: 'settlers', text,
     data: { seed },
     options: [
-      { id: 'approve', label: `Welcome ${theFamily(seed)}`, detail: `${seed.people.length} people, ${craftName(seed.craft)}${isNew ? ' (a craft River Bend doesn’t have)' : ''}. They eat ${mouths} food a day and sleep in the longhouse until there’s a home.` },
+      { id: 'approve', label: `Welcome ${theFamily(seed)}`, detail: `${seed.people.length} people, ${craftName(seed.craft)}${isNew ? ' (a craft River Bend doesn’t have)' : ''}. They eat ${mouths} food a day${room ? ` and take the empty ${structureName(room.kind).toLowerCase()}` : ' and sleep in the longhouse until there’s a home'}.` },
       { id: 'refuse', label: 'Turn them away', detail: 'More food for us. They’ll find somewhere else.' },
     ],
   });
@@ -88,9 +89,40 @@ export function joinFamily(s: GameState, seed: FamilySeed): Family {
   s.families.push(f);
   learnCraft(s, f.craft);
   const word = ['camp', 'hamlet', 'village', 'town', 'town'][s.stage];
-  note(s, { day: s.day, title: `${TheFamily(f)} joined the ${word}`, why: `${f.members.length} more people: ${craftName(f.craft)}. They sleep in the longhouse until there’s a home for them.`, tone: 'good', weight: 5, family: f.id, tag: 'joined' });
+  const room = freeHome(s);
+  note(s, { day: s.day, title: `${TheFamily(f)} joined the ${word}`, why: `${f.members.length} more people: ${craftName(f.craft)}. ${room ? `A ${structureName(room.kind).toLowerCase()} stands empty for them.` : 'They sleep in the longhouse until there’s a home for them.'}`, tone: 'good', weight: 5, family: f.id, tag: 'joined' });
   s.chronicle.push({ year: s.year, season: s.season, text: `${TheFamily(f)}, ${craftName(f.craft)}, joined River Bend.` });
+  houseTheWaiting(s);
   return f;
+}
+
+/**
+ * Families sleeping in the longhouse move into any home standing empty: a family back into its own
+ * home first (rebuilt after a fire), then whoever was promised a hut, then whoever has waited longest.
+ * Runs when families arrive, when a building is finished, and every day (a family dying out or leaving
+ * frees its home).
+ */
+export function houseTheWaiting(s: GameState): Family[] {
+  const moved: Family[] = [];
+  for (;;) {
+    const waiting = inLonghouse(s);
+    const home = waiting.length ? freeHome(s) : undefined;
+    if (!home) return moved;
+    const f = waiting.find((x) => x.id === home.owner) ?? waiting.find((x) => x.promisedHut) ?? waiting[0];
+    const own = home.owner === f.id;
+    f.home = home.id;
+    f.promisedHut = false;
+    // a home left by a family that is gone (or lives elsewhere now) passes to whoever moves in
+    if (!residents(s, home).some((x) => x.id === home.owner)) home.owner = f.id;
+    moodChange(f, own ? 6 : 10);
+    const word = structureName(home.kind).toLowerCase();
+    note(s, {
+      day: s.day, building: home.id, tone: 'good', weight: 5, family: f.id, tag: 'hut',
+      title: own ? `${TheFamily(f)} are back in their ${word}` : `${TheFamily(f)} moved into the empty ${word}`,
+      why: own ? 'It stands again, and they left the longhouse for it.' : 'It had stood empty, waiting for a family.',
+    });
+    moved.push(f);
+  }
 }
 
 // ── Marriages, and the families they found ──────────────────────────────────

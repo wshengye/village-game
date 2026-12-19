@@ -3,8 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import * as S from './sim';
 import { pairing } from './crafts';
-import { die, foundWaitingCouples } from './families';
-import { ripeHarvest } from './work';
+import { die, foundWaitingCouples, joinFamily, settlerSeed } from './families';
+import { finishBuilding, ripeHarvest } from './work';
 import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import type { GameState } from './types';
 
@@ -19,6 +19,33 @@ function botSeasons(s: GameState, n: number): void {
     if (s.phase === 'yearEnd') botYearEnd(s);
   }
 }
+
+describe('homes standing empty', () => {
+  // everyone in a hut of their own, then one more hut finished with nobody waiting for it
+  const hutFor = (s: GameState) => { const b = S.newProject(s, 'hut')!; b.done = true; b.work = 999; return b; };
+  const houseEveryone = (s: GameState) => { for (const f of S.inLonghouse(s)) { const h = hutFor(s); f.home = h.id; h.owner = f.id; } };
+
+  it('a family that arrives moves into a hut standing empty, not the longhouse', () => {
+    const s = S.newGame(9, false);
+    houseEveryone(s);
+    const spare = hutFor(s);
+    const f = joinFamily(s, settlerSeed(s));
+    expect(f.home).toBe(spare.id);
+    expect(spare.owner).toBe(f.id);
+    expect(S.inLonghouse(s)).toEqual([]);
+  });
+
+  it('a family burned out of its hut moves back in once it is rebuilt', () => {
+    const s = S.newGame(9, false);
+    houseEveryone(s);
+    const f = s.families[0];
+    const h = s.buildings.find((b) => b.id === f.home)!;
+    S.burnDown(s, h);
+    expect(f.home).toBe(S.longhouse(s).id);
+    finishBuilding(s, h, s.families[1]);
+    expect(f.home).toBe(h.id);
+  });
+});
 
 describe('new crafts from marriages', () => {
   it('pairs the right crafts, and only up to one age ahead', () => {

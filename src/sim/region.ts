@@ -10,7 +10,7 @@ import type { Cost, Envoy, EnvoyAction, Family, GameState, Person, Region, Reque
 import {
   addStock, clamp, costText, dailyFood, fullName, hasCraft, longhouse, note, pickOf, rand, randInt, residents, TheFamily, theFamily,
 } from './core';
-import { req, settlerRequest, settlerSeed } from './families';
+import { houseTheWaiting, req, settlerRequest, settlerSeed } from './families';
 import { chiefWay, dealTerms, heldYield, makeTreaty, townHelped, treatiesOpen, treatyWith } from './nation';
 import { hasCanal } from './sea';
 import { leftValley } from './chronicle';
@@ -315,7 +315,8 @@ export function bringHome(s: GameState, plot: string): void {
   o.family.home = longhouse(s).id;
   o.family.order = { kind: 'work' };
   s.families.push(o.family);
-  note(s, { day: B.daysPerSeason - 1, title: `${TheFamily(o.family)} have come home`, why: `${cap(PLOTS[plot].name.toLowerCase())} isn’t River Bend’s any more. They’re in the longhouse for now.`, tone: 'info', weight: 5, family: o.family.id, tag: 'outpost' });
+  note(s, { day: B.daysPerSeason - 1, title: `${TheFamily(o.family)} have come home`, why: `${cap(PLOTS[plot].name.toLowerCase())} isn’t River Bend’s any more.`, tone: 'info', weight: 5, family: o.family.id, tag: 'outpost' });
+  houseTheWaiting(s);
 }
 
 /** Salt from the flats keeps the food. */

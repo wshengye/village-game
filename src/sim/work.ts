@@ -16,7 +16,7 @@ import { fieldYield, workArea, seedShare, sownShare, turnipsWaiting, hasFodder }
 import { specOf, specMax, craftMul } from './specialities';
 import { boonMul } from './choices';
 import { WORKS_CRAFTS as WORKS } from './steam';
-import { foundWaitingCouples } from './families';
+import { foundWaitingCouples, houseTheWaiting } from './families';
 
 // ── Who works on what ────────────────────────────────────────────────────────
 
@@ -411,6 +411,7 @@ export function finishBuilding(s: GameState, b: Building, builder: Family): void
     note(s, { day: s.day, building: b.id, title: `The ${st.name.toLowerCase()} is finished`, why: `${by} built it. ${st.effect}`, tone: 'good', weight: 6, family: builder.id, tag: 'built' });
     if (st.max === 1 || standing(s, b.kind).length === 1) s.chronicle.push({ year: s.year, season: s.season, text: `River Bend’s first ${st.name.toLowerCase()} was built.` });
   }
+  houseTheWaiting(s);       // a rebuilt home takes its family back out of the longhouse
   foundWaitingCouples(s);
 }
 

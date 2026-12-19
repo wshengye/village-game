@@ -5,6 +5,15 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 15,
+    date: '19 Dec',
+    title: 'Empty huts fill up',
+    lines: [
+      'Fixed: a family who joined while a hut stood empty went to sleep in the longhouse and never moved in. Now they take the empty hut (or cottage) as they arrive, and the request says so before you welcome them.',
+      'Anyone else left in the longhouse moves into a home as soon as one stands empty: a family whose hut burned goes back into it once it’s rebuilt, and a home left by a family that died out or moved away is taken by whoever has waited longest.',
+    ],
+  },
+  {
     id: 14,
     date: '19 Dec',
     title: 'Tap a building to see who lives there',

@@ -298,7 +298,9 @@ describe('old saves', () => {
 
 describe('a long game with roots', () => {
   it('the test player rotates crops, grows specialities and keeps the valley alive; no child dies', () => {
-    // eight valleys: every one keeps going, and most rotate in beans (the balance pass, 19 Dec: about two in three)
+    // eight valleys: every one keeps going, and many rotate in beans (the balance pass, 19 Dec: about two in three;
+    // since families who arrive take huts standing empty, couples wait a little longer for a home, villages come a
+    // year or two later and the soil has had less time to tire by year 25: about two in five)
     let rotated = 0;
     for (const seed of Array.from({ length: 8 }, (_, v) => 1000 + v * 7)) {
       const s = S.newGame(seed, false);
@@ -317,6 +319,6 @@ describe('a long game with roots', () => {
       expect(s.families.filter((f) => (f.specs ?? []).length > 0).length).toBeGreaterThan(s.families.length / 3);
       expect(s.past.filter((p) => p.died - p.born < B.childSafe).length).toBe(0);
     }
-    expect(rotated).toBeGreaterThanOrEqual(4);
+    expect(rotated).toBeGreaterThanOrEqual(3);
   }, 120000);
 });
