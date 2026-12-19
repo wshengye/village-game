@@ -108,6 +108,8 @@ export interface Family {
   grudge?: number;
   /** Seasons of work in a row without a rest (a village family gets worn out). */
   worked?: number;
+  /** Specialities the family has grown into (ids into SPECIALITIES in specialities.ts): one at skill 3, one at 5. */
+  specs?: string[];
 }
 
 export interface Building {
@@ -145,9 +147,59 @@ export interface Field {
   lost: number;
   /** Share of the ripe crop trampled or eaten (boars, birds), 0–1. */
   trampled: number;
-  /** Share of the fields resting this year (fallow), 0–1. */
+  /** Old saves only: share of the fields resting this year. Crops and fallow are per field now (`sown`). */
   fallow?: number;
+  /** This year's fields as sown in spring: which field, what crop, and whether it's new ground. */
+  sown?: { site: number; crop: Crop; fresh: boolean }[];
+  /** Cloth (flax) waiting in the field at harvest. */
+  ripeCloth?: number;
+  /** Share of the ripe harvest that's turnips (the frost can't hurt them); 1 after the frost if turnips are still in the ground. */
+  hardy?: number;
+  /** Hand-days to bring the whole harvest in (set when autumn starts). */
+  harvestWork?: number;
+  /** Share brought in when the first frost came. */
+  cutAtFrost?: number;
 }
+
+/** What a field grows this year (see CROPS in fields.ts). */
+export type Crop = 'grain' | 'beans' | 'turnips' | 'flax' | 'fallow';
+
+/** One cleared field: where it is, how good its soil is, and what it grows. */
+export interface Plot {
+  /** Its place in FIELD_SITES (0 is the river field). */
+  site: number;
+  /** Soil in good heart, 0–1. */
+  soil: number;
+  /** This year's crop (chosen in spring). */
+  crop: Crop;
+  /** Last year's crop (grain does better after beans or a fallow year). */
+  last?: Crop;
+  /** Never sown yet: new ground gives less its first year. */
+  fresh?: boolean;
+}
+
+/** A season-end choice on the results screen (see CHOICES in choices.ts). */
+export interface SeasonChoice {
+  id: string;
+  title: string;
+  text: string;
+  options: { id: string; label: string; detail: string }[];
+  picked: string | null;
+}
+
+/** Something a season-end choice set going for a while: a better harvest, fewer fires, more fever. */
+export interface Boon {
+  id: string;
+  name: string;
+  /** What it does, in words. */
+  text: string;
+  good: boolean;
+  /** The last season it lasts (season number, year × 4 + season). */
+  until: number;
+  fx: Partial<Record<BoonHook, number>>;
+}
+/** Where a boon applies: each is a multiplier, 1 + the sum of the boons' values. */
+export type BoonHook = 'yield' | 'work' | 'wood' | 'spoil' | 'fire' | 'fever' | 'animals' | 'milk' | 'herd';
 
 export type SeasonEvent =
   | { kind: 'flood'; day: number; days: number }
@@ -205,7 +257,7 @@ export interface Choice {
 export type RequestKind =
   | 'hut' | 'ox' | 'feast' | 'settlers' | 'rest' | 'share' | 'marriage' | 'craft' | 'tools'
   | 'heir' | 'match' | 'breakthrough' | 'tribute' | 'help' | 'join' | 'mayor' | 'group' | 'takeUp'
-  | 'fallow' | 'school' | 'loan' | 'chief' | 'ultimatum';
+  | 'fallow' | 'school' | 'loan' | 'chief' | 'ultimatum' | 'speciality';
 
 export interface Request {
   id: number;
@@ -329,9 +381,11 @@ export interface GameState {
   families: Family[];
   buildings: Building[];
   field: Field;
-  /** How much land is farmed this year, in "river fields" (bigger with ploughs). */
+  /** How much work the fields take this year, in "river fields" (bigger with ploughs; crops differ). */
   fieldArea: number;
-  /** Soil in good heart, 0–1 (Village stage on): farming year after year wears it down. */
+  /** The cleared fields, each with its own soil and crop. */
+  plots: Plot[];
+  /** Average soil over the fields, 0–1 (Village stage on): farming year after year wears it down. */
   soil: number;
   herd: Herd;
   /** Crafts the village has had: the craft book. */
@@ -387,6 +441,7 @@ export interface GameState {
   /** Year × 4 + season of the last festival or feast. */
   lastFestival: number;
   /** One field rests this year (answered in spring, used when the season begins). */
+  /** Old saves only: the farmers' old "rest a field" request. Fallow is a crop now. */
   restField: boolean;
   /** Buildings on fire right now, since which day, and whether everyone is fighting it. */
   burning: { building: number; since: number; fought?: boolean }[];
@@ -429,6 +484,11 @@ export interface GameState {
   rations: Ration;
   /** Animals to slaughter for meat when the season begins. */
   slaughter: { goats: number; sheep: number; oxen: number };
+  /** This season's closing choice (results screen), and when each choice was last offered (season number). */
+  choice: SeasonChoice | null;
+  choicesSeen: Record<string, number>;
+  /** What earlier choices set going. */
+  boons: Boon[];
 }
 
 /** What a joined town can work at. */

@@ -530,3 +530,35 @@ button.begin { width: 100%; font-size: 17px; min-height: 48px; font-family: var(
 .herd-now { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 4px 2px 6px; }
 .larder .voyages { margin-top: 4px; }
 .watchbar .plan-now { font-size: 12.5px; color: var(--text-2); padding-left: 12px; border-left: 1px solid var(--edge); display: inline-flex; gap: 6px; align-items: center; }
+
+/* ── Roots: the fields, specialities, the season's choice, boons ── */
+.fields .hint { color: var(--text-2); font-size: 12.5px; margin: -4px 2px 8px; }
+.field-row { padding: 8px 10px 9px; border: 1px solid var(--edge); border-radius: 11px; background: rgba(255, 255, 255, 0.02); }
+.field-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 5px; }
+.field-top .rule-name { margin: 0; display: inline-flex; gap: 7px; align-items: center; }
+.field-top .soil { font-size: 11.5px; color: var(--good); white-space: nowrap; }
+.field-top .soil.low { color: var(--warn); }
+.field-now { font-size: 13px; color: var(--text); margin: 0 2px; }
+.crop-steps { flex-wrap: wrap; }
+.crop-steps button { flex: 1 1 0; min-width: 62px; }
+.crop-dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35); flex: none; }
+.crop-grain { background: linear-gradient(135deg, #f2cf5b, #c9922e); }
+.crop-beans { background: linear-gradient(135deg, #8cbf54, #3f7a3c); }
+.crop-turnips { background: linear-gradient(135deg, #e6dcc3 45%, #9a5a9e 55%); }
+.crop-flax { background: linear-gradient(135deg, #8fb2ec, #4b5a8a); }
+.crop-fallow { background: repeating-linear-gradient(135deg, #7d7438 0 3px, #5e9a44 3px 6px); }
+.note.spec { color: var(--gold-2); border-color: rgba(232, 182, 76, 0.45); background: rgba(232, 182, 76, 0.1); display: inline-flex; gap: 4px; align-items: center; }
+.season-choice { margin-top: 18px; padding: 14px 16px 12px; border-radius: 14px; border: 1px solid rgba(232, 182, 76, 0.55); background: linear-gradient(180deg, rgba(232, 182, 76, 0.13), rgba(232, 182, 76, 0.04)); box-shadow: 0 0 0 4px rgba(232, 182, 76, 0.06); }
+.season-choice.chosen { border-color: rgba(232, 182, 76, 0.3); box-shadow: none; }
+.season-choice .eyebrow { margin: 0 0 2px; }
+.season-choice h3 { margin: 0 0 4px; font: 700 19px var(--serif); color: var(--gold-2); }
+.season-choice .say { margin: 0; font: italic 15px/1.45 var(--serif); color: var(--text); }
+.season-choice .choices { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin-top: 10px; }
+.season-choice .choices button { text-align: left; align-content: start; min-height: 64px; }
+.season-choice .choices button[aria-pressed='true'] { border-color: var(--gold); background: rgba(232, 182, 76, 0.22); }
+.season-choice .choices button:disabled { opacity: 0.45; }
+.boons { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--edge); }
+.sign.boon { font-size: 13.5px; }
+.sign.boon b { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 0.06em; }
+.sign.boon.good b { color: var(--good); }
+.sign.boon.bad b { color: var(--warn); }

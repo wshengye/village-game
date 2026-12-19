@@ -5,6 +5,17 @@ export interface Update { id: number; date: string; title: string; lines: string
 
 export const UPDATES: Update[] = [
   {
+    id: 8,
+    date: '20 Dec',
+    title: 'Roots',
+    lines: [
+      'Every field now has its own soil, and each spring you choose what it grows: grain for the most food, beans to feed the soil (grain grows better after them), turnips the frost can’t touch and the herd eats through winter, flax for cloth, or a fallow year to rest it. You’ll see each crop in the valley.',
+      'Families grow specialities. At skill 3, and again as masters at skill 5, the head offers two ways to go: more of their own work, or something for the whole village. Trackers who guard as they hunt, ice fishers, soil keepers, healers who calm everyone…',
+      'Every season now ends with a choice: a family on the road, the flood’s silt, a harvest feast, old thatch, the seed corn in a hungry winter. Each helps one thing and costs another. What it sets going shows under the signs.',
+      'The farmers no longer ask to rest a field: fallow is a crop you choose.',
+    ],
+  },
+  {
     id: 7,
     date: '20 Dec',
     title: 'Plan ahead',

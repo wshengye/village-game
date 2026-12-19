@@ -6,7 +6,9 @@ import { CRAFTS } from './crafts';
 import { STRUCTURES, isHome } from './structures';
 import { AGES } from './ages';
 import type { Building, Cost, Family, GameState, Good, Moment, Order, Person, Post, SeasonEvent, Stock } from './types';
-import { lowShare } from '../world';
+import { lowShareNow } from './fields';
+import { specGuardsAt, specSum } from './specialities';
+import { boonMul } from './choices';
 
 // ── Random numbers (kept in the save, so a game replays the same way) ────────
 
@@ -76,7 +78,8 @@ export const hasPit = (s: GameState) => hasBuilt(s, 'pit') || hasBuilt(s, 'grana
 /** Fields cleared so far (the first one counts). */
 export const fieldsCleared = (s: GameState) => 1 + standing(s, 'field').length;
 /** Share of all the farmed land that sits in the first field's low corner (a flood bank keeps most of it dry). */
-export const lowShareOf = (s: GameState) => (lowShare() * (hasBuilt(s, 'floodbank') ? 0.2 : 1)) / fieldsCleared(s);
+/** The flood-prone low corner's share of this year's field work (fields.ts). */
+export const lowShareOf = (s: GameState) => lowShareNow(s);
 /** The ledger's name for kindling and odd jobs. */
 export const oddJobsKey = 'odd jobs';
 export const costOf = (b: { kind: string }): Cost => STRUCTURES[b.kind]?.cost ?? {};
@@ -154,6 +157,7 @@ export function dailyWood(s: GameState, day = s.day): number {
   let mult = s.season === 3 ? B.firewood.winter[s.weather[3] ?? 'normal'] : 1;
   if (coldOn(s, day)) mult *= B.firewood.coldSnap;
   if (s.season === 3) mult *= 1 - B.cloth.warmth * clothCover(s);
+  mult *= boonMul(s, 'wood');
   // every lived-in home burns by its warmth; the longhouse's big fire burns double when it's full
   let homes = 0, lived = 0;
   for (const b of s.buildings) {
@@ -226,6 +230,9 @@ export function guardHands(s: GameState, post?: Post): number {
   for (const f of s.families) {
     const k = f.craft === 'warden' ? B.guard.warden : f.craft === 'hunt' ? B.guard.hunter : 1;
     for (const c of crews(f)) if (c.order?.kind === 'guard' && (!post || c.order.post === post)) h += c.hands * moodWork(f) * k;
+    // trackers, shepherds and watchful wardens keep watch while they work
+    const spec = specGuardsAt(f, post);
+    if (spec > 0) h += craftHands(f) * moodWork(f) * spec;
   }
   return h;
 }
@@ -247,7 +254,9 @@ export function spoilMul(s: GameState): number {
   if (s.families.some((f) => f.craft === 'dairy' || f.craft === 'miller')) m *= sp.dairy;
   // the grain law (a decree of the capital)
   if (s.decrees?.includes('grainLaw')) m *= B.decrees.grain;
-  return m;
+  // a weir's dried fish, a potter's sealed jars (specialities); a choice made at a season's end
+  m *= 1 - Math.min(0.5, specSum(s, 'keep'));
+  return m * boonMul(s, 'spoil');
 }
 
 /** How much faster hands work with the village's tools (0 before bronze). */

@@ -2,6 +2,7 @@
 // births, heirs, deaths, and practice making masters.
 
 import { BALANCE as B } from './balance';
+import { specOf } from './specialities';
 import { CRAFTS, pairing, craftName, craftOne, cap } from './crafts';
 import { STRUCTURES, HOME_BY_AGE } from './structures';
 import { SETTLERS, SURNAMES, FAMILY_COLOURS, NAMES, TEMPERAMENTS, TEMPERAMENT_IDS, seedFamily, type FamilySeed } from './content';
@@ -153,7 +154,9 @@ export function foundWaitingCouples(s: GameState): void {
     a.bornTo ??= fa.id; b.bornTo ??= fb.id;
     const name = SURNAMES.find((n) => !s.families.some((f) => f.name === n) && !takenId(s, n.toLowerCase())) ?? `${a.name}son`;
     const nf: Family = {
-      id: name.toLowerCase(), name, craft: fa.craft, skill: Math.max(1, Math.min(fa.skill, fb.skill) - 1) + (fa.craft === fb.craft ? 1 : 0),
+      id: name.toLowerCase(), name, craft: fa.craft,
+      // apprentices' children (a speciality) start a skill higher
+      skill: Math.min(4, Math.max(1, Math.min(fa.skill, fb.skill) - 1) + (fa.craft === fb.craft ? 1 : 0) + (specOf(fa, 'heirs') > 0 || specOf(fb, 'heirs') > 0 ? 1 : 0)),
       practice: 0, temperament: a.temper ?? pickOf(s, TEMPERAMENT_IDS),
       headId: a.id, members: [a, b], mood: 70, trust: Math.round((fa.trust + fb.trust) / 2), home: home.id, order: { kind: 'work' },
       colour: pickOf(s, FAMILY_COLOURS), joinedYear: s.year, refusals: 0,
@@ -166,6 +169,11 @@ export function foundWaitingCouples(s: GameState): void {
       why: inLH ? `The couple founded a family of their own, ${theFamily(nf)}. They sleep in the longhouse until there’s a home for them.` : `A free home meant the couple could found a family of their own: ${theFamily(nf)}.`,
     });
     s.chronicle.push({ year: s.year, season: s.season, text: `${a.name} and ${b.name} founded ${theFamily(nf)}.` });
+    // the last of a family who marries out takes the family with them
+    for (const old of [fa, fb]) {
+      if (old.members.length) { if (!old.members.some((p) => p.id === old.headId)) old.headId = old.members[0].id; continue; }
+      familyGone(s, old, `live on in ${theFamily(nf)}`);
+    }
     craftChoice(s, nf, fa, fb);
   }
 }
@@ -197,7 +205,8 @@ export function takeUpCraft(s: GameState, f: Family, craft: Craft, skill?: numbe
   const fresh = f.craft !== craft;
   f.craft = craft;
   if (skill !== undefined) f.skill = skill;
-  if (fresh) f.practice = 0;
+  // a new craft: practice and specialities start again
+  if (fresh) { f.practice = 0; f.specs = []; }
   const first = learnCraft(s, craft);
   if (first) {
     note(s, { day: s.day, title: `${cap(craftOne(craft))} comes to River Bend`, why: `${TheFamily(f)} have taken it up: ${CRAFTS[craft].effect}`, tone: 'good', weight: 8, family: f.id, tag: 'newCraft' });
@@ -310,9 +319,11 @@ export function births(s: GameState): void {
 
 /** Steady work in a family's own craft makes masters; a master may find something new. */
 export function practiceAndBreakthroughs(s: GameState, idle: (craft: Craft) => boolean): void {
+  // a family that teaches (a speciality) helps every other family get better faster
+  const taught = s.families.some((x) => specOf(x, 'teach') > 0);
   for (const f of s.families) {
     if (f.order?.kind === 'work' && !idle(f.craft)) {
-      f.practice++;
+      f.practice += taught && specOf(f, 'teach') <= 0 ? 1.5 : 1;
       if (f.practice >= B.practice && f.skill < 5) {
         f.practice = 0;
         f.skill = Math.min(5, Math.round(f.skill) + 1);

@@ -14,13 +14,16 @@ import type { Building, Family, GameState, Person, RaidPath, SeasonEvent, Threat
 import type { FamilySeed } from './content';
 import {
   rand, randInt, pickOf, clamp, note, moodChange, headOf, TheFamily, theFamily, dailyFood, longhouse, residents,
-  hasBuilt, standing, presence, hasCraft, addStock, fieldsCleared, herdSize, dryOn, peopleCount, familyById, guardHands,
+  hasBuilt, standing, presence, hasCraft, addStock, herdSize, dryOn, peopleCount, familyById, guardHands,
 } from './core';
 import { guardsDefence, troubleOn } from './town';
 import { nationDefence } from './nation';
 import { cragsAtPeace } from './region';
 import { req, die, learnCraft, feastCost, settlerRequest } from './families';
 import { fallIll } from './threats';
+import { fieldFoods } from './fields';
+import { specMax } from './specialities';
+import { boonMul } from './choices';
 
 /** Village life starts at the village stage. */
 export const isVillage = (s: GameState) => s.stage >= 2;
@@ -34,7 +37,8 @@ const SEASON = ['spring', 'summer', 'autumn', 'winter'];
 export function foodKinds(s: GameState): string[] {
   const has = (...c: string[]) => s.families.some((f) => c.includes(f.craft));
   const k: string[] = [];
-  if (has('farm', 'miller')) k.push('grain');
+  // the fields: grain, beans and turnips, as sown this year or last
+  if (has('farm', 'miller')) for (const c of fieldFoods(s)) k.push(c);
   if (has('fish', 'smoker')) k.push('fish');
   if (has('hunt', 'smoker')) k.push('meat');
   if (has('gather', 'herbalist')) k.push('greens');
@@ -67,7 +71,6 @@ export function villageSeasonEnd(s: GameState): void {
   const v = B.variety[Math.min(foodKinds(s).length, B.variety.length - 1)];
   if (v) for (const f of s.families) moodChange(f, v);
   for (const f of s.families) if (wornOut(f)) moodChange(f, B.overwork.sag);
-  soilSeasonEnd(s);
 }
 
 /** What a village family says about village life, if anything is wrong. */
@@ -82,41 +85,7 @@ export function villageGrumble(s: GameState, f: Family): string | null {
 
 // ── The soil ─────────────────────────────────────────────────────────────────
 
-/** Every harvest tires the soil; a fallow field and the herd's manure bring it back. */
-function soilSeasonEnd(s: GameState): void {
-  const before = s.soil;
-  const rested = s.field.fallow ?? 0;
-  if (s.season === 2) s.soil -= B.soil.wear * (1 - rested);
-  if (s.season === 3) s.soil += B.soil.fallow * rested + Math.min(B.soil.manureMax, herdSize(s) * B.soil.manurePerHead);
-  s.soil = clamp(s.soil, B.soil.min, 1);
-  // a word when it crosses 90%, 75% and 60%
-  for (const at of [0.9, 0.75, 0.6]) {
-    if (before >= at && s.soil < at) {
-      note(s, {
-        day: B.daysPerSeason - 1, title: 'The soil is tiring', tone: 'bad', weight: 6, tag: 'soil',
-        why: `Year after year of harvests have worn the fields down to ${Math.round(s.soil * 100)}% of their old heart: the harvest is that much smaller. Leaving a field fallow for a year brings it back, and so does a big herd’s manure.`,
-      });
-      break;
-    }
-  }
-}
-
-/** The farmers ask to rest a field (spring, village stage, two fields or more, tired soil). */
-function fallowRequest(s: GameState): void {
-  const n = fieldsCleared(s);
-  if (s.season !== 0 || n < 2 || s.soil >= B.soil.ask || s.requests.some((r) => r.kind === 'fallow')) return;
-  const f = s.families.find((x) => x.craft === 'farm') ?? s.families[0];
-  if (!f) return;
-  const h = headOf(f).name;
-  req(s, {
-    from: f.id, who: h, kind: 'fallow',
-    text: `${h}: “The fields are tired: the soil’s down to ${Math.round(s.soil * 100)}% of its old heart. Let one lie fallow this year, and graze the herd on it.”`,
-    options: [
-      { id: 'approve', label: 'Rest one field', detail: `One of the ${n} fields isn’t sown: about ${Math.round(100 / n)}% less harvest this year, and the soil comes back (about +${Math.round((B.soil.fallow / n) * 100 + B.soil.wear * (1 / n) * 100)}%).` },
-      { id: 'refuse', label: 'Farm them all', detail: `The full harvest this year, but the soil tires further (−${Math.round(B.soil.wear * 100)}% a year).` },
-    ],
-  });
-}
+// Each field's soil and crop live in fields.ts now: fallow is a crop the council chooses in spring.
 
 // ── Planning a season: what's coming, warnings, requests ──────────────────────
 
@@ -136,7 +105,7 @@ export function villageThreats(s: GameState): Threat[] {
     out.push({ kind: 'fever', warned: rand(s) < 0.5 + (hasCraft(s, 'herbalist') || hasCraft(s, 'healer') ? 0.3 : 0) });
   }
   const fire = s.season === 1 ? (s.weather[1] === 'hard' ? B.fire.dry : B.fire.summer) : s.season === 2 ? B.fire.autumn : 0;
-  if (fire && rand(s) < fire) out.push({ kind: 'fire', warned: false });
+  if (fire && rand(s) < fire * (1 - specMax(s, 'fire')) * boonMul(s, 'fire')) out.push({ kind: 'fire', warned: false });
   const r = s.raiders.next;
   if (r && r.year === s.year && r.season === s.season) out.push({ kind: 'raid', warned: r.warned, size: r.size, from: r.from });
   return out;
@@ -181,7 +150,6 @@ export function villageRequests(s: GameState): void {
   if (s.year === 1) return;
   if (isVillage(s)) {
     festivalRequest(s);
-    fallowRequest(s);
     restRequest(s);
   }
   tributeRequest(s);
@@ -412,7 +380,7 @@ function feverDay(s: GameState, forecast: boolean): void {
   if (!sick.length) return;
   const F = B.fever;
   const herbs = hasCraft(s, 'healer') ? F.healers : hasCraft(s, 'herbalist') ? F.herbs : 1;
-  const packed = s.bell || s.active.includes('huddle') ? F.bell : 1;
+  const packed = (s.bell || s.active.includes('huddle') ? F.bell : 1) * boonMul(s, 'fever');
   const crowd = crowding(s);
   const caught: string[] = [];
   for (const { f, p } of everyone(s)) {

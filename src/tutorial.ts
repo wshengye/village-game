@@ -215,6 +215,18 @@ export const TIPS: Step[] = [
     text: () => 'Wild animals are about this season. Tap someone in a family to give them a job of their own: put them on guard at the herd, the field or the stores, wherever the signs point. Pens keep the herd safe from wolves, and a rule can send the hunters after whatever comes.',
   },
   {
+    id: 'fields', when: (s) => planning(s) && s.season === 0, target: ['fields'],
+    text: () => 'Every field has its own soil, and you choose what it grows. Grain gives the most food; beans give less but feed the soil, and grain grows better after them. As River Bend learns, turnips, flax and a fallow year join them.',
+  },
+  {
+    id: 'speciality', when: (s) => planning(s) && s.requests.some((r) => r.kind === 'speciality' && r.answer === null), target: ['request:speciality'],
+    text: () => 'A family good at its craft (skill 3), and again as masters (skill 5), grows a speciality. The head offers two ways to go: more of their own work, or something for the whole village. Whichever you choose stays with the family.',
+  },
+  {
+    id: 'choice', when: (s) => s.phase === 'results' && !!s.choice && s.year > 1, target: ['choice'],
+    text: () => 'Every season ends with a choice. Each way helps something and may cost something else, and it happens as the next season begins. What it sets going shows under the signs at the council.',
+  },
+  {
     id: 'larder', when: (s) => planning(s) && s.herd.goats + s.herd.sheep + s.herd.oxen >= 3, target: ['larder'],
     text: () => 'We have a herd now. In a hungry season you can slaughter animals for meat, or rule that the herd is eaten if the food runs out. Rations can be set here too: lean to make the stores last, hearty to cheer everyone up.',
   },

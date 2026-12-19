@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as S from './sim';
 import { BALANCE as B } from './balance';
 import { ripeHarvest } from './work';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import type { Building, GameState } from './types';
 
 /** A town: year 20, the town stage, the Bronze age, a shrine and a market, the map open. */
@@ -34,7 +34,7 @@ function botSeasons(s: GameState, n: number): void {
     S.beginSeason(s);
     botWatch(s);
     if ((s.phase as string) === 'over') break;
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if (s.phase === 'yearEnd') botYearEnd(s);
   }
 }

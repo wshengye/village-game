@@ -201,6 +201,7 @@ const ICONS: Record<string, string[]> = {
   warn: ['............', '.....rr.....', '....rrrr....', '....rWWr....', '...rrWWrr...', '...rrWWrr...', '..rrrWWrrr..', '..rrrrrrrr..', '.rrrrWWrrrr.', '.rrrrrrrrrr.', '............', '............'],
   pause: ['............', '............', '..WWW..WWW..', '..WWW..WWW..', '..WWW..WWW..', '..WWW..WWW..', '..WWW..WWW..', '..WWW..WWW..', '..WWW..WWW..', '............', '............', '............'],
   play: ['............', '............', '...WW.......', '...WWWW.....', '...WWWWWW...', '...WWWWWWW..', '...WWWWWW...', '...WWWW.....', '...WW.......', '............', '............', '............'],
+  star: ['.....g......', '....gyg.....', '....gyg.....', 'gggggyggggg.', '.gyyyyyyyg..', '..gyyyyyg...', '...gyyyg....', '..gyyyyyg...', '..gyg.gyg...', '.gyg...gyg..', '.gg.....gg..', '............'],
 };
 
 const cache = new Map<string, string>();

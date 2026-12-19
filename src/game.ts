@@ -3,7 +3,7 @@
 
 import * as S from './sim/sim';
 import { BALANCE as B } from './sim/balance';
-import type { BuildingKind, Envoy, GameState, GiftId, Moment, Order, Ration, Rules } from './sim/types';
+import type { BuildingKind, Crop, Envoy, GameState, GiftId, Moment, Order, Ration, Rules } from './sim/types';
 import { UPDATES } from './updates';
 import { saveGame, loadGame, importGame } from './save';
 import type { View } from './view';
@@ -162,6 +162,8 @@ class Game {
   rule(id: keyof Rules, choice: string): void { if (this.s) { S.setRule(this.s, id, choice); this.changed(); } }
   rations(r: Ration): void { if (this.s) { S.setRations(this.s, r); this.changed(); } }
   slaughter(kind: 'goats' | 'sheep' | 'oxen', n: number): void { if (this.s) { S.setSlaughter(this.s, kind, n); this.changed(); } }
+  crop(site: number, crop: Crop): void { if (this.s) { S.setCrop(this.s, site, crop); this.changed(); } }
+  choose(option: string): void { if (this.s) { S.pickChoice(this.s, this.s.choice?.picked === option ? null : option); this.changed(); } }
 
   answer(requestId: number, choice: string | null): void {
     if (!this.s) return;
@@ -276,7 +278,7 @@ class Game {
   /** From the report to the next season's council (with a quick fade as the season turns). */
   next(): void {
     const s = this.s;
-    if (!s || s.phase !== 'results') return;
+    if (!s || s.phase !== 'results' || S.choiceWaiting(s)) return;
     this.fadeThen(() => {
       S.continueGame(s);
       void saveGame(s);

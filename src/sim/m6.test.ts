@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as S from './sim';
 import { BALANCE as B } from './balance';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import { backFromSchool, sendToSchool } from './village';
 import type { Building, GameState } from './types';
 
@@ -228,7 +228,7 @@ describe('a long game at sea', () => {
         earned += Math.max(0, s.ledger.coin?.voyages ?? 0);
         most = Math.max(most, s.ships);
         if ((s.phase as string) === 'over') break;
-        S.continueGame(s);
+        botChoice(s); S.continueGame(s);
         if ((s.phase as string) === 'yearEnd') botYearEnd(s);
       }
       expect(s.phase).not.toBe('over');

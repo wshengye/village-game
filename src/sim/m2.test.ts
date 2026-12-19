@@ -5,7 +5,7 @@ import * as S from './sim';
 import { pairing } from './crafts';
 import { die, foundWaitingCouples } from './families';
 import { ripeHarvest } from './work';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import type { GameState } from './types';
 
 /** Play whole seasons with the test player. */
@@ -15,7 +15,7 @@ function botSeasons(s: GameState, n: number): void {
     S.beginSeason(s);
     botWatch(s);
     if ((s.phase as string) === 'over') break;
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if (s.phase === 'yearEnd') botYearEnd(s);
   }
 }
@@ -71,9 +71,10 @@ describe('the fields', () => {
   it('freshly broken ground gives less the first year; worked-in land gives the full yield', () => {
     const s = S.newGame(4, false);
     s.weather = ['normal', 'normal', 'normal', 'normal'];
-    s.field = { ...s.field, sownHigh: 1, sownLow: 1, tended: 1, fresh: 1 };
+    s.field = { ...s.field, sownHigh: 1, sownLow: 1, tended: 1 };
+    expect(s.plots[0].fresh).toBe(true);
     expect(Math.round(ripeHarvest(s))).toBe(800);
-    s.field.fresh = 0;
+    s.plots[0].fresh = false;
     expect(Math.round(ripeHarvest(s))).toBe(1000);
   });
 });
@@ -115,7 +116,7 @@ describe('the hamlet’s new problems', () => {
     const cutters = s.families.filter((f) => f.craft === 'wood');
     for (const f of cutters) f.craft = 'fish';
     s.phase = 'results';
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     const r = s.requests.find((x) => x.kind === 'takeUp');
     expect(r).toBeTruthy();
     const pick = r!.options[0].id;

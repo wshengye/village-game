@@ -26,7 +26,7 @@ import { SEASONS, timeAt, namedTime } from './look';
 import { plants, heightAt, WATER_LEVEL, FLOOD_LEVEL, HUT_SITES, FIELD_SITES, FIRE, PLOTS, FLOODBANK, RAID_PATHS, LONGHOUSE } from './world';
 import { STRUCTURES } from './sim/structures';
 import { flameSheet, C, type Season } from './pixeltex';
-import { Crops } from './crops';
+import { Crops, type FieldView } from './crops';
 import { noise2 } from './util';
 import { SEASON_NAMES } from './sim/balance';
 import type { GameState, Person, Family, Building, Moment, Post } from './sim/types';
@@ -77,7 +77,7 @@ export class View {
   private time = 0;
   /** Which doors are lit (lived-in homes), in light-slot order. */
   private litDoors: { pos: THREE.Vector3; glow: THREE.Mesh }[] = [];
-  private cropView = { sownHigh: 0, sownLow: 0, harvested: 0, frosted: false, season: 0, t: 0, area: 1, water: 0 };
+  private cropView: FieldView = { sownHigh: 0, sownLow: 0, harvested: 0, frosted: false, cutAtFrost: 0, season: 0, t: 0, crops: {}, water: 0 };
   private lastLook = '';
 
   private constructor(container: HTMLElement) {
@@ -285,8 +285,9 @@ export class View {
     // crops
     const fd = s.field;
     Object.assign(this.cropView, {
-      sownHigh: fd.sownHigh, sownLow: fd.sownLow, harvested: fd.harvested, frosted: fd.frosted, season: s.season,
-      t: s.phase === 'watch' ? s.day / 30 : s.phase === 'plan' ? 0 : 1, area: s.fieldArea,
+      sownHigh: fd.sownHigh, sownLow: fd.sownLow, harvested: fd.harvested, frosted: fd.frosted, cutAtFrost: fd.cutAtFrost ?? fd.harvested, season: s.season,
+      t: s.phase === 'watch' ? s.day / 30 : s.phase === 'plan' ? 0 : 1,
+      crops: Object.fromEntries((fd.sown ?? s.plots ?? []).map((p) => [p.site, p.crop])),
     });
 
     // people, in the clothes of their age, and the animals

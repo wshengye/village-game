@@ -582,8 +582,8 @@ Later milestone. Seasonal ambience (birdsong, rain, cicadas, wind and crackling 
 | M4 | Town and neighbours (live, 19 Dec 2026; see 24.3) | groups and taxes, prices and loans, the region map, the first rival, free villages, the land, people and trade races, the Iron age |
 | M5 | Capital and nation (live, 19 Dec 2026; see 24.4) | towns joining, roads, treaties, the war report, the Kingdoms age, the library |
 | M6 | Sail and print (live, 19 Dec 2026; see 24.5) | harbour, ships, canals, banks, the college, the sea nation |
-| **D1** | Plan ahead (built, 20 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
-| D2 | Roots | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
+| D1 | Plan ahead (live, 20 Dec 2026; see 24.6) | people's own jobs and guard posts, rules for trouble set at the council (no emergency buttons), rations, slaughtering the herd |
+| **D2** | Roots (built, 20 Dec 2026; see 24.7) | fields with their own crops and soil, family specialities at skill 3 and 5, a choice at the end of every season |
 | D3 | Lay out the town | choose each building's spot, with neighbour effects; the craft tree with hidden names |
 | M7 | Steam and beyond | railways, factories, smoke, the factory power, the chronicle and family tree for the never-ending game |
 
@@ -627,7 +627,7 @@ These are first proposals too. The numbers are in the "Village life" part of `sr
 - **Rest.** A family that works 6 seasons in a row without a rest loses 3 mood a season until it rests. The council asks to give them a season off.
 - Steady families feel all of this at 70%, as they do everything else.
 
-**Soil.**
+**Soil.** *(Changed in D2 Roots, 20 Dec 2026: each field has its own soil and crop, and fallow is a crop the council chooses. The farmers' "rest a field" request is gone. See 24.7.)*
 - Every harvest wears the soil by 6%.
 - A field left fallow for the year wears 30% less and recovers in winter.
 - Animals manure it: 0.2% a head a winter, up to 5%.
@@ -992,6 +992,30 @@ The user's round on 20 Dec 2026 (after playing M1–M6): every season should end
 **Slaughter** (`slaughter`): goat 30 food, sheep 35, ox 120; tanners get 1 cloth a hide. Plan it at the council (meat when the season begins), or let the "eat the herd" rule kill enough for 5 days' eating when the stores are empty (goats first, never the last ox while anything else is left). Losing the last ox loses the plough team.
 
 **Tests:** 109 pass (16 new in plan.test.ts). The test player keeps five valleys going 40 years with the rules (it used to ring the bell by hand).
+
+### 24.7 D2 Roots as built: the details I proposed
+
+**Fields, one by one** (fields.ts). Every cleared field (the river field plus each "Clear a field", up to six) is a plot with its own soil and its own crop, chosen at the spring council for the year. The farmers still work them all together: sowing, weeding and the harvest race are shared, but each field gives what its crop and soil make it.
+
+| Crop | Food | Work | Seed | Soil a year (village stage on) | Also | Opens |
+|---|---|---|---|---|---|---|
+| Grain | 100% | 1 | 1 | −6% | the miller's +20%; +10% after beans or fallow | always |
+| Beans | 65% | 0.9 | 1.2 | +4% | a new kind of food on the table | year 2 |
+| Turnips | 80% | 1.15 | 0.3 | −3% | the frost can't hurt them; winter fodder: no herd lost to a hard winter, winter milk ×1.5; a kind of food | Plough age |
+| Flax | none | 1.1 | 0.5 | −8% | 6 cloth per 100 food grain would give | with weavers |
+| Fallow | none | 0 | 0 | +30% | the herd's manure counts double | two fields or more |
+
+The frost now loses what's left of the grain, beans and flax, but the turnips wait in the ground and can still be brought in. Each field's soil changes when the harvest is over; the herd's manure goes on at the end of winter. The HUD shows the average; the council shows each field. Fields are drawn with their own crop: grain gold, beans flowering white with brown pods, turnips in leafy rows with purple shoulders, flax flowering blue, fallow ground in grass and clover.
+
+**Family specialities** (specialities.ts). At skill 3 the head offers two specialities, and at skill 5 two more; you choose one each time and it stays with the family (a new craft starts them again). The five founding crafts have their own (farmers: seed savers or soil keepers, then harvest masters or crop breeders; fishers: ice fishers or net makers, then weir builders or river lore; gatherers: herb wise or keen eyes, then wild larder or hedge lore; hunters: trackers or trappers, then master archers or great hunts; woodcutters: coppicers or sharp axes, then foresters or timber framers). Other crafts draw from sets for what they do: builders, herders, healers, wardens, traders, and makers. Effects are kept small (+5% at skill 3, +8–10% at skill 5 for "more of our own"), because in test games anything bigger compounded into far bigger villages. Two heads ask a season at most; an unanswered one asks again.
+
+**The season's choice** (choices.ts). From year two, every season ends with a choice on the results screen; the next season can't be planned until it's made, and it happens as the season turns. About 20 choices, each tied to what happened or what River Bend has: lambing time (a herd), a family on the road, the young ones, the flood's silt (after a flood), a stranger's seed, a fair down the river (with free villages), a toll on the road (a town), midsummer's eve, parched fields (a dry summer), a wild bees' nest, old thatch (village), hay or grain (a big herd), harvest home, culling before winter, gleaning (a struggling family), wood for the winter (a low woodpile), a buyer for grain, a travelling healer, long nights, the seed corn (low stores), thick ice, a winter dance, a quarrel on market day (a town). Every option helps one thing and costs or risks another. A choice doesn't come round again for two years if anything else fits. Some set a **boon** going for a few seasons (a multiplier on the harvest, work, wood burned, spoiling, fires, fever, milk or the herd's growth), shown under the elders' signs at the council.
+
+**Balance, measured** (30 valleys, 30 years, the test player): before D2, 92 people on average, 117 hungry days, 7 valleys lost. With D2 and a careful test player: 158 people, 38 hungry days, 2 lost. Crops alone are neutral; specialities and choices each add. Left for the balance pass after M7.
+
+**Also fixed:** the last member of a family who marries out takes the family with them (it used to leave an empty family behind).
+
+**Tests:** 127 pass (18 new in roots.test.ts).
 
 ## 25. Open questions for the next design rounds
 

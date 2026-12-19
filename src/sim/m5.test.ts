@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import * as S from './sim';
 import { BALANCE as B } from './balance';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import type { Building, GameState, Request } from './types';
 
 /** A town in the Iron age: year 30, a shrine and a market, the map open, a chief chosen. */
@@ -41,7 +41,7 @@ function botSeasons(s: GameState, n: number): void {
     S.beginSeason(s);
     botWatch(s);
     if ((s.phase as string) === 'over') break;
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if ((s.phase as string) === 'yearEnd') botYearEnd(s);
   }
 }
@@ -271,12 +271,12 @@ describe('the capital', () => {
     S.beginSeason(s); botWatch(s);
     expect(s.stage).toBe(3);
     v.joined = S.seasonNo(s); v.loyalty = 80; v.focus = 'food'; v.looksTo = 'us';
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if ((s.phase as string) === 'yearEnd') botYearEnd(s);
     S.beginSeason(s); botWatch(s);
     expect(s.stage).toBe(4);
     expect(S.decreesOpen(s)).toBe(true);
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if ((s.phase as string) === 'yearEnd') botYearEnd(s);
     S.toggleDecree(s, 'levy'); S.toggleDecree(s, 'marketPeace'); S.toggleDecree(s, 'charters');
     expect(s.decrees).toEqual(['levy', 'marketPeace']);

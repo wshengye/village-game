@@ -11,6 +11,7 @@ import type { Family, Order, Request, GameState, Good } from '../sim/types';
 import { Icon, Meter, Portrait, SEASON_TITLE, hands, useGame, plural } from './bits';
 import { TownPanel } from './Town';
 import { People, Rules, Larder, ownJobs } from './Plan';
+import { Fields, Specs, Boons } from './Roots';
 
 export function Council() {
   const g = useGame();
@@ -46,6 +47,7 @@ export function Council() {
           <h3>The families</h3>
           {s.families.map((f) => <FamilyCard key={f.id} f={f} />)}
         </section>
+        {s.year > 1 && <Fields s={s} />}
         <Rules s={s} />
         {s.requests.length > 0 && (
           <section class="group-block">
@@ -72,6 +74,7 @@ function Signs({ s }: { s: GameState }) {
           {w.text} <span class="sure">({Math.round(w.sure * 10)} in 10 sure)</span>
         </p>
       ))}
+      <Boons s={s} />
     </section>
   );
 }
@@ -127,6 +130,7 @@ function FamilyCard({ f }: { f: Family }) {
         <Meter label="Trust" value={f.trust} title={`Trust ${Math.round(f.trust)}: how they feel about you. Low mood and low trust together and they may leave.`} />
       </div>
       <p class="family-notes">
+        <Specs f={f} />
         {crowded ? <span class="note warn">Sleeps in the longhouse{S.isCrowded(s) ? ', crowded' : ''}</span> : <span class="note">Has a {homeName(s, f)}</span>}
         {!crowded && S.overcrowded(f) && <span class="note warn">{f.members.length} under one roof</span>}
         {ill.map((p) => <span key={p.id} class="note bad">{p.name} {p.fever ? 'has the fever' : 'is ill'}</span>)}
@@ -269,7 +273,8 @@ function Forecast() {
   const s = g.s!;
   const fc = g.forecast();
   const cost = S.pendingCosts(s);
-  const unanswered = s.requests.filter((r) => r.answer === null).length;
+  // a speciality left unanswered is simply asked again next season
+  const unanswered = s.requests.filter((r) => r.answer === null && r.kind !== 'speciality').length;
   const noOrder = s.families.filter((f) => !f.order);
   const can = S.affordable(s);
   const runsOut = fc?.log.find((m) => m.tag === 'hungry');

@@ -9,6 +9,7 @@ import type { SeasonIndex } from '../sim/balance';
 import type { Good, Request } from '../sim/types';
 import { GOODS } from '../sim/ages';
 import { Icon, Portrait, SEASON_TITLE, useGame } from './bits';
+import { SeasonChoice } from './Roots';
 
 const LEDGER: Record<string, string> = {
   fish: 'fish caught', gathered: 'gathered', foraged: 'foraged', hunted: 'hunted', harvest: 'harvest', goats: 'goats’ milk',
@@ -68,8 +69,10 @@ export function Results() {
             );
           })}
         </ul>
+        <SeasonChoice s={s} />
         <div class="modal-foot">
-          <button class="primary" data-coach="next" onClick={() => g.next()}>{next} <kbd>Enter</kbd></button>
+          {S.choiceWaiting(s) && <small class="hint">Make the season’s choice first.</small>}
+          <button class="primary" data-coach="next" disabled={S.choiceWaiting(s)} onClick={() => g.next()}>{next} <kbd>Enter</kbd></button>
         </div>
       </section>
     </div>

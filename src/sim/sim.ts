@@ -13,14 +13,17 @@ import {
   rand, pickOf, pickSome, clamp, headOf, familyHands, peopleCount, familyById, theFamily, TheFamily,
   longhouse, inLonghouse, isCrowded, hasBuilt, lowShareOf, dailyWood, floodOn, blizzardOn, dryOn,
   addStock, canPay, pay, addCost, costText, note, moodChange, trustChange, hasCraft, herdSize, herdRoom, clothCover,
-  presence, yearOne, fieldsCleared, jobOf, type Stock,
+  presence, yearOne, jobOf, type Stock,
 } from './core';
 import {
   req, hutRequest, settlerRequest, settlerSeed, joinFamily, marriageProposal, marriageAnswer, foundWaitingCouples,
   takeUpCraft, learnCraft, births, practiceAndBreakthroughs, heirRequests, heirAnswer, die, familyGone, randomRequests,
   overcrowded, lifelineRequests,
 } from './families';
-import { dayWork, herdDay, idleSeason, ripeHarvest, farmedArea, buildShare } from './work';
+import { dayWork, herdDay, idleSeason, buildShare } from './work';
+import { syncPlots, sowPlan, ripen, fieldsAfterHarvest, manureFields, hasFodder } from './fields';
+import { specialityRequests, specialityAnswer, specMoodLift, specMax, hasTier } from './specialities';
+import { offerChoice, applyChoice, tidyBoons, choiceWaiting, matchInTheAir } from './choices';
 import { isTown, openMarket, groupRequests, groupAnswer, townBegin, townSeasonEnd, townOpens, marketCosts, troubleOn } from './town';
 import { openRegion, regionRequests, regionWarnings, helpAnswer, sendEnvoys, regionSeasonEnd, envoyCosts, goesOver, newRivals, tollPaid, joinedTowns } from './region';
 import { nationRequests, nationBegin, nationSeasonEnd, roadCosts, joinAnswer, chiefAnswer, ultimatumAnswer, nationPeople } from './nation';
@@ -40,6 +43,9 @@ export * from './region';
 export * from './nation';
 export * from './sea';
 export * from './rules';
+export * from './fields';
+export * from './specialities';
+export * from './choices';
 export {
   defence, canMeetRaiders, raidersAbout, walled, raidRule, foodKinds, seasonsSinceFestival, wornOut, crowding, feverish,
   isVillage, seasonNo, spotOf, canBurn, burnDown, RAID_FROM, tollFor,
@@ -55,26 +61,19 @@ export { animalsAbout } from './threats';
 
 // ── A new game ───────────────────────────────────────────────────────────────
 
-/** The share of the land sown for the first time this spring: the camp's own field in year one, and fields finished last year. */
-function freshShare(s: GameState): number {
-  const fields = s.buildings.filter((b) => b.kind === 'field' && b.done && !b.ruined);
-  const fresh = (s.year === 1 ? 1 : 0) + fields.filter((b) => (b.built ?? 0) === s.year - 1).length;
-  return clamp(fresh / (1 + fields.length), 0, 1);
-}
-
 function emptyField(): Field {
   return { sownHigh: 0, sownLow: 0, tended: 0, ripe: 0, harvested: 0, frosted: false, lost: 0, trampled: 0 };
 }
 const noGoods = (): Record<Good, number> => Object.fromEntries(GOOD_IDS.map((g) => [g, 0])) as Record<Good, number>;
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 const noGroups = (): GameState['groups'] => Object.fromEntries(GROUP_IDS.map((g) => [g, { grudge: 0, trouble: 0 }])) as GameState['groups'];
 
 export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true): GameState {
   const s: GameState = {
     version: SAVE_VERSION, seed, rng: seed, year: 1, season: 0, phase: 'plan', day: 0,
     food: B.start.food, wood: B.start.wood, goods: noGoods(), age: 0, stage: 0,
-    families: [], buildings: [], field: { ...emptyField(), fresh: 1 }, fieldArea: 1, soil: 1, herd: { goats: 0, sheep: 0, oxen: 0 }, known: [],
+    families: [], buildings: [], field: emptyField(), fieldArea: 1, plots: [{ site: 0, soil: 1, crop: 'grain', fresh: true }], soil: 1, herd: { goats: 0, sheep: 0, oxen: 0 }, known: [],
     weather: [], events: [], warnings: [], requests: [], trader: null, promises: [],
     perks: { ox: false, axes: false, nets: false, goats: false, seed: false, dogs: false, almanac: false, festival: null, salt: false, breed: false },
     bell: false, uses: B.emergencyUses, active: [], log: [], ledger: {}, made: {}, moodAtStart: {},
@@ -88,6 +87,7 @@ export function newGame(seed = Math.floor(Math.random() * 1e9), tutorial = true)
     // a guided first year starts with nothing decided, so Maud can show how the rules work
     rules: tutorial ? { ...DEFAULT_RULES, flood: 'work', blizzard: 'work', woodLow: 'hearths' } : { ...DEFAULT_RULES },
     rations: 'full', slaughter: { goats: 0, sheep: 0, oxen: 0 },
+    choice: null, choicesSeen: {}, boons: [],
   };
   const id = () => s.nextId++;
   s.buildings.push({ id: id(), kind: 'longhouse', site: -1, work: 0, paid: {}, done: true, owner: null });
@@ -122,7 +122,7 @@ function drawWeather(s: GameState): Weather[] {
 // ── Planning ─────────────────────────────────────────────────────────────────
 
 /** Requests that wait from one season to the next until they're answered. */
-const KEEP: Request['kind'][] = ['craft', 'breakthrough'];
+const KEEP: Request['kind'][] = ['craft', 'breakthrough', 'speciality'];
 
 /** Set up the council for the coming season: the signs, the requests, the trader. */
 export function planSeason(s: GameState): void {
@@ -131,6 +131,8 @@ export function planSeason(s: GameState): void {
   s.bell = false;
   s.active = [];
   s.requests = s.requests.filter((r) => r.answer === null && KEEP.includes(r.kind));
+  syncPlots(s);
+  tidyBoons(s);
   s.trader = null;
   foundWaitingCouples(s);
   s.coming = [...rollThreats(s), ...villageThreats(s)];
@@ -145,6 +147,7 @@ export function planSeason(s: GameState): void {
   groupRequests(s);
   regionRequests(s);
   nationRequests(s);
+  specialityRequests(s);
   seaPlan(s);
   // the river traders come every season, and so do market days once there's a market (unless the merchants are angry)
   const traderComes = s.season === 2 || ((hasCraft(s, 'trader') || hasBuilt(s, 'market')) && !yearOne(s));
@@ -287,7 +290,7 @@ function applyAnswer(s: GameState, r: Request): void {
   const choice = r.options.find((o) => o.id === a);
   if (choice?.cost) pay(s, choice.cost, 'gifts');
   const refused = a === 'refuse' || a === 'ignored';
-  if (f && !['marriage', 'craft', 'breakthrough', 'heir', 'fallow', 'school', 'tribute', 'group', 'help', 'join', 'chief', 'ultimatum'].includes(r.kind)) {
+  if (f && !['marriage', 'craft', 'breakthrough', 'heir', 'fallow', 'school', 'tribute', 'group', 'help', 'join', 'chief', 'ultimatum', 'speciality'].includes(r.kind)) {
     if (refused) { trustChange(f, a === 'ignored' ? -4 : -7); f.refusals++; moodChange(f, -3); }
     else f.refusals = 0;
   }
@@ -308,8 +311,12 @@ function applyAnswer(s: GameState, r: Request): void {
           : { day: 0, title: 'A feast by the fire', why: `${f ? headOf(f).name : 'Someone'} asked for it, and everyone ate well. Every family is happier.`, tone: 'good', weight: 4, tag: 'feast' });
       }
       break;
-    case 'fallow':
-      s.restField = a === 'approve';
+    case 'fallow': // old saves: fallow is a crop now
+      break;
+    case 'speciality':
+      if (r.from && r.answer) specialityAnswer(s, r.from, r.answer);
+      // unanswered, they'll ask again (if they're still here and still without one)
+      else if (f && !hasTier(f, (r.data?.tier as 3 | 5) ?? 3)) s.requests.push({ ...r, answer: null });
       break;
     case 'school':
       if (a !== 'refuse' && a !== 'ignored' && Number.isFinite(Number(a))) sendToSchool(s, Number(a), (r.data?.place as SchoolPlace | undefined) ?? !!r.data?.library);
@@ -433,12 +440,11 @@ export function beginSeason(s: GameState, forecast = false): void {
   }
   if (s.season === 3 && s.perks.salt) for (const f of s.families) moodChange(f, 8);
   if (s.season === 0) {
-    s.field = emptyField(); s.fieldArea = farmedArea(s); s.field.fresh = freshShare(s);
-    // one field resting this year: less to sow and reap, and the soil comes back
-    if (s.restField && fieldsCleared(s) > 1) { s.field.fallow = 1 / fieldsCleared(s); s.fieldArea *= 1 - s.field.fallow; }
+    // the fields are sown as planned at the council: each its own crop
+    s.field = emptyField(); s.fieldArea = sowPlan(s);
     s.restField = false;
   }
-  if (s.season === 2) s.field.ripe = ripeHarvest(s);
+  if (s.season === 2) ripen(s);
   for (const f of s.families) if (!f.order) f.order = { kind: 'work' };
 }
 
@@ -516,7 +522,7 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
 
   // ── Mood, sickness ──
   const crowded = isCrowded(s);
-  const heal = presence(s, 'healer') > 0 ? 3 : presence(s, 'herbalist') > 0 ? 2 : 1;
+  const heal = (presence(s, 'healer') > 0 ? 3 : presence(s, 'herbalist') > 0 ? 2 : 1) * (1 + specMax(s, 'heal'));
   for (const f of s.families) {
     let m = (B.mood.rest - f.mood) * B.mood.drift;
     if (crowded && f.home === longhouse(s).id && !s.bell) m += B.mood.crowded / B.daysPerSeason;
@@ -531,7 +537,7 @@ export function stepDay(s: GameState, forecast = false): Moment[] {
     for (const p of f.members) {
       if (p.ill <= 0) continue;
       p.ill = Math.max(0, p.ill - (jobOf(f, p)?.kind === 'rest' || s.bell ? 2 : 1) * heal);
-      if (p.ill === 0) note(s, { day: d, title: `${p.name} ${f.name} is well again`, why: heal > 1 ? `The ${heal > 2 ? 'healers' : 'herbalists'} saw to it.` : 'Rest and the fire did their work.', tone: 'good', weight: 2, family: f.id });
+      if (p.ill === 0) note(s, { day: d, title: `${p.name} ${f.name} is well again`, why: presence(s, 'healer') > 0 ? 'The healers saw to it.' : presence(s, 'herbalist') > 0 ? 'The herbalists saw to it.' : 'Rest and the fire did their work.', tone: 'good', weight: 2, family: f.id });
     }
   }
   if (!forecast && s.year > 1) elderDeaths(s, d);
@@ -572,7 +578,11 @@ function endSeason(s: GameState): void {
     if (o?.kind === 'help' && idleSeason(f.craft, s.season)) f.order = { kind: 'work' };
   }
   herdSeason(s);
+  if (s.season === 2) fieldsAfterHarvest(s);
+  if (s.season === 3) manureFields(s);
   villageSeasonEnd(s);
+  const lift = specMoodLift(s);
+  if (lift > 0) for (const f of s.families) moodChange(f, lift);
   townSeasonEnd(s);
   nationSeasonEnd(s);
   seaSeasonEnd(s);
@@ -591,6 +601,7 @@ function endSeason(s: GameState): void {
   checkAge(s);
   s.report = makeReport(s);
   s.phase = s.families.length ? 'results' : 'over';
+  if (s.phase === 'results') offerChoice(s);
 }
 
 /** The herd: animals beyond what the meadows and pens hold wander off; a hard winter kills some. */
@@ -599,7 +610,7 @@ function herdSeason(s: GameState): void {
   if (n <= 0) return;
   let keep = 1;
   if (n > room) keep = (room + (n - room) * 0.5) / n;
-  if (s.season === 3 && s.weather[3] === 'hard' && !s.perks.breed) keep *= 0.9;
+  if (s.season === 3 && s.weather[3] === 'hard' && !s.perks.breed && !hasFodder(s)) keep *= 0.9;
   if (!hasCraft(s, 'herder') && n > B.herd.room) keep *= 1 - B.herd.dwindle;
   s.herd.goats *= keep; s.herd.sheep *= keep;
 }
@@ -716,13 +727,14 @@ function reactionLine(s: GameState, f: Family): string {
 
 /** Read the report, then on to the next season (or the year's end). */
 export function continueGame(s: GameState): void {
-  if (s.phase !== 'results') return;
+  if (s.phase !== 'results' || choiceWaiting(s)) return;
+  applyChoice(s);
   if (s.season === 3) {
     s.phase = 'yearEnd';
     s.gifts = makeGifts(s);
     s.giftChosen = null;
     s.requests = s.requests.filter((r) => r.answer === null && KEEP.includes(r.kind));
-    marriageProposal(s, yearOne(s));
+    marriageProposal(s, yearOne(s) || matchInTheAir(s));
     if (!yearOne(s)) heirRequests(s);
     return;
   }
@@ -910,6 +922,18 @@ export function migrate(raw: any): GameState | null {
     s.rations = 'full';
     s.slaughter = { goats: 0, sheep: 0, oxen: 0 };
     s.active = (s.active ?? []).filter((a: string) => a !== 'hunters');
+  }
+  if (s.version < 8) {
+    s.version = 8;
+    // every field cleared so far, all at the old soil, all grain
+    const sites = [0, ...(s.buildings ?? []).filter((b: Building) => b.kind === 'field' && b.done && !b.ruined).map((b: Building) => b.site)];
+    s.plots = sites.map((site: number) => ({ site, soil: s.soil ?? 1, crop: 'grain', fresh: false }));
+    s.choice = null;
+    s.choicesSeen = {};
+    s.boons = [];
+    s.requests = (s.requests ?? []).filter((r: Request) => r.kind !== 'fallow');
+    // this year's field, if it's already sown: say what's in it
+    if (s.field && s.season > 0) s.field.sown = s.plots.map((p: { site: number }) => ({ site: p.site, crop: 'grain', fresh: false }));
   }
   return s as GameState;
 }

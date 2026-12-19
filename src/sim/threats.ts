@@ -2,6 +2,7 @@
 // Raiders, fever and fire join in later ages. Children under twelve never die from any of it.
 
 import { BALANCE as B } from './balance';
+import { frostBites, turnipsWaiting } from './fields';
 import { YEAR_ONE, MAUD } from './content';
 import type { Family, GameState, Person, Post, SeasonEvent, Threat, Warning, Weather } from './types';
 import {
@@ -149,14 +150,18 @@ export function eventsToday(s: GameState, forecast: boolean): void {
         note(s, { day: d, title: 'A dry spell', why: 'No rain for weeks. The field’s promise shrinks, and the river runs low and warm.', tone: 'bad', weight: 6, stop: true, tag: 'dry' });
         break;
       case 'frost': {
-        s.field.frosted = true;
-        const left = s.field.ripe > 0 ? 1 - s.field.harvested : 0;
-        s.field.lost = left;
-        if (s.field.ripe <= 0) break;
-        note(s, left > 0.01
-          ? { day: d, title: 'The first frost', why: `The frost came on day ${d + 1} with ${Math.round(left * 100)}% of the harvest still in the field, about ${Math.round(left * s.field.ripe)} food lost. More hands would have brought it in sooner.`, tone: 'bad', weight: 8, stop: true, tag: 'frost' }
-          : { day: d, title: 'The first frost', why: 'The harvest was already in. The frost found nothing to spoil.', tone: 'good', weight: 4, tag: 'frost' });
-        for (const f of s.families) if (f.craft === 'farm' && left > 0.2) moodChange(f, -6);
+        if (s.field.ripe <= 0) { s.field.frosted = true; s.field.lost = 0; break; }
+        const left = 1 - s.field.harvested;
+        // grain, beans and flax still standing are lost; turnips wait in the ground (fields.ts)
+        const lost = frostBites(s);
+        const waiting = turnipsWaiting(s);
+        const turnipNote = waiting ? ' The turnips can wait in the ground.' : '';
+        note(s, left > 0.01 && s.field.lost > 0.005
+          ? { day: d, title: 'The first frost', why: `The frost came on day ${d + 1} with ${Math.round(left * 100)}% of the harvest still in the field: about ${[lost.food >= 0.5 ? `${Math.round(lost.food)} food` : '', lost.cloth >= 0.5 ? `${Math.round(lost.cloth)} cloth` : ''].filter(Boolean).join(' and ')} lost.${turnipNote} More hands would have brought it in sooner.`, tone: 'bad', weight: 8, stop: true, tag: 'frost' }
+          : left > 0.01
+            ? { day: d, title: 'The first frost', why: 'Only turnips were left in the ground, and the frost can’t hurt them.', tone: 'good', weight: 4, tag: 'frost' }
+            : { day: d, title: 'The first frost', why: 'The harvest was already in. The frost found nothing to spoil.', tone: 'good', weight: 4, tag: 'frost' });
+        for (const f of s.families) if (f.craft === 'farm' && s.field.lost > 0.2) moodChange(f, -6);
         break;
       }
       case 'rats': {

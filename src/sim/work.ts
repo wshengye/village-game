@@ -12,7 +12,9 @@ import {
   stockOf, inLonghouse, residents, moodChange, theFamily, TheFamily, hasBuilt, standing, herdSize, herdRoom, toolBonus,
   type Stock, fieldsCleared, hasCraft, presence, clamp, peopleCount, crews, jobOf,
 } from './core';
-import { harvestHeldBack } from './town';
+import { fieldYield, workArea, seedShare, sownShare, turnipsWaiting, hasFodder } from './fields';
+import { specOf, specMax, craftMul } from './specialities';
+import { boonMul } from './choices';
 import { foundWaitingCouples } from './families';
 
 // ── Who works on what ────────────────────────────────────────────────────────
@@ -26,7 +28,7 @@ export function craftHasWork(s: GameState, craft: Craft, day = s.day): boolean {
     switch (s.season) {
       case 0: return fd.sownHigh < 0.999 || (fd.sownLow < 0.999 && !floodOn(s, day)) || L === 0;
       case 1: return true; // weeding, then foraging round the field
-      case 2: return !fd.frosted && fd.harvested < 0.999 && fd.ripe > 0;
+      case 2: return (!fd.frosted || turnipsWaiting(s)) && fd.harvested < 0.999 && fd.ripe > 0;
       default: return false;
     }
   }
@@ -121,7 +123,7 @@ export function dayWork(s: GameState, c: DayConditions): void {
     if (e) e.u += n; else units.set(k, { f, o, u: n });
   };
   const tools = 1 + toolBonus(s);
-  const ration = B.rations[s.rations ?? 'full'].work;
+  const ration = B.rations[s.rations ?? 'full'].work * boonMul(s, 'work');
   let hands = 0;
   for (const f of s.families) {
     for (const crew of crews(f)) {
@@ -140,7 +142,8 @@ export function dayWork(s: GameState, c: DayConditions): void {
       }
       hands += h;
       const own = t === f;
-      const share = own ? skillMul(f) : f.craft === t.craft ? skillMul(f) : B.helpShare;
+      // helpers work at helpers' pace, unless they're in the same craft or have a knack for helping
+      const share = own || f.craft === t.craft || specOf(f, 'help') > 0 ? craftMul(f) : B.helpShare;
       const o = own ? effectiveOrder(s, f, crew.order) : effectiveOrder(s, t);
       add(t, o ?? { kind: 'work' }, h * share * tools);
     }
@@ -185,6 +188,7 @@ function craftWork(s: GameState, f: Family, u: number, c: DayConditions): void {
 function makeWork(s: GameState, f: Family, u: number, c: DayConditions): void {
   const def = CRAFTS[f.craft];
   let k = u * (def.rate?.[s.season] ?? 1);
+  if (s.season === 3) k *= 1 + specOf(f, 'winter');
   if (def.workplace && !hasBuilt(s, def.workplace)) k *= def.bare ?? 0.5;
   if (k <= 0 || !def.makes) { oddJobs(s, u); return; }
   if (f.craft === 'wood' && s.perks.axes) k *= 1.2;
@@ -220,7 +224,7 @@ function makeWork(s: GameState, f: Family, u: number, c: DayConditions): void {
 function herdWork(s: GameState, f: Family, u: number): void {
   const room = herdRoom(s), n = herdSize(s);
   if (n < room) {
-    const grow = n < 1 ? u * 0.02 : u * B.herd.grow;
+    const grow = (n < 1 ? u * 0.02 : u * B.herd.grow) * (1 + specMax(s, 'herd', 'herd')) * boonMul(s, 'herd');
     const sheepShare = n > 0 ? s.herd.sheep / n : 0;
     s.herd.goats += grow * (1 - sheepShare);
     s.herd.sheep += grow * sheepShare;
@@ -233,8 +237,11 @@ export function herdDay(s: GameState): void {
   const n = herdSize(s);
   if (n <= 0) return;
   const tended = presence(s, 'herder') > 0 ? B.herd.tended : 1;
-  addStock(s, 'food', n * B.herd.milk[s.season] * tended, 'milk');
-  if (s.season === 0 && s.herd.sheep > 0) addStock(s, 'cloth', s.herd.sheep * B.herd.wool * (presence(s, 'herder') > 0 ? 1 : 0.5), 'wool');
+  const fine = 1 + specMax(s, 'output', 'herd');
+  // turnips through the winter: half as much milk again
+  const fodder = s.season === 3 && hasFodder(s) ? 1.5 : 1;
+  addStock(s, 'food', n * B.herd.milk[s.season] * tended * fine * fodder * boonMul(s, 'milk'), 'milk');
+  if (s.season === 0 && s.herd.sheep > 0) addStock(s, 'cloth', s.herd.sheep * B.herd.wool * (presence(s, 'herder') > 0 ? 1 : 0.5) * fine, 'wool');
 }
 
 // ── The fields ───────────────────────────────────────────────────────────────
@@ -260,7 +267,7 @@ function farmWork(s: GameState, f: Family, u: number, c: DayConditions): void {
       fd.sownHigh = Math.min(1, fd.sownHigh + (use * (needHigh / need)) / ((1 - L) * W));
       if (needLow > 0) fd.sownLow = Math.min(1, fd.sownLow + (use * (needLow / need)) / (L * W));
       const after = fd.sownHigh * (1 - L) + fd.sownLow * L;
-      addStock(s, 'food', -Math.min(s.food, (after - before) * B.field.seed * A), 'seed');
+      addStock(s, 'food', -Math.min(s.food, (after - before) * B.field.seed * A * seedShare(s)), 'seed');
       made(s, f, 0, 0, use);
       if (after >= 0.999 && before < 0.999) note(s, { day: s.day, title: A > 1 ? 'The fields are sown' : 'The field is sown', why: `${TheFamily(f)} finished the sowing by day ${s.day + 1}. Their spare hands forage for greens and roots.`, tone: 'good', weight: 4, family: f.id });
       if (u > use) forage(s, f, u - use, false);
@@ -276,14 +283,15 @@ function farmWork(s: GameState, f: Family, u: number, c: DayConditions): void {
       if (u > use) forage(s, f, u - use, c.dry);
       return;
     }
-    case 2: { // the harvest race: bring it in before the frost
-      if (fd.frosted || fd.harvested >= 1 || fd.ripe <= 0) { forage(s, f, u, false); return; }
-      const HW = B.field.harvestWork * A * ploughWork(s) * Math.max(0.05, sownShare(s));
+    case 2: { // the harvest race: bring it in before the frost (turnips can wait for it)
+      if ((fd.frosted && !turnipsWaiting(s)) || fd.harvested >= 1 || fd.ripe <= 0) { forage(s, f, u, false); return; }
+      const HW = (fd.harvestWork ?? B.field.harvestWork * A * ploughWork(s) * Math.max(0.05, sownShare(s))) / (1 + specOf(f, 'reap'));
       const step = Math.min(1 - fd.harvested, u / HW);
-      const food = step * fd.ripe;
+      const food = step * fd.ripe, cloth = step * (fd.ripeCloth ?? 0);
       fd.harvested += step;
       addStock(s, 'food', food, 'harvest'); made(s, f, food, 0, step * HW);
-      if (fd.harvested >= 0.999) note(s, { day: s.day, title: 'The harvest is in', why: `Every sheaf brought in by day ${s.day + 1}: ${Math.round(fd.ripe)} food from the ${fieldsCleared(s) > 1 ? 'fields' : 'river field'}.`, tone: 'good', weight: 6, family: f.id, tag: 'harvest' });
+      if (cloth > 0) addStock(s, 'cloth', cloth, 'flax');
+      if (fd.harvested >= 0.999) note(s, { day: s.day, title: 'The harvest is in', why: `Everything brought in by day ${s.day + 1}: ${Math.round(fd.ripe)} food${(fd.ripeCloth ?? 0) > 0 ? ` and ${Math.round(fd.ripeCloth ?? 0)} cloth` : ''} from the ${fieldsCleared(s) > 1 ? 'fields' : 'river field'}.`, tone: 'good', weight: 6, family: f.id, tag: 'harvest' });
       const spare = u - step * HW;
       if (spare > 0.01) forage(s, f, spare, false);
       return;
@@ -293,24 +301,11 @@ function farmWork(s: GameState, f: Family, u: number, c: DayConditions): void {
   }
 }
 
-/** Share of this year's land that was sown (0–1). */
-const sownShare = (s: GameState) => { const L = lowShareOf(s); return s.field.sownHigh * (1 - L) + s.field.sownLow * L; };
+/** The harvest waiting in the fields when autumn starts (fields.ts works it out field by field). */
+export const ripeHarvest = (s: GameState) => fieldYield(s).food;
 
-/** The harvest waiting in the field when autumn starts. */
-export function ripeHarvest(s: GameState): number {
-  const fd = s.field;
-  const sown = sownShare(s);
-  const tend = B.field.untended + (1 - B.field.untended) * fd.tended;
-  const iron = s.age >= 3 ? 1.2 : 1;
-  const mill = hasCraft(s, 'miller') ? 1.2 : 1;
-  const ground = 1 - (fd.fresh ?? 0) * (1 - B.field.newGround);
-  // tired soil (from the village stage) gives less
-  // angry farmers (town stage) hold some back
-  return B.field.yield * (s.soil ?? 1) * ground * s.fieldArea * sown * tend * B.field.summer[s.weather[1] ?? 'normal'] * (s.perks.seed ? 1.2 : 1) * iron * mill * (1 - fd.trampled) * harvestHeldBack(s);
-}
-
-/** How much land is farmed this year: cleared fields, twice over once there are ploughs. */
-export const farmedArea = (s: GameState) => fieldsCleared(s) * (s.age >= 1 ? B.plough.area : 1);
+/** How much work the fields take this year, in river fields (fields.ts). */
+export const farmedArea = (s: GameState) => workArea(s);
 
 // ── Building ─────────────────────────────────────────────────────────────────
 

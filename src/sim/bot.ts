@@ -5,7 +5,7 @@
 import * as S from './sim';
 import { CRAFTS } from './crafts';
 import { BALANCE as B } from './balance';
-import type { GameState, Order, Request } from './types';
+import type { Crop, GameState, Order, Request } from './types';
 
 const W: Order = { kind: 'work' };
 const help = (id?: string): Order => (id ? { kind: 'help', family: id } : W);
@@ -130,6 +130,7 @@ export function botPlan(s: GameState): void {
   botTown(s);
   botRules(s);
   botGuards(s);
+  botCrops(s);
   // a match that could found a new craft, once a season
   if (S.canSuggestMatch(s) && comfortable(s)) {
     const m = S.matchCandidates(s).find((x) => x.craft && !s.known.includes(x.craft));
@@ -159,7 +160,7 @@ function answerNew(s: GameState, r: Request): boolean {
     return true;
   }
   if (r.kind === 'breakthrough') { S.answer(s, r.id, 'keep'); return true; }
-  if (r.kind === 'fallow') { S.answer(s, r.id, s.soil < 0.82 ? 'approve' : 'refuse'); return true; }
+  if (r.kind === 'speciality') { S.answer(s, r.id, r.options[0].id); return true; }
   if (r.kind === 'school') { S.answer(s, r.id, S.peopleCount(s) > 40 ? r.options[0].id : 'refuse'); return true; }
   if (r.kind === 'tribute') {
     const size = Number(r.data?.size ?? 0);
@@ -227,6 +228,56 @@ function botRules(s: GameState): void {
   S.setRule(s, 'fire', 'all');
   S.setRule(s, 'hungry', 'herd');
   S.setRule(s, 'ship', 'call');
+}
+
+/** Spring crops: rest the most tired field, beans after grain on tiring ground, turnips for a big herd, grain elsewhere. */
+function botCrops(s: GameState): void {
+  if (!S.cropsOpen(s)) return;
+  const plots = [...s.plots].sort((a, b) => a.soil - b.soil);
+  let fallow = false, turnips = false;
+  for (const p of plots) {
+    let c: Crop = 'grain';
+    if (!fallow && S.isVillage(s) && plots.length >= 3 && p.soil < 0.75 && !S.cropClosed(s, 'fallow')) { c = 'fallow'; fallow = true; }
+    else if (p.soil < 0.92 && p.last === 'grain' && !S.cropClosed(s, 'beans')) c = 'beans';
+    else if (!turnips && S.herdSize(s) >= 8 && plots.length >= 2 && !S.cropClosed(s, 'turnips')) { c = 'turnips'; turnips = true; }
+    S.setCrop(s, p.site, c);
+  }
+}
+
+/** The season's closing choice, as a careful player would make it: feasts and guests only with food to spare. */
+export function botChoice(s: GameState): void {
+  const ch = s.choice;
+  if (!ch || ch.picked) return;
+  const days = s.food / Math.max(1, S.dailyFood(s));
+  const want: Record<string, () => string> = {
+    lambing: () => 'young',
+    wanderers: () => (days > 90 ? 'take' : 'away'),
+    youths: () => 'learn',
+    silt: () => 'spread',
+    strangeseed: () => 'pass',
+    fair: () => (days > 60 ? 'go' : 'stay'),
+    toll: () => 'free',
+    midsummer: () => 'early',
+    dryspell: () => 'water',
+    bees: () => 'leave',
+    thatch: () => (s.wood > 80 ? 'rethatch' : 'patch'),
+    hay: () => 'hay',
+    harvesthome: () => (days > 120 ? 'feast' : 'store'),
+    cull: () => (days < 60 ? 'cull' : 'keep'),
+    gleaning: () => (days < 60 ? 'store' : 'poor'),
+    woodweek: () => 'all',
+    sellgrain: () => 'keep',
+    healer: () => (days > 90 ? 'stay' : 'go'),
+    longnights: () => (s.wood > 80 ? 'mend' : 'sleep'),
+    seedcorn: () => 'hold',
+    ice: () => 'stay',
+    dance: () => (days > 90 ? 'dance' : 'quiet'),
+    marketrow: () => 'farmers',
+  };
+  const first = want[ch.id]?.();
+  const ok = ch.options.filter((o) => S.choiceOk(s, o.id));
+  const pick = ok.find((o) => o.id === first) ?? ok[ok.length - 1];
+  if (pick) S.pickChoice(s, pick.id);
 }
 
 /** One guard where the signs say animals will come: someone from a big family, hunters first. */

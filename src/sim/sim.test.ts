@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as S from './sim';
 import type { GameState, Order } from './types';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 
 const W: Order = { kind: 'work' };
 const help = (family: string): Order => ({ kind: 'help', family });
@@ -22,12 +22,12 @@ function playSeason(s: GameState, orders: Record<string, Order | 'hut'>, opts: {
 function guidedYear(): GameState {
   const s = S.newGame(7, true);
   playSeason(s, { ashford: 'hut', furrow: W, reed: W }, { bell: true });
-  S.continueGame(s);
+  botChoice(s); S.continueGame(s);
   playSeason(s, { ashford: W, furrow: W, reed: W, garrow: W }, { bell: true });
-  S.continueGame(s);
+  botChoice(s); S.continueGame(s);
   S.toggleTrade(s, 'ox');
   playSeason(s, { ashford: help('furrow'), furrow: W, reed: W, garrow: W }, { bell: true });
-  S.continueGame(s);
+  botChoice(s); S.continueGame(s);
   playSeason(s, { ashford: W, furrow: help('reed'), reed: W, garrow: W }, { bell: true });
   return s;
 }
@@ -60,7 +60,7 @@ describe('year one, played as the guide suggests', () => {
 
   it('builds the Ashfords their hut, and the year ends with gifts and a marriage proposal', () => {
     expect(S.familyById(s, 'ashford')!.home).not.toBe(S.longhouse(s).id);
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     expect(s.phase).toBe('yearEnd');
     expect(s.gifts).toHaveLength(3);
     expect(s.requests.some((r) => r.kind === 'marriage')).toBe(true);
@@ -116,9 +116,9 @@ describe('the harvest race', () => {
 function guidedYearUntilAutumn(helpHarvest: boolean): GameState {
   const s = S.newGame(5, true);
   playSeason(s, { ashford: 'hut', furrow: W, reed: W }, { bell: true });
-  S.continueGame(s);
+  botChoice(s); S.continueGame(s);
   playSeason(s, { ashford: W, furrow: W, reed: W, garrow: W }, { bell: true });
-  S.continueGame(s);
+  botChoice(s); S.continueGame(s);
   playSeason(s, { ashford: helpHarvest ? help('furrow') : W, furrow: W, reed: W, garrow: W }, { bell: true, yes: false });
   return s;
 }
@@ -149,7 +149,7 @@ describe('the long game', () => {
         botWatch(s);
         expect(Number.isFinite(s.food) && Number.isFinite(s.wood)).toBe(true);
         expect(s.food).toBeGreaterThanOrEqual(0);
-        S.continueGame(s);
+        botChoice(s); S.continueGame(s);
         if (s.phase === 'yearEnd') botYearEnd(s);
       }
       expect(s.phase).not.toBe('over');

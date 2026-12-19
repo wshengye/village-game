@@ -5,7 +5,7 @@ import * as S from './sim';
 import { BALANCE as B } from './balance';
 import { ripeHarvest, farmedArea } from './work';
 import { villageEvents, villageDay, villageSeasonEnd, villageThreats } from './village';
-import { botPlan, botWatch, botYearEnd } from './bot';
+import { botPlan, botWatch, botYearEnd, botChoice } from './bot';
 import type { Building, GameState } from './types';
 
 /** A village: year 6, the village stage, the Bronze age, a shrine, everyone housed. */
@@ -31,44 +31,55 @@ function botSeasons(s: GameState, n: number): void {
     S.beginSeason(s);
     botWatch(s);
     if ((s.phase as string) === 'over') break;
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     if (s.phase === 'yearEnd') botYearEnd(s);
   }
 }
 
 describe('the soil', () => {
-  it('tires with every harvest, gives a smaller harvest, and comes back when a field rests', () => {
-    const s = village();
-    s.field.sownHigh = 1; s.field.sownLow = 1; s.field.tended = 1;
-    const full = ripeHarvest(s);
-    s.soil = 0.7;
-    expect(ripeHarvest(s)).toBeCloseTo(full * 0.7, 0);
-    s.soil = 1; s.season = 2;
-    villageSeasonEnd(s);
-    expect(s.soil).toBeCloseTo(1 - B.soil.wear, 5);
-    // a fallow half: half the wear in autumn, and the rested half comes back in winter
-    s.soil = 0.7; s.field.fallow = 0.5;
-    villageSeasonEnd(s);
-    const autumn = s.soil;
-    expect(autumn).toBeCloseTo(0.7 - B.soil.wear * 0.5, 5);
-    s.season = 3;
-    villageSeasonEnd(s);
-    expect(s.soil).toBeGreaterThan(autumn + B.soil.fallow * 0.5 - 1e-6);
-  });
-
-  it('the farmers ask to rest a field, and a yes sows less this year', () => {
+  it('tires with every grain harvest, gives a smaller harvest, and comes back with beans, fallow and manure', () => {
     const s = village();
     S.newProject(s, 'field');
     s.buildings.find((b) => b.kind === 'field')!.done = true;
-    s.soil = 0.8; s.season = 0;
+    S.syncPlots(s);
+    for (const p of s.plots) p.fresh = false;
+    s.field.sownHigh = 1; s.field.sownLow = 1; s.field.tended = 1;
+    const full = ripeHarvest(s);
+    for (const p of s.plots) p.soil = 0.7;
+    expect(ripeHarvest(s)).toBeCloseTo(full * 0.7, 0);
+    // grain wears its field; beans give a little back; fallow a lot
+    s.plots[0].soil = 1; s.plots[1].soil = 0.7;
+    s.field.sown = [{ site: s.plots[0].site, crop: 'grain', fresh: false }, { site: s.plots[1].site, crop: 'beans', fresh: false }];
+    s.season = 2;
+    S.fieldsAfterHarvest(s);
+    expect(s.plots[0].soil).toBeCloseTo(1 - B.soil.wear, 5);
+    expect(s.plots[1].soil).toBeCloseTo(0.74, 5);
+    expect(s.plots[0].last).toBe('grain');
+    s.field.sown = [{ site: s.plots[1].site, crop: 'fallow', fresh: false }];
+    S.fieldsAfterHarvest(s);
+    expect(s.plots[1].soil).toBeCloseTo(1, 5);
+    expect(s.soil).toBeCloseTo((s.plots[0].soil + s.plots[1].soil) / 2, 5);
+  });
+
+  it('a fallow field takes no work and gives no harvest; grain after it grows better', () => {
+    const s = village();
+    S.newProject(s, 'field');
+    s.buildings.find((b) => b.kind === 'field')!.done = true;
+    s.season = 0;
     S.planSeason(s);
-    const r = s.requests.find((x) => x.kind === 'fallow');
-    expect(r).toBeTruthy();
-    S.answer(s, r!.id, 'approve');
-    const area = farmedArea(s);
-    S.beginSeason(s);
-    expect(s.field.fallow).toBeCloseTo(0.5, 5);
-    expect(s.fieldArea).toBeCloseTo(area / 2, 5);
+    expect(s.plots.length).toBe(2);
+    for (const p of s.plots) p.fresh = false;
+    const both = farmedArea(s);
+    S.setCrop(s, s.plots[1].site, 'fallow');
+    expect(farmedArea(s)).toBeCloseTo(both / 2, 5);
+    s.field.sownHigh = 1; s.field.sownLow = 1; s.field.tended = 1;
+    const one = ripeHarvest(s);
+    S.setCrop(s, s.plots[1].site, 'grain');
+    expect(ripeHarvest(s)).toBeCloseTo(one * 2, 0);
+    s.plots[1].last = 'fallow';
+    expect(ripeHarvest(s)).toBeCloseTo(one * 2.1, 0);
+    // no farmers' request to rest a field any more: it's the council's choice
+    expect(s.requests.some((r) => r.kind === 'fallow')).toBe(false);
   });
 });
 
@@ -247,7 +258,7 @@ describe('raiders', () => {
     // in summer they're coming: the scouts ask whether to pay
     S.beginSeason(s);
     while (s.phase === 'watch') S.stepDay(s);
-    S.continueGame(s);
+    botChoice(s); S.continueGame(s);
     expect(s.coming.some((t) => t.kind === 'raid')).toBe(true);
     const r = s.requests.find((x) => x.kind === 'tribute')!;
     expect(r).toBeTruthy();
